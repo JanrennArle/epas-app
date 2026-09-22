@@ -1,0 +1,260 @@
+# EPAS Interactive Learning App: context for the research project
+
+This file describes the app that the research is about. It is written for an AI research assistant (and any human collaborator) who has not seen the app or its code. Read it before helping with the paper, the analysis, or the instruments.
+
+Everything below is taken from the app's source code and specification as of 22 September 2026. Where a fact is something only the researcher can supply (school, sample, dates of data collection), it is marked **[fill in]** rather than guessed.
+
+---
+
+## 1. The research at a glance
+
+| Item | Detail |
+|---|---|
+| Researcher | Arle Janrenn, the teacher of the class **[fill in title and school]** |
+| Subject taught | *Electronics Product Assembly and Servicing* (EPAS), a DepEd TechPro, IA Industrial Technologies, Grade 12 elective |
+| Curriculum authority | The DepEd TechPro Grade 12 EPAS **Three-Term Budget of Work** (last updated 28 April 2026). Not TESDA NC II units. |
+| Participants | Grade 12 TVL students in the researcher's EPAS class **[fill in number, section, school year]** |
+| Evaluators | Students, teachers and expert validators, who rate the app with a built-in ISO/IEC 25010 survey |
+| What was built | An offline-capable learning app that teaches the elective and records the research data at the same time |
+| Live link | https://janrennarle.github.io/epas-app/ |
+| Source code | https://github.com/JanrennArle/epas-app (public) |
+| Data collection dates | **[fill in]** |
+
+**Why the app exists (the problem it answers):**
+
+1. Schools running this elective often lack enough working equipment for every student to practise: testing components, assembling a regulated power supply, diagnosing a faulty appliance. The app's simulations stand in for that scarce equipment, so every student gets repeated practice instead of watching one demonstration.
+2. The teacher needs defensible evidence of learning. The measurement is built into the same app students learn from, so the numbers describe what students actually did rather than a separate test bolted on afterwards.
+
+**What the app does not claim to be:** it is not a learning management system (no accounts, no server, no roster), not a circuit design tool, and not a replacement for shop work. The eight performance tasks stay physical, done at a real bench and marked by the teacher.
+
+---
+
+## 2. How students get and use it
+
+The app works with **no internet** after it is first opened. Three forms of the same app exist:
+
+| Form | For | How |
+|---|---|---|
+| Website (installable PWA) | Students and teachers with internet at least once | Open the link, optionally "Add to Home screen". It then works offline. |
+| Android app, `EPAS-Grade-12.apk` (version 1.1) | Phones with no internet at all | Shared by Bluetooth, USB cable or memory card, installed directly |
+| Single HTML file, `EPAS-Grade-12.html` | School computers with no internet | Copied onto the computer, opened in a browser |
+
+All student data stays **on the student's own device**. Nothing is sent to any server. Data reaches the teacher only when a student exports a file and hands it in.
+
+Target conditions, which shaped every design decision: low-end Android phones, shared lab PCs, unreliable school Wi-Fi, mobile data that costs students money, and students often standing at a workshop bench while using it.
+
+---
+
+## 3. What the app contains
+
+### 3.1 Nine modules, following the Budget of Work week by week
+
+| # | Module | Week | Competencies |
+|---|---|---|---|
+| M1 | Electronic Systems and Component Testing | 1 | 3 |
+| M2 | PCB, Soldering and Power Supplies | 2 | 4 |
+| M3 | Appliances with Electric Motors | 3 | 2 |
+| M4 | Heating Appliances and Lighting Units | 4 to 5 | 5 |
+| M5 | CCTV Systems | 6 | 2 |
+| M6 | Fire Alarm Principles and Installation | 7 | 2 |
+| M7 | Fire Alarm Servicing and Audio Introduction | 8 | 2 |
+| M8 | Audio Products and Systems | 9 | 2 |
+| M9 | Television, Control Boards, Sensors and Actuators | 10 to 11 | 6 |
+| | **Total** | **11 weeks** | **28** |
+
+Each competency's wording is **quoted verbatim** from the Budget of Work, not paraphrased. Each competency is one "learning outcome" in the app, with its own lesson and formative quiz.
+
+### 3.2 Learning materials
+
+| Element | Count | What it is |
+|---|---|---|
+| Lessons | 28 | One per competency: text, step-by-step procedures, tables, safety callouts |
+| Formative quiz items | 84 | Inside lessons. Instant feedback with a written reason for every option. |
+| Simulations and activity types | 6 | Multimeter trainer, power supply builder, fault troubleshooter, and three activity formats (match, hotspot, sequence) |
+| Fault-diagnosis scenarios | 8 | Electric fan, electric flat iron, rechargeable LED lamp, CCTV camera channel, fire alarm zone, audio amplifier, flat screen television, motor control board |
+| Activities | 7 | Parts of a flat iron, boards inside a television, parts of a rechargeable lamp, parts on a control board, audio signal path, CCTV signal path, fire alarm signal path |
+| Labs | 17 | Every simulation, scenario and activity, openable on its own for free practice |
+| Performance task sheets | 8 | The Budget of Work's eight tasks (4 individual, 4 group), with the brief quoted verbatim, an ordered step checklist, safety notes, and the rubric shown from the start (33 rubric criteria in total) |
+
+**The fault troubleshooter** is the app's most research-relevant simulation. A student sees an appliance with a customer's complaint, must tick every safety step before any test unlocks, chooses which test points to measure (each returns a meter reading), and must run at least one test before naming the fault. A correct diagnosis scores 1.0 minus 0.15 for every test beyond the minimum needed, with a floor of 0.4; a wrong diagnosis scores 0. This rewards the systematic, stage-by-stage sweep the module teaches over a lucky guess.
+
+**The eight performance tasks:**
+
+| Id | Title | Kind | Modules |
+|---|---|---|---|
+| t1 | Assembly and testing of a regulated DC power supply | Individual | M1, M2 |
+| t2 | Electronic circuit assembly and functional testing project | Group | M1, M2 |
+| t3 | Servicing and functional testing of a motor operated or heating appliance | Individual | M3, M4 |
+| t4 | Comprehensive servicing of rechargeable and electronic controlled lighting units | Group | M4 |
+| t5 | Troubleshooting and servicing of a CCTV camera unit | Individual | M4, M5 |
+| t6 | Fire alarm system inspection, troubleshooting and restoration project | Group | M6, M7 |
+| t7 | Troubleshooting and servicing of an audio amplifier or control board | Individual | M8, M9 |
+| t8 | Integrated system servicing of a motor controller with sensors and actuators | Group | M9 |
+
+---
+
+## 4. The research instruments
+
+The app carries four instruments that all write to the same on-device store.
+
+### 4.1 Pre-test and post-test (the learning-gain measure)
+
+- **Design:** one group, measured before and after each module. The app has no control group and no random assignment of its own.
+- **Item bank:** 56 multiple-choice items, four options each. They form **28 matched pairs, one pair per competency**. In each pair, item A is on the **pre-test (form A)** and item B is on the **post-test (form B)**. The two items in a pair test the same competency at the same difficulty with different questions, so a student cannot pass the post-test by remembering the pre-test.
+- **Length:** each module's test has one item per competency of that module, so tests are short: 2 to 6 items (M1: 3, M2: 4, M3: 2, M4: 5, M5 to M8: 2 each, M9: 6).
+- **No answers shown after the pre-test.** Test items have no written explanations, by design. Showing a student why they were wrong between the two measurements would teach them, which is exactly what the gain is trying to detect. Only the lesson quizzes explain answers.
+- **Blank answers count as wrong,** so both forms keep the same denominator.
+- **A retake replaces the earlier sitting.** Each submission is one "run". Only the newest run of each test counts; retakes are not averaged.
+- **The update prompt never interrupts a test.** The app withholds its "new version available" bar on the test and consent screens.
+
+**How a gain is defined (this is the headline number, and it is deliberately narrow):**
+
+For each competency, the student either got its single pre-test item right (1) or wrong (0), and the same for the post-test.
+
+- **Gained = 1** only when the student was **wrong on the pre-test and right on the post-test, in that order**.
+- A competency already answered correctly on the pre-test is **not** a gain (0).
+- If either side was never taken, the gain is **blank** (not measurable), not zero.
+- If the pre-test was taken **after** the post-test, it does not count as a before-and-after measurement, and the gain is blank. This stops a student raising their own gain by sitting the easier-looking form again at the end.
+
+Because each competency is measured by **one item per side**, a competency-level result is a single right-or-wrong observation. Analysis at the level of a module or the whole course (for example, the proportion of competencies gained per student, or total pre-test versus total post-test correct) is more robust than reading any single competency on its own.
+
+### 4.2 Formative quizzes (practice, not measurement)
+
+84 items inside the lessons, with instant feedback. They are recorded, but they are **excluded from the gain**. A student can retake them as often as they like, and the quiz explains each option, so the formative counts measure engagement, not learning.
+
+### 4.3 Performance task sheets
+
+Students tick the steps they carried out and write notes. **These ticks are the student's own record, not evidence of performance.** The app deliberately does not turn ticks into a score. The teacher scores each task by watching the student work, on a blank marking grid the app exports (one row per student per rubric criterion, with the maximum points and an empty score column).
+
+### 4.4 Evaluation survey (ISO/IEC 25010)
+
+20 statements, **four for each of five quality characteristics** of ISO/IEC 25010, rated on a **five-point Likert scale** (1 strongly disagree to 5 strongly agree). The respondent also chooses a type (**student, teacher, or expert validator**) and may leave free-text comments.
+
+| Characteristic | Items |
+|---|---|
+| Functional Suitability | fs1 The app covers the EPAS topics I need for this subject. fs2 The lessons cover what we were told we would study this term. fs3 The simulations behave the way the real equipment does. fs4 The app does what I expect it to do when I use it. |
+| Reliability | rl1 The app keeps working without crashing or freezing. rl2 My answers and my progress are still there when I come back to it. rl3 The app keeps working when the internet connection drops. rl4 The app is ready to use whenever I open it. |
+| Usability | us1 I could work out how to use the app without being taught. us2 It is easy to find the module or the lesson I am looking for. us3 The text and the diagrams are easy to read on my device. us4 The app looks clear and tidy rather than cluttered. |
+| Performance Efficiency | pe1 The app opens quickly on my device. pe2 Screens and simulations respond without me having to wait. pe3 The app does not slow my device down while I am using it. pe4 The app works without taking up much space on the device. |
+| Portability | po1 The app works on the device I normally use. po2 The app fits the screen of the device I use without zooming or scrolling sideways. po3 Getting the app open on my device was straightforward. po4 I could use this app in place of a printed module or handout. |
+
+The survey covers five of the ISO/IEC 25010 characteristics, not all of them. The usual way to report it is a mean and standard deviation per item and per characteristic, with a verbal interpretation band, reported separately for each respondent type.
+
+---
+
+## 5. Consent and ethics
+
+On first launch every student sees a consent screen before anything else in the app. It says, in summary:
+
+- The app is part of a study the teacher is running on how well an interactive resource helps students learn EPAS.
+- **What is recorded:** answers to the quizzes and tests, how the simulations were used, a participant code (for example `EPAS-CP52LL`) that identifies the work, and the student's name **only if they choose to give it**.
+- **Where it goes:** everything stays on the device and nothing is sent anywhere. The teacher receives results only when the student chooses to export and hand them in. Students can take part without giving a name and can ask the teacher to remove their results at any time.
+- **Declining:** students can still use the whole app; it is their coursework either way. Their work simply stays out of the study, and nothing of theirs is included in what the teacher reports.
+
+Two buttons: **"I agree to take part"** and **"Use the app without taking part"**. The name is stored only when a student agrees.
+
+**How the consent promise is enforced** (useful for the ethics section of the paper):
+
+- Consent is decided **per student, not per file**. If a student hands in several files and they disagree about consent, that student is **excluded entirely** until they hand in one clean file. Consent is never inferred from which file is newer.
+- A file from before the consent choice existed is treated as **not** consenting.
+- The teacher's merge screen lists who was left out and why.
+- The one output that includes non-consenting students is the **blank rubric marking grid**, because declining the study does not stop a student being marked as a class member. That grid carries nothing of theirs except the participant code.
+- The teacher's merge screen is behind a PIN the teacher sets on first use (it is a light barrier, not strong security).
+
+---
+
+## 6. The data: files, columns and how to read them
+
+### 6.1 How data moves
+
+1. **Student:** opens Progress and saves `epas-<code>.json` (everything, lossless) and optionally a CSV copy for themselves. They hand the JSON file to the teacher (Bluetooth, USB, shared folder).
+2. **Teacher:** opens the Teacher screen, loads all the students' JSON files at once, and downloads three files:
+   - **`epas-class.csv`**: one row per **consenting** student, 141 columns. This is the analysis file.
+   - **`epas-codebook.csv`**: what every column means.
+   - **`epas-rubric-sheet.csv`**: the blank marking grid for the performance tasks (every student who handed in).
+
+### 6.2 The 141 columns of `epas-class.csv`
+
+| Group | Columns | Count |
+|---|---|---|
+| Identity and provenance | `participant_code`, `name`, `consented_at`, `in_study` (yes / no / unknown), `exported_at`, `files_from_student` | 6 |
+| Pre, post and gain for each of the 28 competencies | `pre__m1-c1`, `post__m1-c1`, `gain__m1-c1`, ... `gain__m9-c6` | 84 |
+| Survey answers | `sq_fs1` ... `sq_po4` (1 to 5) | 20 |
+| Performance tasks | `task_t1_steps_done`, `task_t1_steps_total`, `task_t1_notes`, ... for t1 to t8 | 24 |
+| Engagement | `lessons_completed`, `formative_attempted`, `formative_correct`, `sims_run`, `sims_distinct` | 5 |
+| Survey context | `respondent` (student / teacher / expert), `comments` | 2 |
+| | **Total** | **141** |
+
+**Coding rules that matter for analysis:**
+
+- `pre__`, `post__`: **1** correct, **0** wrong, **blank** not taken.
+- `gain__`: **1** wrong before and right after, **0** otherwise, **blank** not measurable. Blank is missing data, not "no learning". Do not treat blanks as zeros.
+- The competency key (for example `m4-c3`) is a short id; the codebook gives the full competency sentence for each.
+- A row with only the identity columns filled means the student handed in a file the app could not read. Everything else is left blank rather than zero, because a zero is a score a student can earn.
+- `formative_attempted` and `formative_correct` include repeats. A determined student can raise them without learning anything. They measure engagement.
+- `sims_run` includes repeats and free practice in the Labs; `sims_distinct` counts different simulations used at least once.
+- `task_*_steps_done` is self-reported and is 0 both for a sheet opened and left and a sheet never opened.
+- `lessons_completed` counts learning outcomes marked complete (one outcome is one lesson).
+
+**Practice in the Labs is kept apart from the gain.** Runs started from the Labs screen are recorded as practice, not as work on any module, and never feed the pre-test, post-test or gain columns.
+
+### 6.3 Traps if you analyse the raw JSON rather than the class CSV
+
+- The six simulations record on different triggers: the multimeter writes one record when all five components are judged; the power supply writes one per "Test" press; the troubleshooter writes one when a fault is named, right or wrong; match and hotspot write only when every item is answered.
+- **"Did the student succeed" is stored four different ways:** troubleshooter `evidence.correct`, power supply `evidence.solved`, multimeter `score === 1`, match and hotspot `evidence.wrong.length === 0`. Do not compare `score` across simulation types.
+- **A missing record is not proof of no engagement.** A partly done match or hotspot activity leaves no record at all.
+- The simulation id alone does not identify the exercise (the troubleshooter is used for eight different appliances); use `evidence.scenario` or `evidence.activity` as well.
+
+---
+
+## 7. Limitations and threats to validity to state honestly in the paper
+
+These are known and were accepted deliberately. A reviewer is likely to raise several of them, so it is better that the paper raises them first.
+
+1. **One group, no control.** Gains are before-and-after within the same students. Improvement cannot be attributed to the app alone rather than to classroom teaching, maturation, or the teacher's own lessons running in parallel.
+2. **One item per competency per test.** Each competency's pre and post result is a single right-or-wrong answer. Competency-level results are noisy; module-level and whole-course summaries are sturdier. Four-option multiple choice also allows a 25 percent guessing rate.
+3. **A small, known test-taking edge.** Absolute words ("always", "never", "only", "cannot") appear in about 30 percent of wrong options against about 11 percent of right answers. A student who ignores absolutely-worded options and guesses among the rest scores about 33 percent instead of 25 percent. Several larger shortcuts of this kind were found and removed during development (right answers bunched on one letter, the right answer usually the longest option, pairs of unequal difficulty, answer pools listed in answer order, lab descriptions that named the answers).
+4. **The answer keys are not secret.** The app works offline with no server, so every test key ships inside the app, and the source code is public on GitHub. A determined, technically able student could find the keys, and the on-device data can be edited in browser developer tools. No offline app can prevent this.
+5. **Self-reported task data.** Performance task ticks are the student's own claims; only the teacher's rubric scores are an assessment.
+6. **Engagement counts can be inflated** by repeating quizzes and simulations.
+7. **Content review status.** Every module still shows a "not yet reviewed by your teacher" banner (`teacherReviewed: false`) until the teacher has read it. The lessons were drafted from the competencies. Students may act on procedures near live mains voltage, so the teacher's review of safety-critical content (especially M1's capacitor-discharge procedure and the eight task sheets) is part of the method, not an optional extra. **[fill in: date the modules were reviewed]**
+8. **Known content gaps:** no module teaches electrostatic discharge (ESD) precautions, although one task brief names them; one decoy fault in the motor control board scenario ("Open relay coil") is mislabelled and cannot be reached.
+9. **Device testing.** The website was checked live in a browser and offline. The Android app was built and verified (version, signing, contents) but has not yet been installed and tested on a real phone by the developer. **[fill in: any field testing done in class]**
+10. **Mid-study version changes.** On 18 September 2026 the app's visual design was replaced (see section 8). Scoring, recording, consent and content did not change, but if data collection spans that date, note it.
+
+---
+
+## 8. Version history relevant to the method
+
+| Date | Change | Affects the data? |
+|---|---|---|
+| 2026-09-06 | Design specification approved | No |
+| 2026-09-13 | All nine modules, simulations, assessment layer, survey, export, task sheets and labs complete | Defines the instruments |
+| 2026-09-16 | First public deployment to GitHub Pages; offline check passed | No |
+| 2026-09-16 | Android app 1.0 and single HTML file produced for offline students | No |
+| 2026-09-18 | Visual redesign ("Shadow Board": a workshop pegboard look; "Service Mode": a pixel-art repair shop inside the eight troubleshooting labs). Android app 1.1. | **No.** Visual only. No scoring rule, stored field, export column, consent rule, item or lesson text changed. |
+
+---
+
+## 9. Technical facts, for the methods or system description
+
+- **Type:** installable progressive web app (PWA), also packaged as an Android app with Capacitor and as a single self-contained HTML file.
+- **Built with:** React 19, TypeScript (strict mode), Vite, Tailwind CSS v4, React Router, `vite-plugin-pwa` with Workbox.
+- **Offline:** a service worker precaches every file on first load (23 files, including 11 font files). A build check fails if any file is missing from the precache.
+- **Storage:** the browser's local storage on the device, under one key. No server, no database, no accounts, no analytics.
+- **Updates:** when a new version is published, students are offered it with a button; it never reloads on its own, and never during a test.
+- **Quality assurance:** 346 automated tests across 23 test files. Thirteen of these suites are "guard" suites that walk the whole content set and fail the build on authoring mistakes: answer-key distribution within each test form, item-length tells, matched-pair structure (56 items, one A and one B per competency), competency wording matching the Budget of Work exactly, no lab card naming its own answers, the consent filter, the CSV columns agreeing with the codebook.
+- **Accessibility:** large touch targets (44 px minimum), visible keyboard focus, reduced-motion support, light and dark themes, high-legibility body font (Atkinson Hyperlegible Next).
+- **Visual design:** "Shadow Board", a technician's pegboard where each module is a tool with a painted outline; finishing a module "hangs" its tool on the board. The eight fault-diagnosis labs use "Service Mode", a pixel-art repair shop. Red is reserved for safety warnings only; a wrong answer is never shown in red.
+
+---
+
+## 10. How to help with this research (for the AI assistant)
+
+- Treat the **pre-test/post-test per competency** as the learning-gain instrument and the **ISO/IEC 25010 survey** as the acceptability instrument. The formative quizzes, simulation counts and task ticks are engagement or process data, not outcome measures.
+- Use the **codebook** (`epas-codebook.csv`) to decode column names. Never treat a blank as a zero.
+- Keep the gain definition exactly as stated in section 4.1 (wrong then right, in that order). Do not redefine it as post minus pre on a score, which would count competencies already known.
+- Report the limitations in section 7 rather than overstating the design. Do not claim causation from a one-group design.
+- The curriculum authority is the DepEd TechPro Grade 12 EPAS Budget of Work, not TESDA NC II.
+- When quoting the app in the paper, cite the live URL (https://janrennarle.github.io/epas-app/) and the public repository.
+- Ask the researcher for anything marked **[fill in]** instead of guessing: title, school, sample size, section, school year, data collection dates, review dates, and field testing.
