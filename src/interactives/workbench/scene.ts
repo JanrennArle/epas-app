@@ -50,6 +50,8 @@ interface PartNode {
   centre: THREE.Vector3
 }
 
+const HIGHLIGHT_EMISSIVE = 0.55
+
 const REMOVED_FACTOR = 1.7
 const PICK_SLOP = 6
 
@@ -155,9 +157,14 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   let lost = false
   let shellIds = new Set<string>()
 
-  // depthTest is off on the focus outline so it reads through a see-through shell in
-  // Find the part; the danger outline stays depth-tested, it is not meant to show through walls.
-  const focusMaterial = outlineMaterial(theme.select, 0.12, false)
+  // A normal, depth-tested inverted-hull outline: the enlarged backfaces are hidden
+  // behind the part's own front faces except at the silhouette. An earlier depthTest:false
+  // version drew the whole backface hull on top regardless of depth, painting the entire
+  // part a flat colour instead of outlining it. It still reads through a see-through shell
+  // in Find the part because a ghosted shell sets depthWrite false, so the depth buffer has
+  // no occluder for it to be tested against. The danger outline stays depth-tested as before,
+  // it is not meant to show through walls.
+  const focusMaterial = outlineMaterial(theme.select, 0.12, true)
   const dangerMaterial = outlineMaterial(theme.danger, 0.06, true)
 
   function schedule() {
@@ -224,6 +231,10 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       for (const inst of p.shapes) {
         const geometry = buildGeometry(inst.shape)
         const material = base[inst.material as MaterialKey].clone()
+        // Remembered so a highlight's emissive tint can be removed cleanly, restoring
+        // a material (like the LED's own baseline glow) to exactly what it had before.
+        material.userData.baseEmissive = material.emissive.clone()
+        material.userData.baseEmissiveIntensity = material.emissiveIntensity
         materials.push(material)
         const mesh = new THREE.Mesh(geometry, material)
         mesh.position.copy(v(inst.position))
@@ -235,9 +246,6 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
         hull.userData.hull = true
         hull.raycast = () => {}
         hull.visible = false
-        // focusMaterial has depthTest off; a high renderOrder keeps it drawing after
-        // (on top of) a ghosted shell instead of in whatever order the scene graph gives it.
-        hull.renderOrder = 999
         mesh.add(hull)
         focus.push(hull)
         if (p.danger) {
@@ -292,6 +300,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       const removed = s.removed.includes(n.id)
       n.target.copy(n.explode).multiplyScalar(removed ? REMOVED_FACTOR : s.explode)
       const see = s.seeThrough && n.shell
+      const colour = s.selected === n.id ? theme.select : s.reveal === n.id ? theme.select : s.next === n.id ? theme.next : null
       for (const m of n.materials) {
         const clear = m.userData.clear ?? (m.userData.clear = m.transparent && m.opacity < 1)
         const transparent = see || clear
@@ -303,8 +312,18 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
         }
         m.opacity = see ? 0.12 : clear ? 0.35 : 1
         m.depthWrite = !see
+        // The outline alone can be thin at a distance, so a highlighted part also glows
+        // faintly in the highlight colour, on top of (never instead of) its own material.
+        // Restoring the material's own baseline (not black) matters for a part like the
+        // LED, which is meant to glow on its own even when nothing is highlighted.
+        if (colour) {
+          m.emissive.set(colour)
+          m.emissiveIntensity = Math.max(m.userData.baseEmissiveIntensity as number, HIGHLIGHT_EMISSIVE)
+        } else {
+          m.emissive.copy(m.userData.baseEmissive as THREE.Color)
+          m.emissiveIntensity = m.userData.baseEmissiveIntensity as number
+        }
       }
-      const colour = s.selected === n.id ? theme.select : s.reveal === n.id ? theme.select : s.next === n.id ? theme.next : null
       for (const h of n.focus) h.visible = colour !== null
       if (colour) focusMaterial.color.set(colour)
       const number = s.markers?.[n.id]
