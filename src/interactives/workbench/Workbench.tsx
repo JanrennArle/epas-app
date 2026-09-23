@@ -162,11 +162,18 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
   function switchAppliance(id: string) {
     setApplianceId(id)
     resetRun(APPLIANCES[id])
+    // Frames the new appliance's assembled layout. Scene3D applies the new sceneState
+    // (from the render this triggers) before it sees this signal, so the fit reads the
+    // layout the student is about to see, not the one they just left.
+    setResetSignal(n => n + 1)
   }
 
   function switchMode(m: Mode) {
     setMode(m)
     resetRun(appliance)
+    // Explore starts assembled, Find the part starts exploded and see-through: each
+    // mode wants its own layout framed, not whatever the previous mode last framed.
+    setResetSignal(n => n + 1)
   }
 
   if (!appliance) {

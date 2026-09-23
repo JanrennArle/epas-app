@@ -53,10 +53,10 @@ interface PartNode {
 }
 
 const HIGHLIGHT_EMISSIVE = 0.55
-/** Extra breathing room so the fitted appliance never touches the canvas edge. */
-const FIT_MARGIN = 1.12
-const MIN_ZOOM_FACTOR = 0.32
-const MAX_ZOOM_FACTOR = 2.4
+/** Extra breathing room so a fresh fit never touches the canvas edge. */
+const FIT_MARGIN = 1.08
+const MIN_ZOOM_FACTOR = 0.35
+const MAX_ZOOM_FACTOR = 3
 
 const REMOVED_FACTOR = 1.7
 const PICK_SLOP = 6
@@ -162,9 +162,12 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   let disposed = false
   let lost = false
   let shellIds = new Set<string>()
-  /** The union of assembled bounds and every part's bounds moved by its full explode
-   * vector: what the home camera must fit, computed once per appliance and reused on resize. */
-  let fit: { target: THREE.Vector3; dir: THREE.Vector3; radius: number } | null = null
+  /** The authored camera.position minus camera.target, as a viewing direction only.
+   * Fixed per appliance; every fit reuses it with a freshly computed distance and target. */
+  let camDir = new THREE.Vector3(0, 0, 1)
+  /** Whether the student has rotated or zoomed since the last fit. Tracked so a resize
+   * only refits a camera the student has not touched, per OrbitControls' own 'start' event. */
+  let moved = false
 
   // A normal, depth-tested inverted-hull outline: the enlarged backfaces are hidden
   // behind the part's own front faces except at the silhouette. An earlier depthTest:false
@@ -279,59 +282,63 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     root.add(contactShadow(size.x * 1.5, size.z * 1.9))
     shellIds = new Set(nodes.filter(n => n.shell).map(n => n.id))
 
-    // What the home camera must fit: the assembled shape, plus every part pushed all the
-    // way out along its own explode vector. This is Explode-at-1 in Explore, and it is
-    // exactly the view Find the part uses (exploded and see-through), so it is the shape
-    // a clipped-marker regression would show up in first.
-    const combined = bounds.clone()
-    for (const n of nodes) {
-      if (n.explode.lengthSq() > 0) combined.union(n.box.clone().translate(n.explode))
-    }
-    const sphere = combined.getBoundingSphere(new THREE.Sphere())
+    // The authored camera.position minus camera.target supplies only a viewing
+    // direction now; every fit computes its own distance and target from whatever is
+    // actually on screen (see computeFit, below).
     const rawPosition = v(a.camera.position)
     const rawTarget = v(a.camera.target)
-    const dir = rawPosition.clone().sub(rawTarget)
-    if (dir.lengthSq() < 1e-8) dir.set(0, 0, 1)
-    dir.normalize()
-    fit = { target: sphere.center.clone(), dir, radius: Math.max(sphere.radius, 1e-3) }
+    camDir = rawPosition.clone().sub(rawTarget)
+    if (camDir.lengthSq() < 1e-8) camDir.set(0, 0, 1)
+    camDir.normalize()
 
-    applyFraming(true)
+    // update() sets every node's target (explode/removed applied) before the first
+    // fit reads them, so a fresh appliance fits its assembled layout, not zero vectors.
     update(state)
+    applyFit(true)
   }
 
-  /** Recomputes the home distance from `fit` and the camera's current vertical FOV and
-   * aspect, so the whole appliance (see `fit`, above) fits the canvas exactly. Called after
-   * `setAppliance` (snap true, jumps the live camera there) and on every resize (snap
-   * false, only updates where "home" is and the zoom limits, since the aspect ratio just
-   * changed but the student's own rotate/zoom should not be undone under them). */
-  function applyFraming(snap: boolean) {
-    if (!fit) return
+  /** The bounds of every part at its *current* target position (after explode and
+   * removals), centred: a fit frames whatever is actually on screen, not a fixed
+   * worst case, and is recomputed every time it is called rather than cached. */
+  function computeFit(): { position: THREE.Vector3; target: THREE.Vector3; distance: number } {
+    const combined = new THREE.Box3()
+    for (const n of nodes) combined.union(n.box.clone().translate(n.target))
+    if (combined.isEmpty()) combined.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1))
+    const sphere = combined.getBoundingSphere(new THREE.Sphere())
+    const sphereRadius = Math.max(sphere.radius, 1e-3)
     const vFov = THREE.MathUtils.degToRad(camera.fov)
     const aspect = camera.aspect || 1
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect)
-    const distV = fit.radius / Math.sin(vFov / 2)
-    const distH = fit.radius / Math.sin(hFov / 2)
-    const distance = Math.max(distV, distH) * FIT_MARGIN
-    home = { position: fit.target.clone().add(fit.dir.clone().multiplyScalar(distance)), target: fit.target.clone() }
-    controls.minDistance = distance * MIN_ZOOM_FACTOR
-    controls.maxDistance = distance * MAX_ZOOM_FACTOR
-    camera.near = Math.max(0.01, fit.radius / 50)
-    camera.far = (distance + fit.radius) * 4
+    // The narrower of the two: on a tall, narrow canvas the horizontal FOV is the
+    // tighter fit, and on a wide one the vertical FOV is, so the smaller always wins.
+    const fitFov = Math.min(vFov, hFov)
+    const distance = (sphereRadius / Math.sin(fitFov / 2)) * FIT_MARGIN
+    const target = sphere.center.clone()
+    return { position: target.clone().add(camDir.clone().multiplyScalar(distance)), target, distance }
+  }
+
+  /** Fits the current layout: `setAppliance` (assembled), `resetView` (whatever mode
+   * and explode state is live right now) and a mode or appliance change (via
+   * `resetSignal` in Workbench.tsx) all call this, never the Explode slider. `snap`
+   * jumps the live camera there (nothing to animate from, on first load); otherwise it
+   * goes through the same damped `cameraGoal` lerp Reset view has always used. */
+  function applyFit(snap: boolean) {
+    const f = computeFit()
+    home = { position: f.position, target: f.target }
+    controls.minDistance = f.distance * MIN_ZOOM_FACTOR
+    controls.maxDistance = f.distance * MAX_ZOOM_FACTOR
+    camera.near = Math.max(0.01, f.distance / 200)
+    camera.far = f.distance * 10
     camera.updateProjectionMatrix()
     if (snap) {
       camera.position.copy(home.position)
       controls.target.copy(home.target)
       cameraGoal = null
     } else {
-      // Keep the live camera where the student left it, only pulled back inside the new
-      // zoom limits (an aspect change can move them) rather than snapped to home.
-      const curDistance = camera.position.distanceTo(controls.target)
-      const clamped = THREE.MathUtils.clamp(curDistance, controls.minDistance, controls.maxDistance)
-      if (clamped !== curDistance && curDistance > 1e-6) {
-        const away = camera.position.clone().sub(controls.target).normalize()
-        camera.position.copy(controls.target.clone().add(away.multiplyScalar(clamped)))
-      }
+      cameraGoal = { position: home.position.clone(), target: home.target.clone() }
     }
+    moved = false
+    schedule()
   }
 
   function update(s: SceneState) {
@@ -428,6 +435,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   canvas.addEventListener('pointerup', onUp)
   canvas.addEventListener('webglcontextlost', onLost)
   controls.addEventListener('change', schedule)
+  // A drag or a wheel zoom both fire 'start' first; once the student has touched the
+  // camera, a resize should leave it alone rather than pulling it back to a fit.
+  controls.addEventListener('start', () => { moved = true })
 
   function resize() {
     const w = canvas.clientWidth || 1
@@ -435,9 +445,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    // The aspect ratio just changed, so the distance needed to fit the appliance changed
-    // with it (a narrow canvas needs more distance to keep the same width in frame).
-    applyFraming(false)
+    // Only a camera the student has not touched since its last fit gets refit for the
+    // new aspect; one they have moved keeps exactly where they left it.
+    if (!moved) applyFit(true)
     schedule()
   }
 
@@ -448,7 +458,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     setAppliance,
     update,
     setTheme,
-    resetView() { cameraGoal = { position: home.position.clone(), target: home.target.clone() }; schedule() },
+    resetView() { applyFit(false) },
     resize,
     dispose() {
       disposed = true
