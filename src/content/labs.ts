@@ -44,6 +44,12 @@ export const STANDALONE: Lab[] = [
     title: 'Power supply assembly',
     blurb: 'Build a supply stage by stage and watch what each one does to the waveform.',
   },
+  {
+    id: 'workbench',
+    simId: 'workbench',
+    title: '3D workbench',
+    blurb: 'Turn, zoom and take apart appliances, then find each part by what it does.',
+  },
 ]
 
 /**

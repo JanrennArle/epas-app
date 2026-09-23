@@ -6,6 +6,7 @@ import { MultimeterTrainer } from './MultimeterTrainer'
 import { PowerSupplySim } from './PowerSupplySim'
 import { SequenceActivity } from './SequenceActivity'
 import { SystemTroubleshooter } from './SystemTroubleshooter'
+import { Workbench } from './workbench/Workbench'
 
 /**
  * Every simulation in the app. Adding one is a single entry here plus the
@@ -18,6 +19,7 @@ export const SIMS: Record<string, ComponentType<InteractiveProps>> = {
   psu: PowerSupplySim,
   sequence: SequenceActivity,
   troubleshoot: SystemTroubleshooter,
+  workbench: Workbench,
 }
 
 export function getSim(id: string): ComponentType<InteractiveProps> | undefined {
