@@ -54,18 +54,22 @@ const REMOVED_FACTOR = 1.7
 const PICK_SLOP = 6
 
 /** Pushes vertices out along their normals: an outline drawn from the back faces. */
-function outlineMaterial(color: string, thickness: number): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })
+function outlineMaterial(color: string, thickness: number, depthTest = true): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, depthTest })
   m.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>\n transformed += normal * ${thickness.toFixed(4)};`,
     )
   }
+  // Three keys a compiled program on onBeforeCompile.toString(), which is identical for
+  // every material built by this function. Without a distinct cache key the second
+  // material to compile reuses the first one's program, so one thickness wins for both.
+  m.customProgramCacheKey = () => `outline:${thickness.toFixed(4)}:${depthTest}`
   return m
 }
 
-function markerSprite(n: number, size: number): THREE.Sprite {
+function markerSprite(n: number, size: number, partId: string): THREE.Sprite {
   const c = document.createElement('canvas')
   c.width = 64
   c.height = 64
@@ -86,6 +90,8 @@ function markerSprite(n: number, size: number): THREE.Sprite {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }))
   s.renderOrder = 10
   s.scale.set(size, size, size)
+  // A tap must score the numbered part, not whatever mesh the ray happens to hit next.
+  s.userData.markerFor = partId
   return s
 }
 
@@ -121,7 +127,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
 
   const scene = new THREE.Scene()
   const pmrem = new THREE.PMREMGenerator(renderer)
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  const roomEnv = new RoomEnvironment()
+  const env = pmrem.fromScene(roomEnv, 0.04).texture
+  roomEnv.dispose()
   scene.environment = env
   const key = new THREE.DirectionalLight(0xffffff, 1.4)
   key.position.set(12, 20, 10)
@@ -144,12 +152,16 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   let raf = 0
   let last = 0
   let disposed = false
+  let lost = false
+  let shellIds = new Set<string>()
 
-  const focusMaterial = outlineMaterial(theme.select, 0.12)
-  const dangerMaterial = outlineMaterial(theme.danger, 0.06)
+  // depthTest is off on the focus outline so it reads through a see-through shell in
+  // Find the part; the danger outline stays depth-tested, it is not meant to show through walls.
+  const focusMaterial = outlineMaterial(theme.select, 0.12, false)
+  const dangerMaterial = outlineMaterial(theme.danger, 0.06, true)
 
   function schedule() {
-    if (!raf && !disposed) raf = requestAnimationFrame(frame)
+    if (!raf && !disposed && !lost) raf = requestAnimationFrame(frame)
   }
 
   function frame(t: number) {
@@ -223,6 +235,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
         hull.userData.hull = true
         hull.raycast = () => {}
         hull.visible = false
+        // focusMaterial has depthTest off; a high renderOrder keeps it drawing after
+        // (on top of) a ghosted shell instead of in whatever order the scene graph gives it.
+        hull.renderOrder = 999
         mesh.add(hull)
         focus.push(hull)
         if (p.danger) {
@@ -245,11 +260,25 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     const size = bounds.getSize(new THREE.Vector3())
     radius = Math.max(size.x, size.y, size.z)
     root.add(contactShadow(size.x * 1.5, size.z * 1.9))
+    shellIds = new Set(nodes.filter(n => n.shell).map(n => n.id))
     home = { position: v(a.camera.position), target: v(a.camera.target) }
-    camera.position.copy(home.position)
-    controls.target.copy(home.target)
     controls.minDistance = radius * 0.6
     controls.maxDistance = radius * 4
+    // A home position outside the new zoom limits would give resetView's damped lerp a
+    // goal it can never reach, animating forever.
+    const homeDistance = home.position.distanceTo(home.target)
+    if (homeDistance > 1e-6) {
+      const clamped = THREE.MathUtils.clamp(homeDistance, controls.minDistance, controls.maxDistance)
+      if (clamped !== homeDistance) {
+        home = {
+          position: home.target.clone().add(home.position.clone().sub(home.target).multiplyScalar(clamped / homeDistance)),
+          target: home.target,
+        }
+      }
+    }
+    camera.position.copy(home.position)
+    controls.target.copy(home.target)
+    cameraGoal = null
     camera.near = radius / 100
     camera.far = radius * 20
     camera.updateProjectionMatrix()
@@ -265,17 +294,22 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       const see = s.seeThrough && n.shell
       for (const m of n.materials) {
         const clear = m.userData.clear ?? (m.userData.clear = m.transparent && m.opacity < 1)
-        m.transparent = see || clear
+        const transparent = see || clear
+        // Recompiling a program on every explode-slider tick is wasteful; only a real
+        // flip of the transparent flag needs one.
+        if (m.transparent !== transparent) {
+          m.transparent = transparent
+          m.needsUpdate = true
+        }
         m.opacity = see ? 0.12 : clear ? 0.35 : 1
         m.depthWrite = !see
-        m.needsUpdate = true
       }
       const colour = s.selected === n.id ? theme.select : s.reveal === n.id ? theme.select : s.next === n.id ? theme.next : null
       for (const h of n.focus) h.visible = colour !== null
       if (colour) focusMaterial.color.set(colour)
       const number = s.markers?.[n.id]
       if (number !== undefined && !n.marker) {
-        n.marker = markerSprite(number, markerSize)
+        n.marker = markerSprite(number, markerSize, n.id)
         n.marker.position.copy(n.centre).add(new THREE.Vector3(0, markerSize * 1.2, 0))
         n.group.add(n.marker)
       } else if (number === undefined && n.marker) {
@@ -304,10 +338,25 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     const r = canvas.getBoundingClientRect()
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
     raycaster.setFromCamera(ndc, camera)
-    const hit = raycaster.intersectObjects(root.children, true).find(h => typeof h.object.userData.partId === 'string')
+    const hits = raycaster.intersectObjects(root.children, true)
+    // See-through lets a tap reach a shell's interior (Find the part runs it exploded
+    // with the casing ghosted), so a shell part must never absorb a tap meant for the
+    // part it is hiding.
+    const passesShell = (id: string) => !state.seeThrough || !shellIds.has(id)
+    // Marker sprites render with depthTest off so they always show on top, but the ray
+    // intersects them at their real depth, which can sort behind the part they label.
+    // A marker hit always wins over a mesh hit, wherever it falls in the sorted list.
+    const markerHit = hits.find(
+      h => typeof h.object.userData.markerFor === 'string' && passesShell(h.object.userData.markerFor as string),
+    )
+    if (markerHit) {
+      opts.onPick(markerHit.object.userData.markerFor as string)
+      return
+    }
+    const hit = hits.find(h => typeof h.object.userData.partId === 'string' && passesShell(h.object.userData.partId as string))
     opts.onPick(hit ? (hit.object.userData.partId as string) : null)
   }
-  const onLost = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; opts.onContextLost() }
+  const onLost = (e: Event) => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; opts.onContextLost() }
   canvas.addEventListener('pointerdown', onDown)
   canvas.addEventListener('pointerup', onUp)
   canvas.addEventListener('webglcontextlost', onLost)
