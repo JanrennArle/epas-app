@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { ArrowCounterClockwise, Warning } from '@phosphor-icons/react'
 import { APPLIANCES, APPLIANCE_ORDER } from '../../content/workbench'
 import {
@@ -31,11 +32,82 @@ function canUseWebGL(): boolean {
   }
 }
 
-interface FindState { run: FindQuestion[]; index: number; taps: Record<string, string>; answered: boolean; done: boolean }
+/**
+ * A small seeded generator, the same algorithm as findRun's in
+ * src/lib/workbench.ts. Duplicated rather than exported from there because
+ * this is a display concern (Find's part numbering, so the numbers cannot
+ * be memorised across runs) and not part of the engine's scoring surface.
+ */
+function mulberry32(seed: number): () => number {
+  let t = seed >>> 0
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0
+    let r = Math.imul(t ^ (t >>> 15), 1 | t)
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function shuffled<T>(items: T[], seed: number): T[] {
+  const out = [...items]
+  const rand = mulberry32(seed)
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    const tmp = out[i]!
+    out[i] = out[j]!
+    out[j] = tmp
+  }
+  return out
+}
+
+interface FindState {
+  run: FindQuestion[]
+  /**
+   * Part ids in the order they are numbered this run. Shuffled from the
+   * same seed as `run`, so the number on a part cannot be memorised across
+   * runs or cross-referenced against Explore's fixed list order, which
+   * would otherwise let a student answer by remembering positions rather
+   * than reading what each part does.
+   */
+  order: string[]
+  index: number
+  taps: Record<string, string>
+  answered: boolean
+  done: boolean
+}
 interface RebuildState { placed: string[]; wrongSteps: string[]; done: boolean }
 type Message = { tone: 'note' | 'caution' | 'pass'; text: string } | null
 
-const newFind = (a: Appliance): FindState => ({ run: findRun(a, Math.floor(Math.random() * 2 ** 31)), index: 0, taps: {}, answered: false, done: false })
+function newFind(a: Appliance): FindState {
+  const seed = Math.floor(Math.random() * 2 ** 31)
+  return {
+    run: findRun(a, seed),
+    order: shuffled(a.parts.map(p => p.id), seed),
+    index: 0,
+    taps: {},
+    answered: false,
+    done: false,
+  }
+}
+
+/**
+ * Catches a failure loading or running the 3D scene, such as the lazy
+ * chunk failing to fetch, and falls back to the simple view the same way
+ * Scene3D's own onFail does for a failure inside its effect, rather than
+ * crashing the whole lab.
+ */
+class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {
+    this.props.onFail()
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
 
 export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
   const requested = typeof config?.appliance === 'string' ? config.appliance : ''
@@ -51,28 +123,60 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
   const [rebuild, setRebuild] = useState<RebuildState>({ placed: [], wrongSteps: [], done: false })
   const [message, setMessage] = useState<Message>(null)
   const [resetSignal, setResetSignal] = useState(0)
+  const questionRef = useRef<HTMLParagraphElement>(null)
+  const focusNextQuestion = useRef(false)
 
-  // A new appliance or a new mode starts that mode from the beginning.
+  // Set only by nextQuestion when it moves to a later question (never on
+  // the transition into the done state), so keyboard focus follows onto the
+  // new question instead of being dropped when the old one's button and
+  // text unmount.
   useEffect(() => {
+    if (focusNextQuestion.current) {
+      focusNextQuestion.current = false
+      questionRef.current?.focus()
+    }
+  }, [find?.index])
+
+  const steps = useMemo(() => (appliance ? reassemblyOrder(appliance) : []), [appliance])
+
+  /**
+   * A fresh appliance or a fresh mode starts that mode from the beginning.
+   * Called from the handlers that change applianceId or mode, rather than
+   * from an effect keyed on them: an effect runs after the render that
+   * already paired the new appliance or mode with the previous run's
+   * state, so a pointer or keyboard event landing in that one render would
+   * act on the wrong pairing. Setting every piece of state in the same
+   * handler keeps them in one batch, so no render shows a new appliance
+   * next to the old one's find run or take-apart progress.
+   */
+  function resetRun(a: Appliance | undefined) {
     setSelected(null)
     setExplode(0)
     setSeeThrough(false)
     setApart({ safetyDone: false, removed: [] })
-    setFind(appliance ? newFind(appliance) : null)
+    setFind(a ? newFind(a) : null)
     setRebuild({ placed: [], wrongSteps: [], done: false })
     setMessage(null)
-  }, [applianceId, mode, appliance])
+  }
 
-  const steps = useMemo(() => (appliance ? reassemblyOrder(appliance) : []), [appliance])
+  function switchAppliance(id: string) {
+    setApplianceId(id)
+    resetRun(APPLIANCES[id])
+  }
+
+  function switchMode(m: Mode) {
+    setMode(m)
+    resetRun(appliance)
+  }
 
   if (!appliance) {
     return <p style={{ color: 'var(--ink-3)' }}>This activity is not available yet.</p>
   }
 
   const question = find && !find.done ? find.run[find.index] : undefined
-  const markers = mode === 'find'
-    ? Object.fromEntries(appliance.parts.map((p, i) => [p.id, i + 1]))
-    : null
+  const isLastQuestion = !!find && find.index === find.run.length - 1
+  const findNumber = mode === 'find' && find ? new Map(find.order.map((id, i) => [id, i + 1])) : null
+  const markers = findNumber ? Object.fromEntries(findNumber) : null
   const removedForScene =
     mode === 'apart' ? apart.removed
       : mode === 'rebuild' ? removableParts(appliance).map(p => p.id).filter(id => !rebuild.placed.includes(id))
@@ -116,6 +220,14 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
     }
     if (mode === 'find' && find && question && !find.answered) {
       const taps = { ...find.taps, [question.id]: partId }
+      // The run is recorded the moment its last question is answered, not
+      // on a later button press: a student who closes the tab right after
+      // answering has still completed the run, and one who never reaches
+      // the last question never gets a record for it.
+      if (find.index === find.run.length - 1) {
+        const s = scoreFind(find.run, taps)
+        record('find', s.score, s.wrong)
+      }
       setFind({ ...find, taps, answered: true })
       setMessage(partId === question.answer
         ? { tone: 'pass', text: `Right: ${partById(a, partId)?.name ?? ''}.` }
@@ -127,7 +239,16 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
       const step = steps.find(s => s.place.some(id => !rebuild.placed.includes(id)))
       if (!r.ok) {
         setMessage({ tone: 'caution', text: r.reason })
-        if (step && !rebuild.wrongSteps.includes(step.id)) setRebuild({ ...rebuild, wrongSteps: [...rebuild.wrongSteps, step.id] })
+        const part = partById(a, partId)
+        // Only a genuine ordering mistake costs the step: a removable part
+        // that is not yet placed and is not what the current step wants.
+        // A double tap on a part just placed ("already in place"), or a tap
+        // on the soleplate or the element (the only assembled geometry at
+        // the start, which "never came off"), is shown its message and
+        // costs nothing.
+        if (part && !part.base && !rebuild.placed.includes(partId) && step && !step.place.includes(partId)) {
+          if (!rebuild.wrongSteps.includes(step.id)) setRebuild({ ...rebuild, wrongSteps: [...rebuild.wrongSteps, step.id] })
+        }
         return
       }
       const placed = [...rebuild.placed, partId]
@@ -145,13 +266,20 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
     if (!find) return
     const index = find.index + 1
     if (index >= find.run.length) {
+      // Already recorded in tap() when the last question was answered;
+      // this just reveals the tally.
       const s = scoreFind(find.run, find.taps)
-      record('find', s.score, s.wrong)
       setFind({ ...find, done: true, answered: false })
       setMessage({ tone: s.wrong.length ? 'note' : 'pass', text: `You found ${find.run.length - s.wrong.length} of ${find.run.length}.` })
       return
     }
     setFind({ ...find, index, answered: false })
+    setMessage(null)
+    focusNextQuestion.current = true
+  }
+
+  function resetRebuild() {
+    setRebuild({ placed: [], wrongSteps: [], done: false })
     setMessage(null)
   }
 
@@ -162,7 +290,7 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
     <section aria-label={`3D workbench, ${appliance.name}`} className="workbench-lab">
       <div className="wb-chips" role="group" aria-label="Appliance">
         {APPLIANCE_ORDER.map(id => (
-          <button key={id} type="button" className="wb-chip" aria-pressed={id === applianceId} onClick={() => setApplianceId(id)}>
+          <button key={id} type="button" className="wb-chip" aria-pressed={id === applianceId} onClick={() => switchAppliance(id)}>
             {APPLIANCES[id]?.name}
           </button>
         ))}
@@ -178,7 +306,7 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
         <div className="wb-chips" role="group" aria-label="Mode">
           {MODES.map(m => (
-            <button key={m.id} type="button" className="wb-chip" aria-pressed={m.id === mode} onClick={() => setMode(m.id)} disabled={simple}>
+            <button key={m.id} type="button" className="wb-chip" aria-pressed={m.id === mode} onClick={() => switchMode(m.id)} disabled={simple}>
               {m.label}
             </button>
           ))}
@@ -194,7 +322,9 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
         <div className="workbench">
           <div className="wb-view">
             <Suspense fallback={<p className="wb-loading">Loading the 3D view</p>}>
-              <Scene3D appliance={appliance} state={sceneState} onPick={tap} onFail={() => setSimple(true)} resetSignal={resetSignal} />
+              <SceneBoundary onFail={() => setSimple(true)}>
+                <Scene3D appliance={appliance} state={sceneState} onPick={tap} onFail={() => setSimple(true)} resetSignal={resetSignal} />
+              </SceneBoundary>
             </Suspense>
             <button type="button" className="plate plate--quiet wb-reset" onClick={() => setResetSignal(n => n + 1)}>
               <ArrowCounterClockwise weight="bold" aria-hidden />Reset view
@@ -202,7 +332,7 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
           </div>
 
           <div className="wb-panel">
-            <div className="sign" aria-live="polite">
+            <div className="sign">
               {mode === 'explore' && (
                 <>
                   {part ? (
@@ -259,15 +389,21 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
                 ) : question ? (
                   <>
                     <p className="label" style={{ margin: '0 0 4px' }}>Question {find.index + 1} of {find.run.length}</p>
-                    <p style={{ margin: '0 0 10px', fontWeight: 700 }}>{question.prompt}</p>
-                    {find.answered && <PlateButton variant="primary" onClick={nextQuestion}>Next</PlateButton>}
+                    <p ref={questionRef} tabIndex={-1} style={{ margin: '0 0 10px', fontWeight: 700 }}>{question.prompt}</p>
+                    {find.answered && (
+                      <PlateButton variant="primary" onClick={nextQuestion}>{isLastQuestion ? 'See result' : 'Next'}</PlateButton>
+                    )}
                   </>
                 ) : null
               )}
 
               {mode === 'rebuild' && (
                 rebuild.done ? (
-                  <p style={{ margin: 0 }}><strong>Last step.</strong> {appliance.reassemblyFinish}</p>
+                  <>
+                    <p style={{ margin: '0 0 6px' }}><strong>Last step.</strong> {appliance.reassemblyFinish}</p>
+                    <p style={{ margin: '0 0 10px' }}>You placed {steps.length - rebuild.wrongSteps.length} of {steps.length} steps right first time.</p>
+                    <PlateButton variant="primary" onClick={resetRebuild}>Try again</PlateButton>
+                  </>
                 ) : (
                   <>
                     <p className="label" style={{ margin: '0 0 4px' }}>{rebuild.placed.length} of {removableParts(appliance).length} parts back</p>
@@ -277,17 +413,22 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
               )}
 
               {message && (
-                <p role="status" style={{ margin: '10px 0 0', color: message.tone === 'caution' ? 'var(--caution)' : message.tone === 'pass' ? 'var(--pass)' : 'var(--ink)' }}>
+                <p role="status" aria-live="polite" style={{ margin: '10px 0 0', color: message.tone === 'caution' ? 'var(--caution)' : message.tone === 'pass' ? 'var(--pass)' : 'var(--ink)' }}>
                   {message.text}
                 </p>
               )}
             </div>
 
             <ul className="wb-parts" aria-label="Parts">
-              {appliance.parts.map((p, i) => (
+              {appliance.parts.map(p => (
                 <li key={p.id}>
-                  <button type="button" className="wb-chip" aria-pressed={mode === 'explore' && selected === p.id} onClick={() => tap(p.id)}>
-                    {mode === 'find' ? `Part ${i + 1}` : p.name}
+                  <button
+                    type="button"
+                    className="wb-chip"
+                    {...(mode === 'explore' ? { 'aria-pressed': selected === p.id } : {})}
+                    onClick={() => tap(p.id)}
+                  >
+                    {findNumber ? `Part ${findNumber.get(p.id)}` : p.name}
                   </button>
                 </li>
               ))}

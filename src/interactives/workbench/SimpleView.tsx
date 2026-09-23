@@ -23,7 +23,7 @@ export function SimpleView({ appliance, moduleId }: { appliance: Appliance; modu
             <p style={{ margin: '0 0 4px' }}>{p.what} {p.does}</p>
             {p.test && (
               <p style={{ margin: 0, color: 'var(--ink-2)' }}>
-                Where to test: {p.test.setting}. {p.test.probes} A healthy part reads: {p.test.healthy}
+                Where to test: unplugged, meter on {p.test.setting}. {p.test.probes} A healthy part reads: {p.test.healthy}
               </p>
             )}
           </li>
