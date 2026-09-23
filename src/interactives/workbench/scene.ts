@@ -339,21 +339,28 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
     raycaster.setFromCamera(ndc, camera)
     const hits = raycaster.intersectObjects(root.children, true)
-    // See-through lets a tap reach a shell's interior (Find the part runs it exploded
-    // with the casing ghosted), so a shell part must never absorb a tap meant for the
-    // part it is hiding.
-    const passesShell = (id: string) => !state.seeThrough || !shellIds.has(id)
     // Marker sprites render with depthTest off so they always show on top, but the ray
     // intersects them at their real depth, which can sort behind the part they label.
-    // A marker hit always wins over a mesh hit, wherever it falls in the sorted list.
-    const markerHit = hits.find(
-      h => typeof h.object.userData.markerFor === 'string' && passesShell(h.object.userData.markerFor as string),
-    )
+    // A marker hit always wins, and is never shell-filtered: a marker is a deliberate
+    // Find-the-part target (q6's answer is the cover itself, a shell) regardless of
+    // whether see-through happens to be showing something else behind it.
+    const markerHit = hits.find(h => typeof h.object.userData.markerFor === 'string')
     if (markerHit) {
       opts.onPick(markerHit.object.userData.markerFor as string)
       return
     }
-    const hit = hits.find(h => typeof h.object.userData.partId === 'string' && passesShell(h.object.userData.partId as string))
+    const partHits = hits.filter(h => typeof h.object.userData.partId === 'string')
+    if (state.seeThrough) {
+      // See-through lets a tap reach a shell's interior, so the nearest part that is not
+      // a shell wins first (the thermostat behind a ghosted cover). Only when the ray
+      // hits nothing but shell parts does the nearest shell hit win, so the cover and the
+      // handle stay pickable where nothing sits behind them.
+      const nonShell = partHits.find(h => !shellIds.has(h.object.userData.partId as string))
+      const hit = nonShell ?? partHits[0]
+      opts.onPick(hit ? (hit.object.userData.partId as string) : null)
+      return
+    }
+    const hit = partHits[0]
     opts.onPick(hit ? (hit.object.userData.partId as string) : null)
   }
   const onLost = (e: Event) => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; opts.onContextLost() }
