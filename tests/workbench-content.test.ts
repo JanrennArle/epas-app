@@ -128,7 +128,7 @@ describe('workbench appliances', () => {
   })
 
   it('has no em or en dash in any string', () => {
-    for (const a of all) for (const s of strings(a)) expect(/[–—]/.test(s), `${a.id}: ${s}`).toBe(false)
+    for (const a of all) for (const s of strings(a)) expect(new RegExp('[\\u2013\\u2014]').test(s), `${a.id}: ${s}`).toBe(false)
   })
 
   it('stays within the triangle budget', () => {

@@ -112,7 +112,7 @@ export const iron: Appliance = {
       does: 'Brings mains power in. The sleeve stops the cord bending sharply at the entry, where repeated flexing breaks the conductors.',
       test: {
         setting: 'Continuity',
-        probes: 'From each plug pin to the matching conductor at the terminal block, flexing the cord near the entry as you watch.',
+        probes: 'From each plug pin to the matching conductor at the free end of the cord, flexing the cord near the entry as you watch.',
         healthy: 'Steady continuity on both conductors that does not flicker as the cord flexes, and none between the two.',
       },
       explode: [-9, 0, 0],
@@ -172,7 +172,7 @@ export const iron: Appliance = {
     { id: 'q1', prompt: 'Which part switches the heat on and off to hold the temperature you chose?', answer: 'thermostat', reason: 'The thermostat\'s bimetallic strip bends as it warms and opens its contacts at the set temperature.' },
     { id: 'q2', prompt: 'Which part cuts the power permanently if the iron overheats?', answer: 'fuse', reason: 'The thermal fuse opens once at its rated temperature and never closes again.' },
     { id: 'q3', prompt: 'Which part turns electric current into heat?', answer: 'element', reason: 'The heating element is the resistance coil cast into the soleplate.' },
-    { id: 'q4', prompt: 'Which part shows you when the iron is being supplied?', answer: 'lamp', reason: 'The pilot lamp glows whenever the thermostat is closed.' },
+    { id: 'q4', prompt: 'Which part shows you when the iron is heating?', answer: 'lamp', reason: 'The pilot lamp glows whenever the thermostat is closed.' },
     { id: 'q5', prompt: 'Which part joins the supply cord to the internal wiring?', answer: 'terminal', reason: 'The ceramic terminal block at the heel is where the cord is screwed down.' },
     { id: 'q6', prompt: 'Which part keeps fingers away from the live connections?', answer: 'cover', reason: 'The cover shell encloses the terminals and the hot metal.' },
   ],
