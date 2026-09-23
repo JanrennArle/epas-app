@@ -415,7 +415,16 @@ ul { list-style: disc; }
 @media (min-width: 1000px) { .wb-view { aspect-ratio: 16 / 11; } }
 .wb-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .wb-canvas:active { cursor: grabbing; }
-.wb-reset { position: absolute; top: 10px; right: 10px; background: var(--surface); }
+.wb-reset { position: absolute; top: 8px; right: 8px; background: var(--surface); z-index: 2; }
+@media (max-width: 600px) {
+  /* Icon-only, so the control covers as little of the model as possible on a phone,
+     where the canvas is narrowest and every marker matters. Still a 44px target and
+     still named "Reset view" to assistive tech, via the button's aria-label. */
+  .wb-reset { min-height: 44px; min-width: 44px; padding: 0; gap: 0; }
+  .wb-reset .wb-reset-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
 .wb-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-2); }
 .wb-panel { display: grid; gap: calc(var(--pitch) * 0.4); min-width: 0; }
 .wb-chips { display: flex; flex-wrap: wrap; gap: 6px; }

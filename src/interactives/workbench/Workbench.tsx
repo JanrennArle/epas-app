@@ -326,8 +326,13 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
                 <Scene3D appliance={appliance} state={sceneState} onPick={tap} onFail={() => setSimple(true)} resetSignal={resetSignal} />
               </SceneBoundary>
             </Suspense>
-            <button type="button" className="plate plate--quiet wb-reset" onClick={() => setResetSignal(n => n + 1)}>
-              <ArrowCounterClockwise weight="bold" aria-hidden />Reset view
+            <button
+              type="button"
+              className="plate plate--quiet wb-reset"
+              aria-label="Reset view"
+              onClick={() => setResetSignal(n => n + 1)}
+            >
+              <ArrowCounterClockwise weight="bold" aria-hidden /><span className="wb-reset-label">Reset view</span>
             </button>
           </div>
 
