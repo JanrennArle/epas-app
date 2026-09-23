@@ -1,0 +1,351 @@
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import type { Appliance, MaterialKey, Vec3 } from '../../lib/workbench'
+import { buildGeometry } from './shapes'
+import { createMaterials } from './materials'
+
+export interface SceneTheme { background: string; select: string; next: string; danger: string }
+
+export interface SceneState {
+  selected: string | null
+  /** The part the take-apart step wants next: the plate-yellow outline. */
+  next: string | null
+  /** The right answer, shown after a wrong first tap in Find the part. */
+  reveal: string | null
+  removed: string[]
+  explode: number
+  seeThrough: boolean
+  /** Part id to marker number, shown only in Find the part. */
+  markers: Record<string, number> | null
+}
+
+export interface SceneHandle {
+  setAppliance(a: Appliance): void
+  update(s: SceneState): void
+  setTheme(t: SceneTheme): void
+  resetView(): void
+  resize(): void
+  dispose(): void
+}
+
+interface Options {
+  onPick: (partId: string | null) => void
+  onContextLost: () => void
+  reducedMotion: boolean
+  lowPower: boolean
+  theme: SceneTheme
+}
+
+interface PartNode {
+  id: string
+  group: THREE.Group
+  explode: THREE.Vector3
+  target: THREE.Vector3
+  shell: boolean
+  materials: THREE.MeshStandardMaterial[]
+  focus: THREE.Mesh[]
+  dangerHull: THREE.Mesh[]
+  marker: THREE.Sprite | null
+  centre: THREE.Vector3
+}
+
+const REMOVED_FACTOR = 1.7
+const PICK_SLOP = 6
+
+/** Pushes vertices out along their normals: an outline drawn from the back faces. */
+function outlineMaterial(color: string, thickness: number): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })
+  m.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>\n transformed += normal * ${thickness.toFixed(4)};`,
+    )
+  }
+  return m
+}
+
+function markerSprite(n: number, size: number): THREE.Sprite {
+  const c = document.createElement('canvas')
+  c.width = 64
+  c.height = 64
+  const g = c.getContext('2d')
+  if (g) {
+    g.fillStyle = '#141816'
+    g.beginPath()
+    g.arc(32, 32, 30, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = '#F2F3EE'
+    g.font = 'bold 34px sans-serif'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(String(n), 32, 34)
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }))
+  s.renderOrder = 10
+  s.scale.set(size, size, size)
+  return s
+}
+
+function contactShadow(width: number, depth: number): THREE.Mesh {
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 128
+  const g = c.getContext('2d')
+  if (g) {
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64)
+    grad.addColorStop(0, 'rgba(0,0,0,0.35)')
+    grad.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 128, 128)
+  }
+  const tex = new THREE.CanvasTexture(c)
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, depth),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+  )
+  m.rotation.x = -Math.PI / 2
+  m.position.y = -0.02
+  return m
+}
+
+const v = (p: Vec3 | undefined, fallback = 0) => new THREE.Vector3(p?.[0] ?? fallback, p?.[1] ?? fallback, p?.[2] ?? fallback)
+
+export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHandle {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !opts.lowPower, powerPreference: 'default' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.lowPower ? 1.5 : 2))
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+
+  const scene = new THREE.Scene()
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  scene.environment = env
+  const key = new THREE.DirectionalLight(0xffffff, 1.4)
+  key.position.set(12, 20, 10)
+  scene.add(key, new THREE.AmbientLight(0xffffff, 0.25))
+
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 500)
+  const controls = new OrbitControls(camera, canvas)
+  controls.enableDamping = !opts.reducedMotion
+  controls.dampingFactor = 0.12
+
+  const base = createMaterials()
+  let theme = opts.theme
+  let root = new THREE.Group()
+  scene.add(root)
+  let nodes: PartNode[] = []
+  let state: SceneState = { selected: null, next: null, reveal: null, removed: [], explode: 0, seeThrough: false, markers: null }
+  let home = { position: new THREE.Vector3(20, 15, 20), target: new THREE.Vector3() }
+  let cameraGoal: { position: THREE.Vector3; target: THREE.Vector3 } | null = null
+  let radius = 10
+  let raf = 0
+  let last = 0
+  let disposed = false
+
+  const focusMaterial = outlineMaterial(theme.select, 0.12)
+  const dangerMaterial = outlineMaterial(theme.danger, 0.06)
+
+  function schedule() {
+    if (!raf && !disposed) raf = requestAnimationFrame(frame)
+  }
+
+  function frame(t: number) {
+    raf = 0
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 1 / 60
+    last = t
+    let moving = false
+    const k = 1 - Math.exp(-dt * 12)
+    for (const n of nodes) {
+      if (opts.reducedMotion) n.group.position.copy(n.target)
+      else if (n.group.position.distanceToSquared(n.target) > 1e-5) {
+        n.group.position.lerp(n.target, k)
+        moving = true
+      } else n.group.position.copy(n.target)
+    }
+    if (cameraGoal) {
+      if (opts.reducedMotion) {
+        camera.position.copy(cameraGoal.position)
+        controls.target.copy(cameraGoal.target)
+        cameraGoal = null
+      } else {
+        camera.position.lerp(cameraGoal.position, k)
+        controls.target.lerp(cameraGoal.target, k)
+        if (camera.position.distanceToSquared(cameraGoal.position) < 1e-4) cameraGoal = null
+        moving = true
+      }
+    }
+    const changed = controls.update()
+    renderer.render(scene, camera)
+    if (moving || changed || cameraGoal) schedule()
+    else last = 0
+  }
+
+  function clearAppliance() {
+    root.traverse(o => {
+      if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {
+        if (o instanceof THREE.Mesh && !o.userData.hull) o.geometry.dispose()
+        const m = o.material as THREE.Material | THREE.Material[]
+        for (const mat of Array.isArray(m) ? m : [m]) {
+          if (mat === focusMaterial || mat === dangerMaterial) continue
+          if (mat instanceof THREE.SpriteMaterial || mat instanceof THREE.MeshBasicMaterial) mat.map?.dispose()
+          mat.dispose()
+        }
+      }
+    })
+    scene.remove(root)
+    root = new THREE.Group()
+    scene.add(root)
+    nodes = []
+  }
+
+  function setAppliance(a: Appliance) {
+    clearAppliance()
+    const bounds = new THREE.Box3()
+    for (const p of a.parts) {
+      const group = new THREE.Group()
+      const materials: THREE.MeshStandardMaterial[] = []
+      const focus: THREE.Mesh[] = []
+      const dangerHull: THREE.Mesh[] = []
+      for (const inst of p.shapes) {
+        const geometry = buildGeometry(inst.shape)
+        const material = base[inst.material as MaterialKey].clone()
+        materials.push(material)
+        const mesh = new THREE.Mesh(geometry, material)
+        mesh.position.copy(v(inst.position))
+        if (inst.rotation) mesh.rotation.set(...inst.rotation)
+        if (inst.scale) mesh.scale.set(...inst.scale)
+        mesh.userData.partId = p.id
+        group.add(mesh)
+        const hull = new THREE.Mesh(geometry, focusMaterial)
+        hull.userData.hull = true
+        hull.raycast = () => {}
+        hull.visible = false
+        mesh.add(hull)
+        focus.push(hull)
+        if (p.danger) {
+          const d = new THREE.Mesh(geometry, dangerMaterial)
+          d.userData.hull = true
+          d.raycast = () => {}
+          mesh.add(d)
+          dangerHull.push(d)
+        }
+      }
+      root.add(group)
+      group.updateMatrixWorld(true)
+      const box = new THREE.Box3().setFromObject(group)
+      bounds.union(box)
+      nodes.push({
+        id: p.id, group, explode: v(p.explode), target: new THREE.Vector3(), shell: !!p.shell,
+        materials, focus, dangerHull, marker: null, centre: box.getCenter(new THREE.Vector3()),
+      })
+    }
+    const size = bounds.getSize(new THREE.Vector3())
+    radius = Math.max(size.x, size.y, size.z)
+    root.add(contactShadow(size.x * 1.5, size.z * 1.9))
+    home = { position: v(a.camera.position), target: v(a.camera.target) }
+    camera.position.copy(home.position)
+    controls.target.copy(home.target)
+    controls.minDistance = radius * 0.6
+    controls.maxDistance = radius * 4
+    camera.near = radius / 100
+    camera.far = radius * 20
+    camera.updateProjectionMatrix()
+    update(state)
+  }
+
+  function update(s: SceneState) {
+    state = s
+    const markerSize = radius * 0.06
+    for (const n of nodes) {
+      const removed = s.removed.includes(n.id)
+      n.target.copy(n.explode).multiplyScalar(removed ? REMOVED_FACTOR : s.explode)
+      const see = s.seeThrough && n.shell
+      for (const m of n.materials) {
+        const clear = m.userData.clear ?? (m.userData.clear = m.transparent && m.opacity < 1)
+        m.transparent = see || clear
+        m.opacity = see ? 0.12 : clear ? 0.35 : 1
+        m.depthWrite = !see
+        m.needsUpdate = true
+      }
+      const colour = s.selected === n.id ? theme.select : s.reveal === n.id ? theme.select : s.next === n.id ? theme.next : null
+      for (const h of n.focus) h.visible = colour !== null
+      if (colour) focusMaterial.color.set(colour)
+      const number = s.markers?.[n.id]
+      if (number !== undefined && !n.marker) {
+        n.marker = markerSprite(number, markerSize)
+        n.marker.position.copy(n.centre).add(new THREE.Vector3(0, markerSize * 1.2, 0))
+        n.group.add(n.marker)
+      } else if (number === undefined && n.marker) {
+        n.group.remove(n.marker)
+        n.marker.material.map?.dispose()
+        n.marker.material.dispose()
+        n.marker = null
+      }
+    }
+    schedule()
+  }
+
+  function setTheme(t: SceneTheme) {
+    theme = t
+    scene.background = new THREE.Color(t.background)
+    dangerMaterial.color.set(t.danger)
+    update(state)
+  }
+
+  let down: { x: number; y: number } | null = null
+  const raycaster = new THREE.Raycaster()
+  const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY } }
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > PICK_SLOP) { down = null; return }
+    down = null
+    const r = canvas.getBoundingClientRect()
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+    raycaster.setFromCamera(ndc, camera)
+    const hit = raycaster.intersectObjects(root.children, true).find(h => typeof h.object.userData.partId === 'string')
+    opts.onPick(hit ? (hit.object.userData.partId as string) : null)
+  }
+  const onLost = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; opts.onContextLost() }
+  canvas.addEventListener('pointerdown', onDown)
+  canvas.addEventListener('pointerup', onUp)
+  canvas.addEventListener('webglcontextlost', onLost)
+  controls.addEventListener('change', schedule)
+
+  function resize() {
+    const w = canvas.clientWidth || 1
+    const h = canvas.clientHeight || 1
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    schedule()
+  }
+
+  setTheme(theme)
+  resize()
+
+  return {
+    setAppliance,
+    update,
+    setTheme,
+    resetView() { cameraGoal = { position: home.position.clone(), target: home.target.clone() }; schedule() },
+    resize,
+    dispose() {
+      disposed = true
+      cancelAnimationFrame(raf)
+      canvas.removeEventListener('pointerdown', onDown)
+      canvas.removeEventListener('pointerup', onUp)
+      canvas.removeEventListener('webglcontextlost', onLost)
+      controls.removeEventListener('change', schedule)
+      controls.dispose()
+      clearAppliance()
+      for (const m of Object.values(base)) m.dispose()
+      focusMaterial.dispose()
+      dangerMaterial.dispose()
+      env.dispose()
+      pmrem.dispose()
+      renderer.dispose()
+    },
+  }
+}
