@@ -12,8 +12,26 @@ import { MatchActivity } from '../MatchActivity'
 export function SimpleView({ appliance, moduleId }: { appliance: Appliance; moduleId: string }) {
   const fa = appliance.fallbackActivity
   const kind = fa ? ACTIVITIES[fa]?.kind : undefined
-  if (fa && kind === 'hotspot') return <HotspotActivity moduleId={moduleId} config={{ activity: fa }} />
-  if (fa && kind === 'match') return <MatchActivity moduleId={moduleId} config={{ activity: fa }} />
+  const activity = fa && kind === 'hotspot' ? <HotspotActivity moduleId={moduleId} config={{ activity: fa }} />
+    : fa && kind === 'match' ? <MatchActivity moduleId={moduleId} config={{ activity: fa }} />
+    : null
+  if (activity) {
+    // A flat activity knows nothing about this appliance's hazards, so its danger
+    // warnings go above it: one callout per danger part, named, with its own text.
+    const dangers = appliance.parts.filter(p => p.danger)
+    return (
+      <>
+        {dangers.map(p => (
+          <div key={p.id} className="callout callout--safety" role="note" style={{ marginBottom: 12 }}>
+            <strong><Warning weight="fill" aria-hidden />Safety</strong>
+            <span style={{ display: 'block', fontWeight: 600 }}>{p.name}</span>
+            {p.danger}
+          </div>
+        ))}
+        {activity}
+      </>
+    )
+  }
 
   return (
     <div className="sign" style={{ padding: 0 }}>

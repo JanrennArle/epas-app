@@ -21,6 +21,9 @@ export interface SceneState {
   seeThrough: boolean
   /** Part id to marker number, shown only in Find the part. */
   markers: Record<string, number> | null
+  /** Draw the red outline on danger parts. Off in Find the part: every danger part is
+   * also the answer to one of its questions, so the red would point at an answer. */
+  showDanger: boolean
 }
 
 export interface SceneHandle {
@@ -187,7 +190,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   let root = new THREE.Group()
   scene.add(root)
   let nodes: PartNode[] = []
-  let state: SceneState = { selected: null, next: null, reveal: null, removed: [], explode: 0, seeThrough: false, markers: null }
+  let state: SceneState = { selected: null, next: null, reveal: null, removed: [], explode: 0, seeThrough: false, markers: null, showDanger: true }
   let home = { position: new THREE.Vector3(20, 15, 20), target: new THREE.Vector3() }
   let cameraGoal: { position: THREE.Vector3; target: THREE.Vector3 } | null = null
   let radius = 10
@@ -485,7 +488,14 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
           m.emissiveIntensity = m.userData.baseEmissiveIntensity as number
         }
       }
-      for (const h of n.focus) h.visible = lit
+      // With the red hidden, a danger part's highlight goes back to the ordinary width, so a
+      // revealed answer in Find the part is outlined exactly like any other part.
+      const dangerShown = s.showDanger && n.dangerHull.length > 0
+      for (const h of n.dangerHull) h.visible = s.showDanger
+      for (const h of n.focus) {
+        h.visible = lit
+        if (n.dangerHull.length > 0) h.material = dangerShown ? dangerFocusMaterial : focusMaterial
+      }
       const number = s.markers?.[n.id]
       if (number !== undefined && !n.marker) {
         n.marker = markerSprite(number, markerSize, n.id)

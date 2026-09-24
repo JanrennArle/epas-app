@@ -205,6 +205,9 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
     explode: mode === 'explore' ? explode : mode === 'find' ? 1 : 0,
     seeThrough: (mode === 'explore' && seeThrough) || mode === 'find',
     markers,
+    // The red danger outline would mark an answer in Find the part; the Safety callouts
+    // in the other modes and the take-apart steps still carry the warning.
+    showDanger: mode !== 'find',
   }
 
   function record(modeName: 'find' | 'rebuild', score: number, wrong: string[]) {
