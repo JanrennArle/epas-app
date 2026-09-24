@@ -91,7 +91,7 @@ A pure engine, `src/lib/meter.ts`, owns everything the meter does. The 3D and fl
 
 ### 5.1 Display
 
-A 3½-digit display, 1999 count. Over range shows a lone `1` at the left, as on the real meter. The decimal point and the unit annunciator follow the range. A 4.7 kΩ part reads `4.70` on 20k, `4.7` on 200k, `1` on 2k, and `.004` on 20M; each range shows only what its resolution allows. A minus sign appears on DC volts when the probes are reversed.
+A 3½-digit display, 1999 count. Over range shows a lone `1` at the left, as on the real meter. The decimal point and the unit annunciator follow the range. A 4.7 kΩ part reads `4.70` on 20k, `4.7` on 200k, `1` on 2k, `0.005` on 2M and `0.00` on 20M; each range shows only what its resolution allows, and a leading zero is always shown. A minus sign appears on DC volts when the probes are reversed.
 
 ### 5.2 Dial positions (DT-9205A)
 
@@ -112,7 +112,7 @@ At OFF the display is blank. The dial turns one detent per tap on either side, o
 
 Four jacks: COM, VΩ, mA, 20A. The black plug belongs in COM and the red in VΩ for every Stage 1 measurement. The student can put either plug in any jack.
 
-- Red in mA or 20A while on Ω, diode or V: the display reads `0` or `.000` and the engine notes a **wrong jack** mistake.
+- Red in mA or 20A while on Ω or diode: the display reads `1`, because no Ω circuit runs through those jacks; on volts it reads zero. Either way the engine notes a **wrong jack** mistake.
 - Black not in COM: the display reads nothing useful and the engine notes a wrong jack mistake.
 - The 20A jack is named and explained in Free look; Stage 1 has no current measurement.
 
