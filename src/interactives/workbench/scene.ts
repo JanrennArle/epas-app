@@ -2,14 +2,17 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Appliance, MaterialKey, Vec3 } from '../../lib/workbench'
-import { buildGeometry } from './shapes'
+import { buildGeometry, buildOutlineGeometry } from './shapes'
 import { createMaterials } from './materials'
 
-export interface SceneTheme { background: string; select: string; next: string; danger: string }
+/** `highlight` marks the part in play in every mode: selected in Explore, next in Take
+ * apart, the revealed answer in Find the part. Only one of those shows at a time, so one
+ * colour is unambiguous, and the plate yellow reads on light and dark parts in both themes. */
+export interface SceneTheme { background: string; highlight: string; danger: string }
 
 export interface SceneState {
   selected: string | null
-  /** The part the take-apart step wants next: the plate-yellow outline. */
+  /** The part the take-apart step wants next. */
   next: string | null
   /** The right answer, shown after a wrong first tap in Find the part. */
   reveal: string | null
@@ -56,7 +59,12 @@ interface PartNode {
   corners: THREE.Vector3[]
 }
 
-const HIGHLIGHT_EMISSIVE = 0.55
+/** A faint lift in the highlight colour, so a highlighted part keeps its own colour (a blue
+ * cover stays blue, a dark handle stays dark grey) and the outline does the marking. */
+const HIGHLIGHT_EMISSIVE = 0.02
+/** The highlight outline's width as a share of the appliance's largest dimension, so it
+ * reads the same on a small board as on a long iron at the fitted distance. */
+const FOCUS_OUTLINE = 0.0065
 /** Extra breathing room so a fresh fit never touches the canvas edge. */
 const FIT_MARGIN = 1.08
 /** The share of the view the larger of the projected width and height fills. */
@@ -67,19 +75,23 @@ const MAX_ZOOM_FACTOR = 3
 const REMOVED_FACTOR = 1.7
 const PICK_SLOP = 6
 
-/** Pushes vertices out along their normals: an outline drawn from the back faces. */
-function outlineMaterial(color: string, thickness: number, depthTest = true): THREE.MeshBasicMaterial {
+/** Pushes vertices out along their normals: an outline drawn from the back faces. The
+ * width is a uniform (`userData.thickness.value`), so it can follow the appliance's size. */
+function outlineMaterial(color: string, thickness: number, name: string, depthTest = true): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, depthTest })
+  const uniform = { value: thickness }
+  m.userData.thickness = uniform
   m.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace(
+    shader.uniforms.outlineThickness = uniform
+    shader.vertexShader = 'uniform float outlineThickness;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
-      `#include <begin_vertex>\n transformed += normal * ${thickness.toFixed(4)};`,
+      '#include <begin_vertex>\n transformed += normal * outlineThickness;',
     )
   }
   // Three keys a compiled program on onBeforeCompile.toString(), which is identical for
-  // every material built by this function. Without a distinct cache key the second
-  // material to compile reuses the first one's program, so one thickness wins for both.
-  m.customProgramCacheKey = () => `outline:${thickness.toFixed(4)}:${depthTest}`
+  // every material built by this function. A distinct key per outline gives each its own
+  // program, so each binds its own thickness uniform rather than sharing the first one's.
+  m.customProgramCacheKey = () => `outline:${name}:${depthTest}`
   return m
 }
 
@@ -199,8 +211,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   // in Find the part because a ghosted shell sets depthWrite false, so the depth buffer has
   // no occluder for it to be tested against. The danger outline stays depth-tested as before,
   // it is not meant to show through walls.
-  const focusMaterial = outlineMaterial(theme.select, 0.12, true)
-  const dangerMaterial = outlineMaterial(theme.danger, 0.06, true)
+  const focusMaterial = outlineMaterial(theme.highlight, 0.2, 'focus', true)
+  const dangerMaterial = outlineMaterial(theme.danger, 0.06, 'danger', true)
 
   function schedule() {
     if (!raf && !disposed && !lost) raf = requestAnimationFrame(frame)
@@ -240,7 +252,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   function clearAppliance() {
     root.traverse(o => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {
-        if (o instanceof THREE.Mesh && !o.userData.hull) o.geometry.dispose()
+        if (o instanceof THREE.Mesh && (!o.userData.hull || o.userData.ownGeometry)) o.geometry.dispose()
         const m = o.material as THREE.Material | THREE.Material[]
         for (const mat of Array.isArray(m) ? m : [m]) {
           if (mat === focusMaterial || mat === dangerMaterial) continue
@@ -279,14 +291,20 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
         if (inst.scale) mesh.scale.set(...inst.scale)
         mesh.userData.partId = p.id
         group.add(mesh)
-        const hull = new THREE.Mesh(geometry, focusMaterial)
+        // A fluted or grooved surface is outlined from its smooth envelope instead: pushed
+        // out along the normals, groove walls cross and poke through the part as stripes.
+        const envelope = buildOutlineGeometry(inst.shape)
+        const hullGeometry = envelope ?? geometry
+        const hull = new THREE.Mesh(hullGeometry, focusMaterial)
         hull.userData.hull = true
+        // Only a hull with a geometry of its own disposes it; the rest share the part's.
+        if (envelope) hull.userData.ownGeometry = true
         hull.raycast = () => {}
         hull.visible = false
         mesh.add(hull)
         focus.push(hull)
         if (p.danger) {
-          const d = new THREE.Mesh(geometry, dangerMaterial)
+          const d = new THREE.Mesh(hullGeometry, dangerMaterial)
           d.userData.hull = true
           d.raycast = () => {}
           mesh.add(d)
@@ -307,6 +325,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     }
     const size = bounds.getSize(new THREE.Vector3())
     radius = Math.max(size.x, size.y, size.z)
+    ;(focusMaterial.userData.thickness as { value: number }).value = radius * FOCUS_OUTLINE
     // Centred under the base parts (the soleplate, for the iron) and a little larger
     // than them, so it reads as the appliance standing on the bench. An appliance
     // with no base part falls back to its whole assembled footprint.
@@ -432,7 +451,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       const removed = s.removed.includes(n.id)
       n.target.copy(n.explode).multiplyScalar(removed ? REMOVED_FACTOR : s.explode)
       const see = s.seeThrough && n.shell
-      const colour = s.selected === n.id ? theme.select : s.reveal === n.id ? theme.select : s.next === n.id ? theme.next : null
+      const lit = s.selected === n.id || s.reveal === n.id || s.next === n.id
       for (const m of n.materials) {
         const clear = m.userData.clear ?? (m.userData.clear = m.transparent && m.opacity < 1)
         const transparent = see || clear
@@ -444,20 +463,20 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
         }
         m.opacity = see ? 0.12 : clear ? 0.35 : 1
         m.depthWrite = !see
-        // The outline alone can be thin at a distance, so a highlighted part also glows
-        // faintly in the highlight colour, on top of (never instead of) its own material.
-        // Restoring the material's own baseline (not black) matters for a part like the
-        // LED, which is meant to glow on its own even when nothing is highlighted.
-        if (colour) {
-          m.emissive.set(colour)
-          m.emissiveIntensity = Math.max(m.userData.baseEmissiveIntensity as number, HIGHLIGHT_EMISSIVE)
+        // A highlighted part lifts faintly in the highlight colour, never enough to change
+        // what it looks like; the outline does the marking. A material that glows on its
+        // own (the LED) keeps its own glow untouched. Restoring the material's own baseline
+        // (not black) is what puts every part back exactly as it was.
+        const glows = (m.userData.baseEmissiveIntensity as number) > 0
+        if (lit && !glows) {
+          m.emissive.set(theme.highlight)
+          m.emissiveIntensity = HIGHLIGHT_EMISSIVE
         } else {
           m.emissive.copy(m.userData.baseEmissive as THREE.Color)
           m.emissiveIntensity = m.userData.baseEmissiveIntensity as number
         }
       }
-      for (const h of n.focus) h.visible = colour !== null
-      if (colour) focusMaterial.color.set(colour)
+      for (const h of n.focus) h.visible = lit
       const number = s.markers?.[n.id]
       if (number !== undefined && !n.marker) {
         n.marker = markerSprite(number, markerSize, n.id)
@@ -482,6 +501,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     theme = t
     scene.background = new THREE.Color(t.background)
     dangerMaterial.color.set(t.danger)
+    focusMaterial.color.set(t.highlight)
     update(state)
   }
 

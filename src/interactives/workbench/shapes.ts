@@ -49,6 +49,17 @@ export function buildGeometry(shape: Shape): THREE.BufferGeometry {
   }
 }
 
+/**
+ * The geometry the highlight outline is drawn from, when it must differ from the shape
+ * itself: a fluted knob is outlined from its smooth, unfluted envelope, because pushing
+ * narrow grooves out along their normals makes the walls cross and show through the
+ * part as stripes. Null means outline the shape as it is.
+ */
+export function buildOutlineGeometry(shape: Shape): THREE.BufferGeometry | null {
+  if (shape.kind === 'knob') return knob(shape.radius, shape.height, shape.flutes, 0)
+  return null
+}
+
 export function triangleCount(g: THREE.BufferGeometry): number {
   const index = g.getIndex()
   const position = g.getAttribute('position')

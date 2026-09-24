@@ -8,8 +8,7 @@ function readTheme(): SceneTheme {
   const get = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback
   return {
     background: get('--surface', '#EEF2EF'),
-    select: get('--chrome', '#26302B'),
-    next: get('--plate', '#F2C230'),
+    highlight: get('--plate', '#F2C230'),
     danger: get('--danger', '#B3372A'),
   }
 }
