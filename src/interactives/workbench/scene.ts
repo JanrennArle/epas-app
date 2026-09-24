@@ -217,6 +217,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   const focusMaterial = outlineMaterial(theme.highlight, 0.2, 'focus', true)
   // Its width is set per appliance in setAppliance, from DANGER_OUTLINE.
   const dangerMaterial = outlineMaterial(theme.danger, 0.06, 'danger', true)
+  // A danger part's highlight is pushed out further by the danger outline's width, so the
+  // full yellow band sits outside the red ring instead of the red hull covering it.
+  const dangerFocusMaterial = outlineMaterial(theme.highlight, 0.26, 'focus-danger', true)
 
   function schedule() {
     if (!raf && !disposed && !lost) raf = requestAnimationFrame(frame)
@@ -259,7 +262,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
         if (o instanceof THREE.Mesh && (!o.userData.hull || o.userData.ownGeometry)) o.geometry.dispose()
         const m = o.material as THREE.Material | THREE.Material[]
         for (const mat of Array.isArray(m) ? m : [m]) {
-          if (mat === focusMaterial || mat === dangerMaterial) continue
+          if (mat === focusMaterial || mat === dangerMaterial || mat === dangerFocusMaterial) continue
           if (mat instanceof THREE.SpriteMaterial || mat instanceof THREE.MeshBasicMaterial) mat.map?.dispose()
           mat.dispose()
         }
@@ -299,7 +302,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
         // out along the normals, groove walls cross and poke through the part as stripes.
         const envelope = buildOutlineGeometry(inst.shape)
         const hullGeometry = envelope ?? geometry
-        const hull = new THREE.Mesh(hullGeometry, focusMaterial)
+        const hull = new THREE.Mesh(hullGeometry, p.danger ? dangerFocusMaterial : focusMaterial)
         hull.userData.hull = true
         // Only a hull with a geometry of its own disposes it; the rest share the part's.
         if (envelope) hull.userData.ownGeometry = true
@@ -331,6 +334,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     radius = Math.max(size.x, size.y, size.z)
     ;(focusMaterial.userData.thickness as { value: number }).value = radius * FOCUS_OUTLINE
     ;(dangerMaterial.userData.thickness as { value: number }).value = radius * DANGER_OUTLINE
+    ;(dangerFocusMaterial.userData.thickness as { value: number }).value = radius * (FOCUS_OUTLINE + DANGER_OUTLINE)
     // Centred under the base parts (the soleplate, for the iron) and a little larger
     // than them, so it reads as the appliance standing on the bench. An appliance
     // with no base part falls back to its whole assembled footprint.
@@ -507,6 +511,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     scene.background = new THREE.Color(t.background)
     dangerMaterial.color.set(t.danger)
     focusMaterial.color.set(t.highlight)
+    dangerFocusMaterial.color.set(t.highlight)
     update(state)
   }
 
@@ -603,6 +608,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       }
       focusMaterial.dispose()
       dangerMaterial.dispose()
+      dangerFocusMaterial.dispose()
       env.dispose()
       pmrem.dispose()
       renderer.dispose()
