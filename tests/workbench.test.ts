@@ -1,7 +1,7 @@
 import {
   applyTakeApartTap, checkReassemblyTap, checkTakeApartTap, currentReassemblyStep,
-  currentTakeApartStep, findRun, partById, reassemblyOrder, removableParts, scoreFind,
-  scoreReassembly,
+  currentTakeApartStep, findNumbering, findRun, fullyApartMessage, partById, partsListOrder,
+  reassemblyOrder, removableParts, scoreFind, scoreReassembly,
 } from '../src/lib/workbench'
 import type { Appliance, Part, TakeApartState } from '../src/lib/workbench'
 
@@ -73,6 +73,13 @@ describe('take apart', () => {
     if (!again.ok) expect(again.reason).toContain('already off')
   })
 
+  it('names the base parts, not a frame, when everything else is off', () => {
+    expect(fullyApartMessage({ ...box, parts: [part('board', { name: 'Circuit board', base: true }), part('lid')] }))
+      .toBe('Fully apart. Every part is off except the circuit board.')
+    expect(fullyApartMessage({ ...box, parts: [part('a', { name: 'Soleplate', base: true }), part('b', { name: 'Heating element', base: true }), part('c', { name: 'LED board', base: true })] }))
+      .toBe('Fully apart. Every part is off except the soleplate, heating element and LED board.')
+  })
+
   it('does not add a part twice', () => {
     expect(applyTakeApartTap({ safetyDone: true, removed: ['screw'] }, 'screw').removed).toEqual(['screw'])
   })
@@ -132,5 +139,51 @@ describe('find the part', () => {
     const s = scoreFind(run, taps)
     expect(s.score).toBeCloseTo(2 / 3)
     expect(s.wrong).toEqual([first!.id])
+  })
+})
+
+/** Six parts and six questions asked in part order: the case a shared stream would leak. */
+const six: Appliance = {
+  ...box,
+  parts: ['a', 'b', 'c', 'd', 'e', 'f'].map(id => part(id)),
+  questions: ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id: `q-${id}`, prompt: 'p', answer: id, reason: 'r' })),
+}
+const SEEDS = Array.from({ length: 1000 }, (_, i) => i)
+
+describe('find the part numbering', () => {
+  it('numbers every part once, and the same seed gives the same numbering', () => {
+    expect([...findNumbering(box, 7)].sort()).toEqual(box.parts.map(p => p.id).sort())
+    expect(findNumbering(box, 7)).toEqual(findNumbering(box, 7))
+    expect(new Set(SEEDS.slice(0, 20).map(s => findNumbering(box, s).join())).size).toBeGreaterThan(1)
+  })
+
+  it('is never the authoring order, nor its reverse from three parts up', () => {
+    const two = { ...box, parts: [part('x'), part('y')] }
+    const three = { ...box, parts: [part('x'), part('y'), part('z')] }
+    for (const s of SEEDS) {
+      expect(findNumbering(two, s), `seed ${s}`).toEqual(['y', 'x'])
+      const n = findNumbering(three, s).join()
+      expect(n, `seed ${s}`).not.toBe('x,y,z')
+      expect(n, `seed ${s}`).not.toBe('z,y,x')
+    }
+  })
+
+  // findRun and findNumbering share a seed. Drawn from one stream, equal
+  // lengths give the same permutation, and question k would ask for Part k.
+  it('does not tie a question place in the run to the number of its answer', () => {
+    let same = 0
+    let total = 0
+    for (const s of SEEDS) {
+      const numbering = findNumbering(six, s)
+      findRun(six, s).forEach((q, k) => { total++; if (numbering.indexOf(q.answer) === k) same++ })
+    }
+    expect(same / total).toBeLessThan(0.3)
+  })
+
+  it('lists the parts in numbering order in Find, and in authoring order otherwise', () => {
+    expect(partsListOrder(box, null)).toBe(box.parts)
+    const numbering = findNumbering(box, 3)
+    expect(partsListOrder(box, numbering).map(p => p.id)).toEqual(numbering)
+    expect(partsListOrder(box, ['cap', 'lid']).map(p => p.id)).toEqual(['cap', 'lid', 'base', 'screw', 'board'])
   })
 })

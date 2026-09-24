@@ -146,7 +146,7 @@ export const tv: Appliance = {
       explode: [-22, 0, -10],
       shapes: [
         { shape: { kind: 'box', size: [18, 14, 0.16], radius: 0.05 }, material: 'pcb', position: [-19, 21, -2.3] },
-        // The mains inlet at the edge, out through the side of the cover, and its fuse.
+        // The mains inlet at the board's outer edge, still inside the back cover (which reaches x = -30), and its fuse.
         { shape: { kind: 'box', size: [2.4, 2.2, 1.9], radius: 0.2 }, material: 'plastic-dark', position: [-27.55, 15, -3.33] },
         { shape: { kind: 'box', size: [0.06, 1.3, 1.1], radius: 0.02 }, material: 'rubber', position: [-28.76, 15, -3.33] },
         { shape: { kind: 'cylinder', radiusTop: 0.28, radiusBottom: 0.28, height: 1.6, segments: 12 }, material: 'plastic-clear', position: [-25.6, 18.2, -2.72], rotation: [0, 0, Math.PI / 2] },

@@ -3,8 +3,9 @@ import type { ReactNode } from 'react'
 import { ArrowCounterClockwise, Warning } from '@phosphor-icons/react'
 import { APPLIANCES, APPLIANCE_ORDER } from '../../content/workbench'
 import {
-  applyTakeApartTap, checkReassemblyTap, checkTakeApartTap, currentTakeApartStep, findRun,
-  partById, reassemblyOrder, removableParts, scoreFind, scoreReassembly,
+  applyTakeApartTap, checkReassemblyTap, checkTakeApartTap, currentTakeApartStep, findNumbering,
+  findRun, fullyApartMessage, partById, partsListOrder, reassemblyOrder, removableParts, scoreFind,
+  scoreReassembly,
 } from '../../lib/workbench'
 import type { Appliance, FindQuestion, TakeApartState } from '../../lib/workbench'
 import { recordSim } from '../../lib/store'
@@ -32,42 +33,13 @@ function canUseWebGL(): boolean {
   }
 }
 
-/**
- * A small seeded generator, the same algorithm as findRun's in
- * src/lib/workbench.ts. Duplicated rather than exported from there because
- * this is a display concern (Find's part numbering, so the numbers cannot
- * be memorised across runs) and not part of the engine's scoring surface.
- */
-function mulberry32(seed: number): () => number {
-  let t = seed >>> 0
-  return () => {
-    t = (t + 0x6d2b79f5) >>> 0
-    let r = Math.imul(t ^ (t >>> 15), 1 | t)
-    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-function shuffled<T>(items: T[], seed: number): T[] {
-  const out = [...items]
-  const rand = mulberry32(seed)
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    const tmp = out[i]!
-    out[i] = out[j]!
-    out[j] = tmp
-  }
-  return out
-}
-
 interface FindState {
   run: FindQuestion[]
   /**
-   * Part ids in the order they are numbered this run. Shuffled from the
-   * same seed as `run`, so the number on a part cannot be memorised across
-   * runs or cross-referenced against Explore's fixed list order, which
-   * would otherwise let a student answer by remembering positions rather
-   * than reading what each part does.
+   * Part ids in the order they are numbered this run, from findNumbering:
+   * the 3D markers and the parts list both read their numbers from it, and
+   * the list is drawn in this order (partsListOrder), so neither a number
+   * nor a list position can be cross-referenced against Explore's list.
    */
   order: string[]
   index: number
@@ -82,7 +54,7 @@ function newFind(a: Appliance): FindState {
   const seed = Math.floor(Math.random() * 2 ** 31)
   return {
     run: findRun(a, seed),
-    order: shuffled(a.parts.map(p => p.id), seed),
+    order: findNumbering(a, seed),
     index: 0,
     taps: {},
     answered: false,
@@ -225,7 +197,7 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
       if (!r.ok) { setMessage({ tone: 'caution', text: r.reason }); return }
       const next = applyTakeApartTap(apart, partId)
       setApart(next)
-      setMessage(currentTakeApartStep(a, next) ? null : { tone: 'pass', text: 'Fully apart. Every part is off except the frame.' })
+      setMessage(currentTakeApartStep(a, next) ? null : { tone: 'pass', text: fullyApartMessage(a) })
       return
     }
     if (mode === 'find' && find && question && !find.answered) {
@@ -435,7 +407,7 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
             </div>
 
             <ul className="wb-parts" aria-label="Parts">
-              {appliance.parts.map(p => (
+              {partsListOrder(appliance, mode === 'find' && find ? find.order : null).map(p => (
                 <li key={p.id}>
                   <button
                     type="button"

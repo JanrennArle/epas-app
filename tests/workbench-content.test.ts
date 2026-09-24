@@ -1,6 +1,6 @@
 import { APPLIANCES, APPLIANCE_ORDER } from '../src/content/workbench'
 import { ACTIVITIES } from '../src/content/activities'
-import { TEST_SETTINGS, reassemblyOrder } from '../src/lib/workbench'
+import { TEST_SETTINGS, findNumbering, partsListOrder, reassemblyOrder } from '../src/lib/workbench'
 import type { Appliance } from '../src/lib/workbench'
 import { buildGeometry, triangleCount } from '../src/interactives/workbench/shapes'
 
@@ -107,6 +107,24 @@ describe('workbench appliances', () => {
       const listed = a.parts.map(p => p.id).filter(id => answers.includes(id))
       expect(answers.join(), `${a.id} forwards`).not.toBe(listed.join())
       expect(answers.join(), `${a.id} backwards`).not.toBe([...listed].reverse().join())
+    }
+  })
+
+  // Explore lists the parts by name in authoring order. If Find listed its
+  // numbered chips in that order too, the N-th chip would be the N-th part
+  // whatever its label says, and every question could be answered from
+  // remembered positions. Find lists Part 1 to Part N top to bottom instead,
+  // and that numbering is never the authoring order or its reverse.
+  it('lists Find the part chips in numbering order, never in authoring order', () => {
+    for (const a of all) {
+      const authored = a.parts.map(p => p.id)
+      for (let seed = 0; seed < 500; seed++) {
+        const numbering = findNumbering(a, seed)
+        const listed = partsListOrder(a, numbering).map(p => p.id)
+        expect(listed, `${a.id} seed ${seed} reads Part 1 to Part N`).toEqual(numbering)
+        expect(listed.join(), `${a.id} seed ${seed} forwards`).not.toBe(authored.join())
+        expect(listed.join(), `${a.id} seed ${seed} backwards`).not.toBe([...authored].reverse().join())
+      }
     }
   })
 

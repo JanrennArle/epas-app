@@ -201,10 +201,8 @@ function mulberry32(seed: number): () => number {
   }
 }
 
-/** The questions in a shuffled order. The screen passes a fresh seed per run. */
-export function findRun(a: Appliance, seed: number): FindQuestion[] {
-  const out = [...a.questions]
-  const rand = mulberry32(seed)
+function shuffleWith<T>(items: T[], rand: () => number): T[] {
+  const out = [...items]
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1))
     const tmp = out[i]!
@@ -212,6 +210,69 @@ export function findRun(a: Appliance, seed: number): FindQuestion[] {
     out[j] = tmp
   }
   return out
+}
+
+/** The questions in a shuffled order. The screen passes a fresh seed per run. */
+export function findRun(a: Appliance, seed: number): FindQuestion[] {
+  return shuffleWith(a.questions, mulberry32(seed))
+}
+
+function sameOrder(x: string[], y: string[]): boolean {
+  return x.length === y.length && x.every((id, i) => id === y[i])
+}
+
+/**
+ * Part ids in the order Find the part numbers them this run: the first id is
+ * Part 1. Explore lists the parts by name in authoring order, so a number that
+ * followed that order would let a student answer from remembered positions
+ * instead of from what each part does.
+ *
+ * The numbering is a fresh shuffle per seed, drawn from a stream mixed away
+ * from findRun's, so the same seed cannot tie a question's place in the run
+ * to its answer's number. It is never the authoring order, and (from three
+ * parts up) never that order reversed, either of which would hand over every
+ * answer at once. Only those two are rejected: refusing every fixed point
+ * would itself be a tell, since Part k could then never be the k-th listed
+ * part, which rules out one option on every question.
+ */
+export function findNumbering(a: Appliance, seed: number): string[] {
+  const authored = a.parts.map(p => p.id)
+  if (authored.length < 2) return authored
+  const reversed = [...authored].reverse()
+  const leaks = (order: string[]) => sameOrder(order, authored) || (authored.length > 2 && sameOrder(order, reversed))
+  const rand = mulberry32(Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b))
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const order = shuffleWith(authored, rand)
+    if (!leaks(order)) return order
+  }
+  // Unreachable in practice (a draw leaks with probability 2/n!); a rotation by
+  // one is neither the authoring order nor its reverse, so the result stays safe.
+  return [...authored.slice(1), authored[0]!]
+}
+
+/**
+ * The parts in the order the parts list shows them. With a Find numbering,
+ * that numbering, so the list reads Part 1 to Part N top to bottom and a
+ * chip's position says nothing its number does not. Without one (Explore,
+ * Take apart, Put it back), authoring order. A part the numbering misses is
+ * kept, after the numbered ones, so the list never drops a part.
+ */
+export function partsListOrder(a: Appliance, numbering: string[] | null): Part[] {
+  if (!numbering) return a.parts
+  const listed = numbering.map(id => partById(a, id)).filter((p): p is Part => p !== undefined)
+  return [...listed, ...a.parts.filter(p => !numbering.includes(p.id))]
+}
+
+/** Lower-cases a name for use mid-sentence, leaving an acronym such as LED alone. */
+function midSentence(name: string): string {
+  return name.replace(/\b([A-Z])(?![A-Z])/g, c => c.toLowerCase())
+}
+
+/** Shown when the last removable part comes off: names what stays, from the data. */
+export function fullyApartMessage(a: Appliance): string {
+  const stays = a.parts.filter(p => p.base).map(p => p.id)
+  if (!stays.length) return 'Fully apart. Every part is off.'
+  return `Fully apart. Every part is off except the ${midSentence(listNames(a, stays))}.`
 }
 
 /** Scored on first taps. A question never answered counts as wrong. */
