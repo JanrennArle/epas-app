@@ -50,11 +50,17 @@ interface PartNode {
   centre: THREE.Vector3
   /** The part's own assembled bounds (explode 0), used to fit the camera at explode 1. */
   box: THREE.Box3
+  /** The eight corners of each of the part's shapes' own boxes, assembled. The fit
+   * projects these rather than one box round everything, which for a pointed,
+   * domed appliance reaches far past its silhouette and under-fills the view. */
+  corners: THREE.Vector3[]
 }
 
 const HIGHLIGHT_EMISSIVE = 0.55
 /** Extra breathing room so a fresh fit never touches the canvas edge. */
 const FIT_MARGIN = 1.08
+/** The share of the view the larger of the projected width and height fills. */
+const FIT_FILL = 0.85
 const MIN_ZOOM_FACTOR = 0.35
 const MAX_ZOOM_FACTOR = 3
 
@@ -103,14 +109,21 @@ function markerSprite(n: number, size: number, partId: string): THREE.Sprite {
   return s
 }
 
+/**
+ * A soft contact shadow: a dark core where the appliance meets the bench inside
+ * a wide, faint falloff, drawn once into a small canvas. Sized and centred by the
+ * caller to the appliance's footprint, so it sits under the appliance, not the origin.
+ */
 function contactShadow(width: number, depth: number): THREE.Mesh {
   const c = document.createElement('canvas')
   c.width = 128
   c.height = 128
   const g = c.getContext('2d')
   if (g) {
-    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64)
-    grad.addColorStop(0, 'rgba(0,0,0,0.35)')
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    grad.addColorStop(0, 'rgba(0,0,0,0.5)')
+    grad.addColorStop(0.55, 'rgba(0,0,0,0.4)')
+    grad.addColorStop(0.8, 'rgba(0,0,0,0.13)')
     grad.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = grad
     g.fillRect(0, 0, 128, 128)
@@ -121,8 +134,12 @@ function contactShadow(width: number, depth: number): THREE.Mesh {
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
   )
   m.rotation.x = -Math.PI / 2
-  m.position.y = -0.02
   return m
+}
+
+function boxCorners(b: THREE.Box3): THREE.Vector3[] {
+  const { min, max } = b
+  return [0, 1, 2, 3, 4, 5, 6, 7].map(i => new THREE.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z))
 }
 
 const v = (p: Vec3 | undefined, fallback = 0) => new THREE.Vector3(p?.[0] ?? fallback, p?.[1] ?? fallback, p?.[2] ?? fallback)
@@ -144,11 +161,13 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   scene.add(key, new THREE.AmbientLight(0xffffff, 0.25))
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 500)
+  /** A scratch camera the fit projects through, so fitting never disturbs the live one. */
+  const probe = new THREE.PerspectiveCamera(35, 1, 0.1, 500)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = !opts.reducedMotion
   controls.dampingFactor = 0.12
 
-  const base = createMaterials()
+  const base = createMaterials(opts.lowPower)
   let theme = opts.theme
   let root = new THREE.Group()
   scene.add(root)
@@ -168,6 +187,10 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   /** Whether the student has rotated or zoomed since the last fit. Tracked so a resize
    * only refits a camera the student has not touched, per OrbitControls' own 'start' event. */
   let moved = false
+  /** The explode amount and removed parts last laid out, so only a real change refits. */
+  let lastLayout = ''
+  /** Set while setAppliance lays out a fresh appliance, which snaps its own fit after. */
+  let fitting = false
 
   // A normal, depth-tested inverted-hull outline: the enlarged backfaces are hidden
   // behind the part's own front faces except at the silhouette. An earlier depthTest:false
@@ -235,6 +258,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   function setAppliance(a: Appliance) {
     clearAppliance()
     const bounds = new THREE.Box3()
+    /** Where the appliance stands: the base parts' footprint, which never moves. */
+    const footing = new THREE.Box3()
     for (const p of a.parts) {
       const group = new THREE.Group()
       const materials: THREE.MeshStandardMaterial[] = []
@@ -271,15 +296,26 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       root.add(group)
       group.updateMatrixWorld(true)
       const box = new THREE.Box3().setFromObject(group)
+      const corners: THREE.Vector3[] = []
+      for (const child of group.children) corners.push(...boxCorners(new THREE.Box3().setFromObject(child)))
       bounds.union(box)
+      if (p.base) footing.union(box)
       nodes.push({
         id: p.id, group, explode: v(p.explode), target: new THREE.Vector3(), shell: !!p.shell,
-        materials, focus, dangerHull, marker: null, centre: box.getCenter(new THREE.Vector3()), box,
+        materials, focus, dangerHull, marker: null, centre: box.getCenter(new THREE.Vector3()), box, corners,
       })
     }
     const size = bounds.getSize(new THREE.Vector3())
     radius = Math.max(size.x, size.y, size.z)
-    root.add(contactShadow(size.x * 1.5, size.z * 1.9))
+    // Centred under the base parts (the soleplate, for the iron) and a little larger
+    // than them, so it reads as the appliance standing on the bench. An appliance
+    // with no base part falls back to its whole assembled footprint.
+    const foot = footing.isEmpty() ? bounds : footing
+    const footSize = foot.getSize(new THREE.Vector3())
+    const footCentre = foot.getCenter(new THREE.Vector3())
+    const shadow = contactShadow(footSize.x * 1.3 + 2, footSize.z * 1.45 + 2)
+    shadow.position.set(footCentre.x, bounds.min.y - 0.02, footCentre.z)
+    root.add(shadow)
     shellIds = new Set(nodes.filter(n => n.shell).map(n => n.id))
 
     // The authored camera.position minus camera.target supplies only a viewing
@@ -293,13 +329,22 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
 
     // update() sets every node's target (explode/removed applied) before the first
     // fit reads them, so a fresh appliance fits its assembled layout, not zero vectors.
+    lastLayout = ''
+    fitting = true
     update(state)
+    fitting = false
     applyFit(true)
   }
 
   /** The bounds of every part at its *current* target position (after explode and
    * removals), centred: a fit frames whatever is actually on screen, not a fixed
-   * worst case, and is recomputed every time it is called rather than cached. */
+   * worst case, and is recomputed every time it is called rather than cached.
+   * A bounding sphere starts the fit; it under-fills a long, low appliance, so box
+   * corners are then projected through the camera and the distance and target
+   * refined until the larger of the projected width and height fills FIT_FILL of the
+   * view, centred. The corners are each shape's own box, not one box round the lot:
+   * every shape lies inside its box, so nothing can be cut off, and together they
+   * hug the silhouette far more closely than a single box does. */
   function computeFit(): { position: THREE.Vector3; target: THREE.Vector3; distance: number } {
     const combined = new THREE.Box3()
     for (const n of nodes) combined.union(n.box.clone().translate(n.target))
@@ -312,14 +357,50 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     // The narrower of the two: on a tall, narrow canvas the horizontal FOV is the
     // tighter fit, and on a wide one the vertical FOV is, so the smaller always wins.
     const fitFov = Math.min(vFov, hFov)
-    const distance = (sphereRadius / Math.sin(fitFov / 2)) * FIT_MARGIN
+    let distance = (sphereRadius / Math.sin(fitFov / 2)) * FIT_MARGIN
     const target = sphere.center.clone()
+
+    const corners: THREE.Vector3[] = []
+    for (const n of nodes) for (const c of n.corners) corners.push(c.clone().add(n.target))
+    if (!corners.length) corners.push(...boxCorners(combined))
+    probe.fov = camera.fov
+    probe.aspect = aspect
+    const right = new THREE.Vector3()
+    const up = new THREE.Vector3()
+    const p = new THREE.Vector3()
+    // A few passes: perspective makes the near corners grow faster than the far ones
+    // as the camera closes in, so one proportional step lands close and the next
+    // ones settle it. Never closer than just outside the bounding sphere.
+    for (let pass = 0; pass < 3; pass++) {
+      probe.position.copy(target).addScaledVector(camDir, distance)
+      probe.near = Math.max(0.01, distance / 200)
+      probe.far = distance * 10
+      probe.lookAt(target)
+      probe.updateMatrixWorld()
+      probe.updateProjectionMatrix()
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+      for (const c of corners) {
+        p.copy(c).project(probe)
+        x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x)
+        y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y)
+      }
+      // Recentre: slide the target across the view by the projected box's offset.
+      right.setFromMatrixColumn(probe.matrixWorld, 0)
+      up.setFromMatrixColumn(probe.matrixWorld, 1)
+      const halfH = distance * Math.tan(vFov / 2)
+      target.addScaledVector(right, ((x0 + x1) / 2) * halfH * aspect).addScaledVector(up, ((y0 + y1) / 2) * halfH)
+      const extent = Math.max((x1 - x0) / 2, (y1 - y0) / 2)
+      if (!(extent > 0) || !Number.isFinite(extent)) break
+      distance = Math.max(distance * (extent / FIT_FILL), sphereRadius * 1.05)
+    }
     return { position: target.clone().add(camDir.clone().multiplyScalar(distance)), target, distance }
   }
 
   /** Fits the current layout: `setAppliance` (assembled), `resetView` (whatever mode
    * and explode state is live right now) and a mode or appliance change (via
-   * `resetSignal` in Workbench.tsx) all call this, never the Explode slider. `snap`
+   * `resetSignal` in Workbench.tsx) all call this, and so does a layout change (the
+   * Explode slider, a part set aside) but only while the student has not moved the
+   * camera since the last fit. `snap`
    * jumps the live camera there (nothing to animate from, on first load); otherwise it
    * goes through the same damped `cameraGoal` lerp Reset view has always used. */
   function applyFit(snap: boolean) {
@@ -342,6 +423,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   }
 
   function update(s: SceneState) {
+    const layout = `${s.explode}|${[...s.removed].sort().join(',')}`
+    const relayout = layout !== lastLayout
+    lastLayout = layout
     state = s
     const markerSize = radius * 0.06
     for (const n of nodes) {
@@ -386,6 +470,11 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
         n.marker = null
       }
     }
+    // The fit fills most of the view, so a layout that spreads out (the Explode slider,
+    // a part set aside in Take apart) would run off the edge. While the student has not
+    // moved the camera, it follows the layout with the same damped glide as Reset view;
+    // once they have, it stays exactly where they put it.
+    if (relayout && !moved && !fitting && nodes.length) applyFit(false)
     schedule()
   }
 
@@ -469,7 +558,11 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       controls.removeEventListener('change', schedule)
       controls.dispose()
       clearAppliance()
-      for (const m of Object.values(base)) m.dispose()
+      // The brushed grain is one texture shared by the base material and every clone of it.
+      for (const m of Object.values(base)) {
+        m.roughnessMap?.dispose()
+        m.dispose()
+      }
       focusMaterial.dispose()
       dangerMaterial.dispose()
       env.dispose()
