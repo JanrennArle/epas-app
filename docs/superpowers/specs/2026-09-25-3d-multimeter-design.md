@@ -144,9 +144,9 @@ A pure engine, `src/lib/samples.ts`, turns a seed into samples.
 
 | Part | Values | Marking the student reads |
 |---|---|---|
-| Resistor | E12 series, 10 Ω to 1 MΩ | 4-band (5%) or 5-band (1%) colour code |
+| Resistor | E12 series, 10 Ω to 1 MΩ | 4-band (5%) or 5-band (1%) colour code; 5-band from 100 Ω up |
 | Electrolytic capacitor | 1, 2.2, 4.7, 10, 22, 47, 100, 150 µF (capped under the meter's 200 µF top range, so every sample is measurable) | printed value and voltage, polarity stripe |
-| Ceramic capacitor | 10 pF to 100 nF | three-digit code (`104`, `223`, `471`) and tolerance letter |
+| Ceramic capacitor | 100 pF to 100 nF | three-digit code (`104`, `223`, `471`) and tolerance letter |
 | Rectifier diode | 1N4001 to 1N4007 | printed part number, cathode band |
 | Signal diode | 1N4148 | printed part number, cathode band |
 | LED | red, green, yellow | colour; longer lead is the anode |
@@ -173,19 +173,19 @@ Only faults a student can tell apart by measuring. An item that cannot be answer
 |---|---|
 | Silicon rectifier (1N400x) | 0.50 to 0.70 V on diode, forward |
 | Signal diode (1N4148) | 0.55 to 0.72 V on diode, forward |
-| Red LED | 1.6 to 2.0 V on diode, forward, faint glow |
-| Green or yellow LED | 1.8 to 2.4 V on diode, forward, faint glow |
+| Red LED | 1.60 to 1.85 V on diode, forward, faint glow |
+| Green or yellow LED | 1.75 to 1.95 V on diode, forward, faint glow |
 | Fuse | under 1 Ω on 200 Ω; buzzer sounds |
 | Electrolytic on Ω | climbs, ends at `1` |
 
-These numbers are the lab's claim about real parts and go to the teacher for review, as the Workbench descriptions did.
+These numbers are the lab's claim about real parts and go to the teacher for review, as the Workbench descriptions did. The diode position shows at most 1.999 V, so the lab's LEDs stay under it; a real green LED above 2 V reads `1` on this meter, which the teacher should mention.
 
 ### 6.4 Balance, so guessing does not pay
 
 - A run of 8 has at least 3 different part kinds; a run of 5 has at least 3.
 - A run of 8 has 3 to 5 faulty samples; a run of 5 has 2 to 3. The count varies by seed.
 - Fault types are spread: no fault type makes up more than half of a run's faulty samples.
-- Whether a capacitor arrives charged is drawn independently of its fault.
+- Whether an electrolytic arrives charged is drawn the same way for good, leaky and lost-capacitance parts. Open and shorted capacitors cannot hold a charge and never arrive charged; the charge shows only on a DC volts measurement.
 - Sample order, sample ids ("Sample 1" to "Sample 8") and the 3D model never depend on the fault.
 
 ### 6.5 No answer on the surface
