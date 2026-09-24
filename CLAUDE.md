@@ -20,7 +20,13 @@ npm test           # vitest run
 npm run test:watch # vitest watch
 npm run icons          # regenerate the app icons from scripts/make-icons.mjs
 npm run verify:offline # build, then fail if any emitted file is not precached
+npm run build:file     # the single offline HTML file, release/EPAS-Grade-12.html
+npm run build:apk      # the web bundle for Android, then cap sync (Gradle step below)
 ```
+
+**Pushing `master` redeploys the live site students use.** `.github/workflows/deploy.yml` runs on every push to `master` and publishes to https://janrennarle.github.io/epas-app/. Merge locally freely; push only when the teacher says so.
+
+**Three builds from one codebase,** chosen by Vite mode in `vite.config.ts`: the default (the PWA, `dist/`), `file` (`dist-file/`, every asset and dynamic import inlined so `scripts/make-single-file.mjs` can embed exactly one script) and `apk` (`dist-apk/`, wrapped by Capacitor in `android/`). Neither offline build registers a service worker: a `file://` page cannot, and inside the APK a worker holding an old bundle after a newer APK is installed is the stale-bundle hazard below with no escape. The Android release build and its signing are in `docs/INSTALL-OFFLINE.md`: raise `versionCode` in `android/app/build.gradle` before every release, and the signing key lives outside the repo in `~/Documents/EPAS-app-signing/` and must never be committed. `cap sync` leaves line-ending-only changes in two `android/*.gradle` files; do not commit them.
 
 Type-check without building: `npx tsc -b`
 
@@ -50,8 +56,11 @@ npx vitest run -t "returns an empty string for an unknown test point"
 | `export.ts` | CSV quoting, the JSON bundle, the 141 column row, the class table and the codebook |
 | `merge.ts` | Which students' work belongs in a merged class table |
 | `store.ts` | The only localStorage owner (key `epas.v1`) |
+| `board.ts` | Which module tools hang on the module-map board, and the next Start or Continue action |
 
 The UI is deliberately not unit-tested. Put behaviour worth testing in an engine, then test the engine, then check the screen in a browser.
+
+**Styling is CSS classes plus inline style, not Tailwind utilities.** Tailwind v4 is imported for its preflight and `@theme` only. The visual world (tokens, the pegboard ground, `.tape`, `.plate`, `.sign`, `.callout`, `.rack`, `.board`) lives in `src/index.css`, and screens compose the primitives in `src/ui/board/` (`Tape` headings, `PlateLink` and `PlateButton`, one yellow `primary` plate per screen). Two scopes deliberately break the world and must not leak out of their components: `.instrument` (the dark meter panels) and `.service` (the Service Mode pixel world, used only by `SystemTroubleshooter`).
 
 **Simulations register themselves once.** `src/interactives/registry.ts` maps a `simId` to a component; a lesson embeds one with `{ kind: 'interactive', simId, config }`. Adding a simulation is one registry entry plus one component file.
 
@@ -106,7 +115,7 @@ The curriculum authority is the **DepEd TechPro Grade 12 elective Budget of Work
 
 ## Guard tests
 
-Thirteen suites walk the whole content set and configuration and turn silent authoring mistakes into build failures. Extend these rather than adding per-module assertions.
+Fourteen suites walk the whole content set and configuration and turn silent authoring mistakes into build failures. Extend these rather than adding per-module assertions.
 
 - `tests/activities.test.ts` resolves every activity, scenario and `simId` reference, and checks hotspot regions and sequence orders.
 - `tests/quiz-keys.test.ts` holds the formative items: key spread, and that a key points at the rationale explaining it.
@@ -121,6 +130,7 @@ Thirteen suites walk the whole content set and configuration and turn silent aut
 - `tests/manifest.test.ts` holds the web app manifest and `index.html`: `start_url` lands on a route the consent gate covers, everything in the manifest is relative, every icon it names exists, and every `href`/`src` in `index.html` is scanned rather than a named handful, so an added absolute URL fails loudly.
 - `tests/icons.test.ts` decodes the generated PNGs pixel by pixel rather than checking headers alone, because a header check passes for a blank tile: the plain icon and the maskable icon each have their glyph and their corner-transparency checked, and so does `apple-touch-icon.png`.
 - `tests/updates.test.ts` holds `mayPrompt`: the two routes a reload must never interrupt, that a trailing slash does not evade the match, and that an unrecognised route defaults to allowed rather than blocked. `tests/update-prompt.test.tsx` holds the component that calls it: that the bar is actually withheld and re-offered across a real route change, and that only its own button calls `updateServiceWorker`.
+- `tests/service.test.ts` holds the Service Mode pixel scene: every fault scenario has a sprite, sprites are well-formed, no sprite uses the safety red, and neither `sprites.ts` nor `PixelScene.tsx` reads a scenario's faults, so the picture can never carry the answer.
 
 **Mutation-check every guard before you believe it.** Change the code so the defect is present, run the test, watch it fail, put the code back. Four guards written on this project passed against the exact defect they were written for: two because of an escaping mistake, one because it never advanced the clock past a debounce, one because it checked the format the defect was found in rather than all three.
 
