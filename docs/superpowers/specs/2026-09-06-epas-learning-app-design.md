@@ -118,6 +118,8 @@ The `complete` event is the spine of the research export. Uniform instrumentatio
 
 SVG throughout. No canvas, no WebGL, no external assets. Crisp at any zoom, themes through CSS variables, works on a low-end phone, and ships inside the PWA.
 
+**Exception:** the 3D Workbench lab (`docs/superpowers/specs/2026-09-24-3d-workbench-design.md`) uses WebGL (three.js). It loads only when that lab opens, falls back to a simple view on devices that cannot run it, and is bundled and precached like everything else. Its lighting is generated in code (a `RoomEnvironment`), so it fetches nothing at runtime, and no other screen imports three.
+
 ## 7. Routing
 
 - `/consent` the study consent screen

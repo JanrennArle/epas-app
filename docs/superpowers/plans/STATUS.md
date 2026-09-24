@@ -1,23 +1,24 @@
 # Project status
 
-Last updated 2026-09-18, after plan 10 merged.
+Last updated 2026-09-24, after plan 11 (the 3D Workbench).
 
 ## Where things stand
 
-`master` is green: `npx tsc -b --force` clean, 346 tests across 23 files, `npm run build` clean. No open branches. No active plan workspace.
+`master` is green: `npx tsc -b` clean, 382 tests across 26 files, `npm run verify:offline` and `npm run build:file` clean. Plan 11 is merged into `master` locally and **not pushed, so not deployed**: the live site is still the plan 10 build, and the APK in `release/` is the plan 10 build too (not rebuilt). Pushing, redeploying and rebuilding the APK wait for the teacher's say-so.
 
 Every part of the app a student or teacher touches is built, including packaging: the code and configuration section 14 of `docs/superpowers/specs/2026-09-06-epas-learning-app-design.md` asks for is done in full. What is not done is the teacher's own remaining action items, listed below: deploying it, verifying it offline on a real phone, and the two things only a person can decide.
 
 | Built | Detail |
 |---|---|
 | All nine modules | `src/content/m1.ts` .. `m9.ts`, 84 formative quiz items, 28 competencies |
-| Six simulations | `src/interactives/registry.ts` |
+| Seven simulations | `src/interactives/registry.ts` |
 | Eight fault scenarios | `src/content/scenarios/` |
 | Seven activities | `src/content/activities/` |
 | Assessment layer | 56-item pre/post bank, `src/lib/assess.ts`, consent, test runner |
 | Research output | 20-item ISO 25010 survey, `/progress` export, `/teacher` class merge, codebook |
 | Performance tasks | Eight Budget of Work sheets at `/tasks/:taskId`, 33 rubric criteria, ticks and notes stored |
-| Labs | 17 exercises at `/labs`, every activity and every scenario openable on its own |
+| Labs | 18 exercises at `/labs`, every activity and every scenario openable on its own |
+| 3D Workbench | One lab at `/labs/workbench` (plan 11). Five appliances (flat iron, rechargeable lamp, electric fan, television, control board) in four modes: Explore, Take apart, Find the part and Put it back. Falls back to a simple view where WebGL is missing or fails. Practice only: it records to `moduleId: 'labs'` and never feeds the gain |
 | Engagement columns | Class CSV is 141 columns, with `classTable` and a blank marking grid covering the whole class |
 | Visual design | Shadow Board across the app, Service Mode on the eight fault labs (plan 10) |
 
@@ -47,10 +48,19 @@ What remains is the teacher's, and no agent can do it:
    deliberate choice made before publishing.
 4. **Set a teacher PIN** on the device you will merge the class on. The
    `/teacher` screen asks for one the first time.
+5. **Review the five Workbench appliances** in `src/content/workbench/` and
+   set `teacherReviewed` to `true` on each once read. All five ship `false`,
+   and the lab shows its own unreviewed warning until you do. Two points are
+   waiting on you in `CARRY-FORWARD.md` under plan 11: the television
+   backlight's diode-mode reading, and the control board's filter capacitor
+   wording.
+6. **Decide when plan 11 goes live.** It is merged locally only. Pushing
+   `master` redeploys the site; the APK in `release/` needs rebuilding (raise
+   `versionCode` first) before phone users see the Workbench.
 
 ## Resuming
 
-Read `CLAUDE.md` first, then `CARRY-FORWARD.md`. Plan 10 was the last one, adding the Shadow Board visual world across the app and Service Mode in the eight fault labs. There is no next plan queued. What remains is listed above under "What is left", and every item there is the teacher's to do, not an agent's. The ten plans in this directory are the house pattern for what one looks like, if a new one is ever needed.
+Read `CLAUDE.md` first, then `CARRY-FORWARD.md`. Plan 11 was the last one, adding the 3D Workbench lab (the app's one WebGL surface) after plan 10's Shadow Board visual world. There is no next plan queued. What remains is listed above under "What is left", and every item there is the teacher's to do, not an agent's. The eleven plans in this directory are the house pattern for what one looks like, if a new one is ever needed.
 
 The one item in the project that no agent can resolve: every module ships `teacherReviewed: false`, and the app shows an unreviewed warning until the teacher sets it to `true`. M1 `lo3` contains a capacitor-discharge procedure describing a lethal hazard. That flag is the teacher's to flip.
 

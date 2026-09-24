@@ -186,6 +186,28 @@ Phosphor, `weight="fill"` for the board's tools (outline/shadow/steel layers all
 
 ---
 
+## 10. The 3D Workbench
+
+The app's one WebGL surface (`src/interactives/workbench/`, the `/labs/workbench` lab). It is not a third scoped theme: the panel beside the canvas is ordinary Shadow Board (`.sign`, `.callout`, one yellow primary plate), and only the canvas draws its own world. The lab's own classes (`.wb-*` in `src/index.css`) are used on this screen alone: `.wb-chip` is the appliance, mode and parts chip (44px, pressed state a `--chrome` border over a 12% `--chrome` wash, hover only behind `(hover: hover) and (pointer: fine)`), and `.wb-reset` collapses to a 44px icon below 600px so it covers as little of the model as possible.
+
+**Scene.** The background is `--surface`, and the highlight and danger colours are `--plate` and `--danger`, all read from the page when the canvas mounts and read again when `prefers-color-scheme` changes. Light is a `RoomEnvironment` run through a PMREM generator in code (the reflections; nothing is fetched), one white key light and a faint ambient, under ACES filmic tone mapping. There are no real-time shadows: a soft contact shadow, a radial gradient drawn into a small canvas, lies on a plane just under the appliance's base parts (under its whole footprint when it has none).
+
+**Materials.** Sixteen keys in `materials.ts`: steel, chrome, brushed aluminium (a seeded streak texture generated in code as its roughness map), brass, copper, dark, light and coloured plastic (each with a thin clearcoat, as on moulded appliance plastic), clear plastic at 35% opacity, rubber, ceramic, circuit board, chip, glass, and amber and white LEDs that glow on their own. Every part clones its material, so highlighting one never touches another. On a low-power device (reported memory of 4 GB or less) the clearcoat is left off, which keeps the cheaper standard shader, antialiasing is off and the pixel ratio is capped at 1.5 instead of 2.
+
+**Outlines.** Inverted-hull outlines, depth tested, their width scaled to the appliance's largest dimension so they read the same on a small board and a long iron.
+
+- **One highlight, plate yellow,** for the part in play: the selected part in Explore, the next part to remove in Take apart, and the right answer revealed after a wrong first tap in Find the part. The three never show together, so one colour is unambiguous, and the yellow reads on dark and light parts in both themes. The highlighted part also lifts faintly in the same yellow (emissive 0.02), little enough that a blue cover stays blue; a part that glows on its own keeps its own glow. Put it back highlights nothing, because finding the next part is the exercise.
+- **Danger red, on parts with a `danger` warning only,** a little thinner than the highlight. On a highlighted danger part the yellow hull is widened by the red's width, so the full yellow band shows outside the red ring. **The red is hidden in Find the part,** because every danger part is also the answer to one of its questions; there the highlight returns to its ordinary width. The warning stays in Explore, Take apart and Put it back, and in the simple view's safety callouts.
+- A fluted or grooved shape is outlined from its smooth envelope, so the grooves do not poke through the outline as stripes.
+
+**See-through and Explode.** See-through (a checkbox in Explore, always on in Find the part) fades the casing parts to 12% opacity with depth writes off, and a tap then passes through the casing to the nearest part behind it; a casing part is picked only when nothing else is on the ray. Explode (a slider in Explore, fixed at full in Find the part) moves each part along its authored vector; a part set aside in Take apart, or not yet placed in Put it back, sits at 1.7 times that vector. In Find the part a numbered dark disc labels each part, drawn over everything, and a tap on a disc always answers with its part.
+
+**Camera.** Each appliance's authored camera gives a viewing direction only. The fit projects the corners of every shape's own box through the camera and sets distance and target so the larger of the projected width and height fills 85% of the view, centred, on the narrower of the two fields of view. It refits on a new appliance, a new mode, Reset view and a resize, and follows the Explode slider and removals with a damped glide, but only until the student turns or zooms; after that the camera stays where they put it until Reset view. Zoom is limited to between 0.35 and 3 times the fitted distance.
+
+**Motion.** Parts and camera glide with exponential damping and the scene renders only while something moves. Under `prefers-reduced-motion: reduce` both snap and orbit damping is off.
+
+---
+
 ## Not canonized
 
 Service Mode's `.win--danger` red-framed hazard window and the `--sv-danger` token exist only for the physical-hazard framing inside the fault labs (a live/dangerous point flagged before a student touches it). They are not recorded here as a general "danger panel" component for future non-safety surfaces, because the only shipped use is a genuine safety callout inside a scoped world; promoting it to a reusable pattern would risk the same drift the base `--danger` rule already guards against (red creeping onto non-hazard content).

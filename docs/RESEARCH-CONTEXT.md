@@ -2,7 +2,7 @@
 
 This file describes the app that the research is about. It is written for an AI research assistant (and any human collaborator) who has not seen the app or its code. Read it before helping with the paper, the analysis, or the instruments.
 
-Everything below is taken from the app's source code and specification as of 22 September 2026. Where a fact is something only the researcher can supply (school, sample, dates of data collection), it is marked **[fill in]** rather than guessed.
+Everything below is taken from the app's source code and specification as of 24 September 2026 (the 3D workbench lab in section 3.2 was added that day and is not yet on the live site or in the Android app). Where a fact is something only the researcher can supply (school, sample, dates of data collection), it is marked **[fill in]** rather than guessed.
 
 ---
 
@@ -70,13 +70,16 @@ Each competency's wording is **quoted verbatim** from the Budget of Work, not pa
 |---|---|---|
 | Lessons | 28 | One per competency: text, step-by-step procedures, tables, safety callouts |
 | Formative quiz items | 84 | Inside lessons. Instant feedback with a written reason for every option. |
-| Simulations and activity types | 6 | Multimeter trainer, power supply builder, fault troubleshooter, and three activity formats (match, hotspot, sequence) |
+| Simulations and activity types | 7 | Multimeter trainer, power supply builder, fault troubleshooter, 3D workbench, and three activity formats (match, hotspot, sequence) |
 | Fault-diagnosis scenarios | 8 | Electric fan, electric flat iron, rechargeable LED lamp, CCTV camera channel, fire alarm zone, audio amplifier, flat screen television, motor control board |
 | Activities | 7 | Parts of a flat iron, boards inside a television, parts of a rechargeable lamp, parts on a control board, audio signal path, CCTV signal path, fire alarm signal path |
-| Labs | 17 | Every simulation, scenario and activity, openable on its own for free practice |
+| Labs | 18 | Every simulation, scenario and activity, openable on its own for free practice |
+| 3D workbench appliances | 5 | Flat iron, rechargeable lamp, electric fan, television, control board. One lab, in the Labs only; no lesson embeds it |
 | Performance task sheets | 8 | The Budget of Work's eight tasks (4 individual, 4 group), with the brief quoted verbatim, an ordered step checklist, safety notes, and the rubric shown from the start (33 rubric criteria in total) |
 
 **The fault troubleshooter** is the app's most research-relevant simulation. A student sees an appliance with a customer's complaint, must tick every safety step before any test unlocks, chooses which test points to measure (each returns a meter reading), and must run at least one test before naming the fault. A correct diagnosis scores 1.0 minus 0.15 for every test beyond the minimum needed, with a floor of 0.4; a wrong diagnosis scores 0. This rewards the systematic, stage-by-stage sweep the module teaches over a lucky guess.
+
+**The 3D workbench** (added 24 September 2026) is a practice lab, reached only from the Labs screen. A student turns and zooms a 3D model of one of five appliances in four modes: **Explore** (tap a part to read what it is, what it does and how to test a healthy one), **Take apart** (confirm the unplug step, then remove parts in the authored order), **Find the part** (six questions per appliance of the form "which part does this job", answered by tapping the part, with names hidden and the parts numbered afresh each run) and **Put it back** (reassemble in the reverse order). Find the part scores the share of questions answered right on the first tap; Put it back scores the share of steps placed right first time. On a device that cannot run 3D it falls back to a simple view: for four appliances the matching flat activity with the safety warnings above it, for the fan a parts list and the take-apart steps. It is **practice only and never feeds the pre-test, post-test or gain**. Each appliance is marked not yet reviewed by the teacher.
 
 **The eight performance tasks:**
 
@@ -192,7 +195,7 @@ Two buttons: **"I agree to take part"** and **"Use the app without taking part"*
 - The competency key (for example `m4-c3`) is a short id; the codebook gives the full competency sentence for each.
 - A row with only the identity columns filled means the student handed in a file the app could not read. Everything else is left blank rather than zero, because a zero is a score a student can earn.
 - `formative_attempted` and `formative_correct` include repeats. A determined student can raise them without learning anything. They measure engagement.
-- `sims_run` includes repeats and free practice in the Labs; `sims_distinct` counts different simulations used at least once.
+- `sims_run` includes repeats and free practice in the Labs; `sims_distinct` counts different simulations used at least once. Once the 3D workbench reaches students, both can include it (each finished Find the part or Put it back run is one run, and `workbench` is a seventh distinct simulation), so `sims_distinct` can reach 7 where it could reach 6 before.
 - `task_*_steps_done` is self-reported and is 0 both for a sheet opened and left and a sheet never opened.
 - `lessons_completed` counts learning outcomes marked complete (one outcome is one lesson).
 
@@ -200,10 +203,11 @@ Two buttons: **"I agree to take part"** and **"Use the app without taking part"*
 
 ### 6.3 Traps if you analyse the raw JSON rather than the class CSV
 
-- The six simulations record on different triggers: the multimeter writes one record when all five components are judged; the power supply writes one per "Test" press; the troubleshooter writes one when a fault is named, right or wrong; match and hotspot write only when every item is answered.
-- **"Did the student succeed" is stored four different ways:** troubleshooter `evidence.correct`, power supply `evidence.solved`, multimeter `score === 1`, match and hotspot `evidence.wrong.length === 0`. Do not compare `score` across simulation types.
+- The seven simulations record on different triggers: the multimeter writes one record when all five components are judged; the power supply writes one per "Test" press; the troubleshooter writes one when a fault is named, right or wrong; match and hotspot write only when every item is answered; the 3D workbench writes one when the last Find the part question is answered or the last part is put back, and **Explore and Take apart write nothing**.
+- **"Did the student succeed" is stored four different ways:** troubleshooter `evidence.correct`, power supply `evidence.solved`, multimeter `score === 1`, match, hotspot and the 3D workbench `evidence.wrong.length === 0`. Do not compare `score` across simulation types.
 - **A missing record is not proof of no engagement.** A partly done match or hotspot activity leaves no record at all.
 - The simulation id alone does not identify the exercise (the troubleshooter is used for eight different appliances); use `evidence.scenario` or `evidence.activity` as well.
+- **3D workbench records** have `simId: 'workbench'`, `moduleId: 'labs'` and `evidence` of `{ appliance, mode, wrong }`: `appliance` is `iron`, `lamp`, `fan`, `tv` or `control-board`; `mode` is `find` (Find the part) or `rebuild` (Put it back); `wrong` lists the question ids missed on the first tap, or the reassembly step ids not placed right first time. A run left before its end (a Find the part run before its last question, a Put it back before its last part) leaves no record. The simple view's flat activities record as ordinary `match` or `hotspot` runs, not as `workbench`.
 
 ---
 
@@ -213,14 +217,14 @@ These are known and were accepted deliberately. A reviewer is likely to raise se
 
 1. **One group, no control.** Gains are before-and-after within the same students. Improvement cannot be attributed to the app alone rather than to classroom teaching, maturation, or the teacher's own lessons running in parallel.
 2. **One item per competency per test.** Each competency's pre and post result is a single right-or-wrong answer. Competency-level results are noisy; module-level and whole-course summaries are sturdier. Four-option multiple choice also allows a 25 percent guessing rate.
-3. **A small, known test-taking edge.** Absolute words ("always", "never", "only", "cannot") appear in about 30 percent of wrong options against about 11 percent of right answers. A student who ignores absolutely-worded options and guesses among the rest scores about 33 percent instead of 25 percent. Several larger shortcuts of this kind were found and removed during development (right answers bunched on one letter, the right answer usually the longest option, pairs of unequal difficulty, answer pools listed in answer order, lab descriptions that named the answers).
+3. **A small, known test-taking edge.** Absolute words ("always", "never", "only", "cannot") appear in about 30 percent of wrong options against about 11 percent of right answers. A student who ignores absolutely-worded options and guesses among the rest scores about 33 percent instead of 25 percent. Several larger shortcuts of this kind were found and removed during development (right answers bunched on one letter, the right answer usually the longest option, pairs of unequal difficulty, answer pools listed in answer order, lab descriptions that named the answers, and in the 3D workbench's Find the part a red safety outline that marked answers and a numbered parts list drawn in the same order as Explore's named list).
 4. **The answer keys are not secret.** The app works offline with no server, so every test key ships inside the app, and the source code is public on GitHub. A determined, technically able student could find the keys, and the on-device data can be edited in browser developer tools. No offline app can prevent this.
 5. **Self-reported task data.** Performance task ticks are the student's own claims; only the teacher's rubric scores are an assessment.
 6. **Engagement counts can be inflated** by repeating quizzes and simulations.
-7. **Content review status.** Every module still shows a "not yet reviewed by your teacher" banner (`teacherReviewed: false`) until the teacher has read it. The lessons were drafted from the competencies. Students may act on procedures near live mains voltage, so the teacher's review of safety-critical content (especially M1's capacitor-discharge procedure and the eight task sheets) is part of the method, not an optional extra. **[fill in: date the modules were reviewed]**
+7. **Content review status.** Every module still shows a "not yet reviewed by your teacher" banner (`teacherReviewed: false`) until the teacher has read it. The lessons were drafted from the competencies. Students may act on procedures near live mains voltage, so the teacher's review of safety-critical content (especially M1's capacitor-discharge procedure and the eight task sheets) is part of the method, not an optional extra. The five 3D workbench appliances carry the same flag and warning, and four of them have take-apart steps that discharge a charge-holding part. **[fill in: date the modules were reviewed]**
 8. **Known content gaps:** no module teaches electrostatic discharge (ESD) precautions, although one task brief names them; one decoy fault in the motor control board scenario ("Open relay coil") is mislabelled and cannot be reached.
 9. **Device testing.** The website was checked live in a browser and offline. The Android app was built and verified (version, signing, contents) but has not yet been installed and tested on a real phone by the developer. **[fill in: any field testing done in class]**
-10. **Mid-study version changes.** On 18 September 2026 the app's visual design was replaced (see section 8). Scoring, recording, consent and content did not change, but if data collection spans that date, note it.
+10. **Mid-study version changes.** On 18 September 2026 the app's visual design was replaced (see section 8). Scoring, recording, consent and content did not change, but if data collection spans that date, note it. The 3D workbench lab (built 24 September 2026) adds practice records that raise `sims_run` and `sims_distinct` for students who use it; if data collection spans its release, compare engagement counts across that date with care.
 
 ---
 
@@ -233,17 +237,18 @@ These are known and were accepted deliberately. A reviewer is likely to raise se
 | 2026-09-16 | First public deployment to GitHub Pages; offline check passed | No |
 | 2026-09-16 | Android app 1.0 and single HTML file produced for offline students | No |
 | 2026-09-18 | Visual redesign ("Shadow Board": a workshop pegboard look; "Service Mode": a pixel-art repair shop inside the eight troubleshooting labs). Android app 1.1. | **No.** Visual only. No scoring rule, stored field, export column, consent rule, item or lesson text changed. |
+| 2026-09 | 3D workbench lab added (five appliances, four modes), in the Labs only. Built 24 September; not yet deployed or in the Android app at the time of writing. **[fill in: date it reached students]** | **Not the gain.** No test item, lesson, consent rule, export column or existing exercise's scoring changed. Its practice runs count toward `sims_run` and `sims_distinct` only. |
 
 ---
 
 ## 9. Technical facts, for the methods or system description
 
 - **Type:** installable progressive web app (PWA), also packaged as an Android app with Capacitor and as a single self-contained HTML file.
-- **Built with:** React 19, TypeScript (strict mode), Vite, Tailwind CSS v4, React Router, `vite-plugin-pwa` with Workbox.
-- **Offline:** a service worker precaches every file on first load (23 files, including 11 font files). A build check fails if any file is missing from the precache.
+- **Built with:** React 19, TypeScript (strict mode), Vite, Tailwind CSS v4, React Router, `vite-plugin-pwa` with Workbox, and three.js (WebGL) for the 3D workbench only, bundled with the app rather than downloaded and loaded when that lab opens.
+- **Offline:** a service worker precaches every file on first load (24 files, including 11 font files and the 3D workbench's code). A build check fails if any file is missing from the precache.
 - **Storage:** the browser's local storage on the device, under one key. No server, no database, no accounts, no analytics.
 - **Updates:** when a new version is published, students are offered it with a button; it never reloads on its own, and never during a test.
-- **Quality assurance:** 346 automated tests across 23 test files. Thirteen of these suites are "guard" suites that walk the whole content set and fail the build on authoring mistakes: answer-key distribution within each test form, item-length tells, matched-pair structure (56 items, one A and one B per competency), competency wording matching the Budget of Work exactly, no lab card naming its own answers, the consent filter, the CSV columns agreeing with the codebook.
+- **Quality assurance:** 382 automated tests across 26 test files. Fifteen of these suites are "guard" suites that walk the whole content set and fail the build on authoring mistakes: answer-key distribution within each test form, item-length tells, matched-pair structure (56 items, one A and one B per competency), competency wording matching the Budget of Work exactly, no lab card naming its own answers, the consent filter, the CSV columns agreeing with the codebook, and for the 3D workbench the unplug step first, discharge before any charge-holding part comes out, and no Find the part question or parts list giving away its answer.
 - **Accessibility:** large touch targets (44 px minimum), visible keyboard focus, reduced-motion support, light and dark themes, high-legibility body font (Atkinson Hyperlegible Next).
 - **Visual design:** "Shadow Board", a technician's pegboard where each module is a tool with a painted outline; finishing a module "hangs" its tool on the board. The eight fault-diagnosis labs use "Service Mode", a pixel-art repair shop. Red is reserved for safety warnings only; a wrong answer is never shown in red.
 
