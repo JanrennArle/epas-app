@@ -20,7 +20,13 @@ npm test           # vitest run
 npm run test:watch # vitest watch
 npm run icons          # regenerate the app icons from scripts/make-icons.mjs
 npm run verify:offline # build, then fail if any emitted file is not precached
+npm run build:file     # the single offline HTML file, release/EPAS-Grade-12.html
+npm run build:apk      # the web bundle for Android, then cap sync (Gradle step below)
 ```
+
+**Pushing `master` redeploys the live site students use.** `.github/workflows/deploy.yml` runs on every push to `master` and publishes to https://janrennarle.github.io/epas-app/. Merge locally freely; push only when the teacher says so.
+
+**Three builds from one codebase,** chosen by Vite mode in `vite.config.ts`: the default (the PWA, `dist/`), `file` (`dist-file/`, every asset and dynamic import inlined so `scripts/make-single-file.mjs` can embed exactly one script) and `apk` (`dist-apk/`, wrapped by Capacitor in `android/`). Neither offline build registers a service worker: a `file://` page cannot, and inside the APK a worker holding an old bundle after a newer APK is installed is the stale-bundle hazard below with no escape. The Android release build and its signing are in `docs/INSTALL-OFFLINE.md`: raise `versionCode` in `android/app/build.gradle` before every release, and the signing key lives outside the repo in `~/Documents/EPAS-app-signing/` and must never be committed. `cap sync` leaves line-ending-only changes in two `android/*.gradle` files; do not commit them.
 
 Type-check without building: `npx tsc -b`
 
@@ -35,7 +41,7 @@ npx vitest run -t "returns an empty string for an unknown test point"
 
 ## Architecture
 
-**Content is data, not components.** The nine modules in `src/content/m1.ts` .. `m9.ts` are typed `Module` objects (`src/lib/types.ts`). Lessons are arrays of `Block` unions rendered by `src/ui/blocks/BlockRenderer.tsx`; formative quizzes are `QuizItem` unions rendered by `src/ui/Quiz.tsx`. Adding a lesson, a quiz or a whole module means editing data and nothing else. Five shared sub-registries work the same way: `src/content/activities/` (match, hotspot, sequence data), `src/content/scenarios/` (fault-diagnosis scenarios), `src/content/bank/` (pre-test and post-test items), `src/content/tasks/` (the eight Budget of Work performance task sheets) and `src/content/labs.ts` (the Labs gallery, which is **derived** from the activity and scenario registries rather than listed, so authoring an exercise puts it on the gallery and a shell can never open an exercise of the wrong kind).
+**Content is data, not components.** The nine modules in `src/content/m1.ts` .. `m9.ts` are typed `Module` objects (`src/lib/types.ts`). Lessons are arrays of `Block` unions rendered by `src/ui/blocks/BlockRenderer.tsx`; formative quizzes are `QuizItem` unions rendered by `src/ui/Quiz.tsx`. Adding a lesson, a quiz or a whole module means editing data and nothing else. Six shared sub-registries work the same way: `src/content/activities/` (match, hotspot, sequence data), `src/content/scenarios/` (fault-diagnosis scenarios), `src/content/bank/` (pre-test and post-test items), `src/content/tasks/` (the eight Budget of Work performance task sheets), `src/content/workbench/` (the five 3D Workbench appliances, one file each plus a line in `APPLIANCE_ORDER`) and `src/content/labs.ts` (the Labs gallery, which is **derived** from the activity and scenario registries rather than listed, so authoring an exercise puts it on the gallery and a shell can never open an exercise of the wrong kind).
 
 **Logic lives in pure engines under `src/lib/`,** each total, dependency-free and unit-tested:
 
@@ -50,10 +56,16 @@ npx vitest run -t "returns an empty string for an unknown test point"
 | `export.ts` | CSV quoting, the JSON bundle, the 141 column row, the class table and the codebook |
 | `merge.ts` | Which students' work belongs in a merged class table |
 | `store.ts` | The only localStorage owner (key `epas.v1`) |
+| `board.ts` | Which module tools hang on the module-map board, and the next Start or Continue action |
+| `workbench.ts` | Take-apart order, reassembly and Find the part scoring for the 3D Workbench, plus the Find numbering (`findNumbering`) and the parts list order (`partsListOrder`) |
 
 The UI is deliberately not unit-tested. Put behaviour worth testing in an engine, then test the engine, then check the screen in a browser.
 
+**Styling is CSS classes plus inline style, not Tailwind utilities.** Tailwind v4 is imported for its preflight and `@theme` only. The visual world (tokens, the pegboard ground, `.tape`, `.plate`, `.sign`, `.callout`, `.rack`, `.board`) lives in `src/index.css`, and screens compose the primitives in `src/ui/board/` (`Tape` headings, `PlateLink` and `PlateButton`, one yellow `primary` plate per screen). Two scopes deliberately break the world and must not leak out of their components: `.instrument` (the dark meter panels) and `.service` (the Service Mode pixel world, used only by `SystemTroubleshooter`).
+
 **Simulations register themselves once.** `src/interactives/registry.ts` maps a `simId` to a component; a lesson embeds one with `{ kind: 'interactive', simId, config }`. Adding a simulation is one registry entry plus one component file.
+
+**The 3D Workbench is the one WebGL surface.** three.js is bundled, never fetched, and nothing outside `src/interactives/workbench/` imports it; `Workbench.tsx` itself takes only a type from `scene.ts` and loads `Scene3D` with `React.lazy`, so in the PWA and the APK three lands in its own chunk that only this lab requests (the single-file build inlines every dynamic import, so there it is always in the file). A device with no WebGL, a lost context or a chunk that fails to load drops to `SimpleView`, and the student can switch to it by hand. No other screen may import three.
 
 **Persistence goes through `src/lib/store.ts` only.** Never touch `localStorage` elsewhere. On an unreadable or unknown-version payload it salvages the raw string to `epas.v1.unreadable.<timestamp>` before overwriting, because silently wiping a student's data mid-study destroys research results.
 
@@ -81,14 +93,23 @@ These are not style preferences. Each one is a defect that shipped and was caugh
 
 **A permission must be a positive list.** A safety rule that says "the teacher will mark the dangerous points" makes everything unmarked safe by omission, which is the opposite of what it means. Have the teacher mark what is *permitted*, state that everything else is off limits until they say otherwise, and make sure the procedure can still be completed when the permitted list turns out to be empty.
 
-**Hunt the exploit family before adding items, and before writing anything a student reads near one.** Seven separate ways to score without reading have been found and fixed, and they are one defect in different clothes: a surface feature correlating with correctness. Keys bunched on one option (43 of 45 on B). The key being the longest option (48 of 56). Pairs mismatched in difficulty. Keys balanced across the whole bank but not within each form, which a student sits one of.
+**Hunt the exploit family before adding items, and before writing anything a student reads near one.** Ten separate ways to score without reading have been found and fixed, and they are one defect in different clothes: a surface feature correlating with correctness. Keys bunched on one option (43 of 45 on B). The key being the longest option (48 of 56). Pairs mismatched in difficulty. Keys balanced across the whole bank but not within each form, which a student sits one of.
 
 The sixth and seventh were found in plan 8 and neither was in an item:
 
 - **An answer pool listed in its own answer order.** Two match activities and one hotspot listed their choices in exactly the order their questions asked for them, and both formats render the pool in array order, so picking the Nth option for the Nth question scored five of five without reading. Guarded forwards and backwards by `tests/activities.test.ts`.
 - **A surface outside the exercise carrying its answer.** The Labs gallery blurbs named the answers in order: "Put microphone, mixer, amplifier and speaker into the order the sound travels" is the whole key, and by omission names the distractor too. Guarded by `tests/registry.test.tsx`. **Card copy, tile labels, link text, headings and instructions are all surfaces a student reads before answering.** Name the subject, never the answers.
 
-**Measure anything new for an eighth** across position, length, phrasing, ordering, and anything that differs systematically between form A and form B. The guard suites hold the seven that were found and cannot hold one nobody has looked for. **Mutation-check every guard you write before believing it:** two written in plan 8 passed against the exact defect they were written for, one because a word-boundary escape written with a single backslash inside a template literal becomes the backspace character, one because it never advanced the clock past a debounce.
+The eighth and ninth were found in plan 11, in the 3D Workbench's Find the part, and neither was in an item either:
+
+- **A safety marking that is also an answer.** The red danger outline sat on parts Find the part asks for, and every danger part is the answer to one of its questions, so the red pointed at answers. `Workbench.tsx` sets the scene's `showDanger` flag off in Find only; Explore, Take apart, Put it back and the simple view's safety callouts keep the warning. No test holds this one, because it lives in the scene, so check it in a browser whenever Find or the outlines change.
+- **A list whose position survives a relabel.** Find relabelled its chips "Part N" but drew them in the order Explore lists them by name, so the Nth chip was the same part on every run whatever its label said. And the first fix drew the numbering from the same seeded stream as the question order, so an appliance with as many questions as parts would have had question k ask for Part k. `findNumbering` and `partsListOrder` in `src/lib/workbench.ts` own both now, guarded in `tests/workbench.test.ts` and `tests/workbench-content.test.ts`. **Relabelling is not hiding.** A position, an order or a seed shared with another surface carries the answer through any label.
+
+The tenth was found in the plan 11 final review, in the Workbench's Put it back:
+
+- **An order that teaches is an order that answers.** Put it back listed the parts in authoring order, which follows the take-apart order, so tapping the list bottom-up rebuilt the fan without a mistake (and the television 8 of 9, the lamp 6 of 7). `rebuildListOrder` in `src/lib/workbench.ts` now lists them in a fresh shuffle each run that never follows the reassembly steps either way, and the blind-tapper guard in `tests/workbench-content.test.ts` sweeps every appliance's list top-down and bottom-up over 500 seeds through the screen's own scoring (`applyReassemblyTap`) and fails on any full score or a mean of 0.4 or more. **An authored order is never neutral.** Content is written in the order a procedure runs, so any list drawn in authoring order is a key to that procedure, forwards or backwards.
+
+**Measure anything new for an eleventh** across position, length, phrasing, ordering, and anything that differs systematically between form A and form B. The guards hold the ten that were found (one of them a scene flag with no test behind it) and cannot hold one nobody has looked for. **Mutation-check every guard you write before believing it:** two written in plan 8 passed against the exact defect they were written for, one because a word-boundary escape written with a single backslash inside a template literal becomes the backspace character, one because it never advanced the clock past a debounce.
 
 **Consent is decided per student, and the rule is not the risky part.** The consent screen promises a declining student that nothing of theirs reaches the teacher's report. That promise broke three times while the export was built, and every time it broke in the glue rather than in the rule: consent decided per file, then an accumulation key on the filename, then an eviction key on the filename. Every export a student saves is named `epas-<code>.json`, so anything keyed on a filename silently merges two different sittings. `src/lib/merge.ts` owns the whole path now. Change it there, with tests, never in a component.
 
@@ -106,7 +127,7 @@ The curriculum authority is the **DepEd TechPro Grade 12 elective Budget of Work
 
 ## Guard tests
 
-Thirteen suites walk the whole content set and configuration and turn silent authoring mistakes into build failures. Extend these rather than adding per-module assertions.
+Fifteen suites walk the whole content set and configuration and turn silent authoring mistakes into build failures. Extend these rather than adding per-module assertions.
 
 - `tests/activities.test.ts` resolves every activity, scenario and `simId` reference, and checks hotspot regions and sequence orders.
 - `tests/quiz-keys.test.ts` holds the formative items: key spread, and that a key points at the rationale explaining it.
@@ -121,6 +142,8 @@ Thirteen suites walk the whole content set and configuration and turn silent aut
 - `tests/manifest.test.ts` holds the web app manifest and `index.html`: `start_url` lands on a route the consent gate covers, everything in the manifest is relative, every icon it names exists, and every `href`/`src` in `index.html` is scanned rather than a named handful, so an added absolute URL fails loudly.
 - `tests/icons.test.ts` decodes the generated PNGs pixel by pixel rather than checking headers alone, because a header check passes for a blank tile: the plain icon and the maskable icon each have their glyph and their corner-transparency checked, and so does `apple-touch-icon.png`.
 - `tests/updates.test.ts` holds `mayPrompt`: the two routes a reload must never interrupt, that a trailing slash does not evade the match, and that an unrecognised route defaults to allowed rather than blocked. `tests/update-prompt.test.tsx` holds the component that calls it: that the bar is actually withheld and re-offered across a real route change, and that only its own button calls `updateServiceWorker`.
+- `tests/service.test.ts` holds the Service Mode pixel scene: every fault scenario has a sprite, sprites are well-formed, no sprite uses the safety red, and neither `sprites.ts` nor `PixelScene.tsx` reads a scenario's faults, so the picture can never carry the answer.
+- `tests/workbench-content.test.ts` holds the five Workbench appliances: every appliance in the switcher and only those, unique part ids and every reference resolved, every non-base part removed in exactly one step and never a base part, every removable part given somewhere to move, the unplug step first and the supply restored last, discharge named in or before the step that takes out any danger part, a danger part on each appliance that holds a charge (pinned by id), no answer named in its own question, no question order matching the parts list forwards or backwards, Find's chips listed Part 1 to Part N and never in authoring order or its reverse over 500 seeds, a blind tapper sweeping Put it back's list top-down or bottom-up never scoring full marks and averaging under 0.4 over 500 seeds, no failure or symptom language, only the meter settings the modules teach, no em or en dash, and a 40,000 triangle budget. `tests/workbench.test.ts` and `tests/workbench-shapes.test.ts` are engine tests of `src/lib/workbench.ts` and the shape builders, not guards.
 
 **Mutation-check every guard before you believe it.** Change the code so the defect is present, run the test, watch it fail, put the code back. Four guards written on this project passed against the exact defect they were written for: two because of an escaping mistake, one because it never advanced the clock past a debounce, one because it checked the format the defect was found in rather than all three.
 
