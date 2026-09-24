@@ -1,3 +1,4 @@
+import { Warning } from '@phosphor-icons/react'
 import type { Appliance } from '../../lib/workbench'
 import { ACTIVITIES } from '../../content/activities'
 import { HotspotActivity } from '../HotspotActivity'
@@ -19,6 +20,11 @@ export function SimpleView({ appliance, moduleId }: { appliance: Appliance; modu
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {appliance.parts.map(p => (
           <li key={p.id} style={{ padding: '14px 16px', borderBottom: '1px solid var(--line)' }}>
+            {/* The same safety callout the Explore panel shows, above the part it is about.
+                The only red in the simple view. */}
+            {p.danger && (
+              <div className="callout callout--safety" role="note" style={{ marginBottom: 10 }}><strong><Warning weight="fill" aria-hidden />Safety</strong>{p.danger}</div>
+            )}
             <h3 className="label" style={{ fontSize: '1.15rem', color: 'var(--ink)', margin: '0 0 4px' }}>{p.name}</h3>
             <p style={{ margin: '0 0 4px' }}>{p.what} {p.does}</p>
             {p.test && (

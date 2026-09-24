@@ -65,6 +65,9 @@ const HIGHLIGHT_EMISSIVE = 0.02
 /** The highlight outline's width as a share of the appliance's largest dimension, so it
  * reads the same on a small board as on a long iron at the fitted distance. */
 const FOCUS_OUTLINE = 0.0065
+/** The safety outline's width, scaled the same way. A little thinner than the highlight, so
+ * on a selected danger part the red ring shows inside the yellow one rather than fighting it. */
+const DANGER_OUTLINE = 0.0052
 /** Extra breathing room so a fresh fit never touches the canvas edge. */
 const FIT_MARGIN = 1.08
 /** The share of the view the larger of the projected width and height fills. */
@@ -212,6 +215,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   // no occluder for it to be tested against. The danger outline stays depth-tested as before,
   // it is not meant to show through walls.
   const focusMaterial = outlineMaterial(theme.highlight, 0.2, 'focus', true)
+  // Its width is set per appliance in setAppliance, from DANGER_OUTLINE.
   const dangerMaterial = outlineMaterial(theme.danger, 0.06, 'danger', true)
 
   function schedule() {
@@ -326,6 +330,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     const size = bounds.getSize(new THREE.Vector3())
     radius = Math.max(size.x, size.y, size.z)
     ;(focusMaterial.userData.thickness as { value: number }).value = radius * FOCUS_OUTLINE
+    ;(dangerMaterial.userData.thickness as { value: number }).value = radius * DANGER_OUTLINE
     // Centred under the base parts (the soleplate, for the iron) and a little larger
     // than them, so it reads as the appliance standing on the bench. An appliance
     // with no base part falls back to its whole assembled footprint.
