@@ -1,7 +1,7 @@
 import {
-  applyTakeApartTap, checkReassemblyTap, checkTakeApartTap, currentReassemblyStep,
+  applyReassemblyTap, applyTakeApartTap, checkReassemblyTap, checkTakeApartTap, currentReassemblyStep,
   currentTakeApartStep, findNumbering, findRun, fullyApartMessage, partById, partsListOrder,
-  reassemblyOrder, removableParts, scoreFind, scoreReassembly,
+  reassemblyOrder, rebuildListOrder, removableParts, scoreFind, scoreReassembly,
 } from '../src/lib/workbench'
 import type { Appliance, Part, TakeApartState } from '../src/lib/workbench'
 
@@ -185,5 +185,56 @@ describe('find the part numbering', () => {
     const numbering = findNumbering(box, 3)
     expect(partsListOrder(box, numbering).map(p => p.id)).toEqual(numbering)
     expect(partsListOrder(box, ['cap', 'lid']).map(p => p.id)).toEqual(['cap', 'lid', 'base', 'screw', 'board'])
+  })
+})
+
+describe('put it back', () => {
+  const none = { placed: [], wrongSteps: [] }
+
+  it('places a right tap and charges nothing', () => {
+    const { state, result } = applyReassemblyTap(box, none, 'cap')
+    expect(result.ok).toBe(true)
+    expect(state).toEqual({ placed: ['cap'], wrongSteps: [] })
+  })
+
+  it('charges a real ordering mistake to the current step, once', () => {
+    const first = applyReassemblyTap(box, none, 'screw')
+    expect(first.result.ok).toBe(false)
+    expect(first.state.wrongSteps).toEqual(['re-s3'])
+    const again = applyReassemblyTap(box, first.state, 'lid')
+    expect(again.state.wrongSteps).toEqual(['re-s3'])
+  })
+
+  it('charges nothing for a base part or a part already in place', () => {
+    expect(applyReassemblyTap(box, none, 'base').state).toBe(none)
+    const placed = { placed: ['board'], wrongSteps: [] }
+    expect(applyReassemblyTap(box, placed, 'board').state).toBe(placed)
+  })
+
+  it('lists every part once, and the same seed gives the same list', () => {
+    expect(rebuildListOrder(box, 7).map(p => p.id).sort()).toEqual(box.parts.map(p => p.id).sort())
+    expect(rebuildListOrder(box, 7)).toEqual(rebuildListOrder(box, 7))
+    expect(new Set(SEEDS.slice(0, 20).map(s => rebuildListOrder(box, s).map(p => p.id).join())).size).toBeGreaterThan(1)
+  })
+
+  // Authoring order follows the take-apart order; reassembly is its reverse.
+  it('never lists the removable parts in a step order, authoring order, or either reversed', () => {
+    const steps = reassemblyOrder(box)
+    const stepOf = (id: string) => steps.findIndex(s => s.place.includes(id))
+    const monotone = (ids: string[]) => ids.every((id, i) => i === 0 || stepOf(ids[i - 1]!) <= stepOf(id))
+    const authored = removableParts(box).map(p => p.id)
+    for (const s of SEEDS) {
+      const ids = rebuildListOrder(box, s).map(p => p.id).filter(id => authored.includes(id))
+      expect(monotone(ids), `seed ${s} top-down`).toBe(false)
+      expect(monotone([...ids].reverse()), `seed ${s} bottom-up`).toBe(false)
+      expect(ids.join(), `seed ${s}`).not.toBe(authored.join())
+      expect(ids.join(), `seed ${s}`).not.toBe([...authored].reverse().join())
+    }
+  })
+
+  it('does not share its order with the Find numbering for the same seed', () => {
+    let same = 0
+    for (const s of SEEDS) if (rebuildListOrder(box, s).map(p => p.id).join() === findNumbering(box, s).join()) same++
+    expect(same / SEEDS.length).toBeLessThan(0.1)
   })
 })

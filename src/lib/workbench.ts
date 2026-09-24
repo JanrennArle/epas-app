@@ -190,6 +190,32 @@ export function checkReassemblyTap(a: Appliance, placed: string[], partId: strin
   return { ok: false, reason: `${part.name} goes back after ${listNames(a, missing)}.` }
 }
 
+/** Put it back's progress: the parts placed, and the steps that cost a mistake. */
+export interface ReassemblyState {
+  placed: string[]
+  wrongSteps: string[]
+}
+
+/**
+ * One tap in Put it back. A right tap places the part. Only a genuine ordering
+ * mistake costs the step: a removable part that is not yet placed and is not
+ * what the current step wants. A double tap on a part just placed ("already in
+ * place"), or a tap on a base part (which "never came off"), is shown its
+ * message and costs nothing. A step is charged at most once.
+ */
+export function applyReassemblyTap(
+  a: Appliance, st: ReassemblyState, partId: string,
+): { state: ReassemblyState; result: TapResult } {
+  const result = checkReassemblyTap(a, st.placed, partId)
+  if (result.ok) return { state: { ...st, placed: [...st.placed, partId] }, result }
+  const part = partById(a, partId)
+  const step = currentReassemblyStep(a, st.placed)
+  if (part && !part.base && !st.placed.includes(partId) && step && !step.place.includes(partId) && !st.wrongSteps.includes(step.id)) {
+    return { state: { ...st, wrongSteps: [...st.wrongSteps, step.id] }, result }
+  }
+  return { state: st, result }
+}
+
 /** A small seeded generator, so a run is reproducible in a test. */
 function mulberry32(seed: number): () => number {
   let t = seed >>> 0
@@ -254,13 +280,64 @@ export function findNumbering(a: Appliance, seed: number): string[] {
  * The parts in the order the parts list shows them. With a Find numbering,
  * that numbering, so the list reads Part 1 to Part N top to bottom and a
  * chip's position says nothing its number does not. Without one (Explore,
- * Take apart, Put it back), authoring order. A part the numbering misses is
- * kept, after the numbered ones, so the list never drops a part.
+ * Take apart), authoring order. Put it back never uses this: see
+ * rebuildListOrder. A part the numbering misses is kept, after the numbered
+ * ones, so the list never drops a part.
  */
 export function partsListOrder(a: Appliance, numbering: string[] | null): Part[] {
   if (!numbering) return a.parts
   const listed = numbering.map(id => partById(a, id)).filter((p): p is Part => p !== undefined)
   return [...listed, ...a.parts.filter(p => !numbering.includes(p.id))]
+}
+
+/** True when reading `ids` in order places every reassembly step in order. */
+function followsReassembly(a: Appliance, ids: string[]): boolean {
+  const stepOf = new Map<string, number>()
+  reassemblyOrder(a).forEach((s, i) => { for (const id of s.place) stepOf.set(id, i) })
+  let last = -1
+  for (const id of ids) {
+    const i = stepOf.get(id)
+    if (i === undefined) continue
+    if (i < last) return false
+    last = i
+  }
+  return true
+}
+
+/**
+ * The parts in the order Put it back lists them this run. Authoring order
+ * follows the take-apart order, and reassembly is that order reversed, so a
+ * list in authoring order rebuilt the appliance for a student tapping it
+ * bottom-up without knowing anything.
+ *
+ * A fresh shuffle per seed, drawn from a stream mixed away from findRun's and
+ * findNumbering's. Base parts are shuffled in with the rest (a tap on one
+ * costs nothing). Rejected, on the removable parts: any order that places the
+ * reassembly steps in order when read top-down or bottom-up (which also
+ * covers the reassembly order itself and the take-apart order), and the
+ * authoring order and its reverse. Nothing else is rejected, so a position
+ * rules out no part.
+ */
+export function rebuildListOrder(a: Appliance, seed: number): Part[] {
+  const removable = removableParts(a).map(p => p.id)
+  const authored = removable.join()
+  const reversed = [...removable].reverse().join()
+  const leaks = (order: Part[]) => {
+    const ids = order.map(p => p.id).filter(id => removable.includes(id))
+    if (ids.length < 2) return false
+    const joined = ids.join()
+    return joined === authored || joined === reversed
+      || followsReassembly(a, ids) || followsReassembly(a, [...ids].reverse())
+  }
+  const rand = mulberry32(Math.imul(seed ^ 0x7f4a7c15, 0xc2b2ae35))
+  let order = a.parts
+  for (let attempt = 0; attempt < 200; attempt++) {
+    order = shuffleWith(a.parts, rand)
+    if (!leaks(order)) return order
+  }
+  // Only an appliance too small for any order to hide its steps (one step, or two
+  // single-part steps) gets here, and there the order is all there is to know.
+  return order
 }
 
 /** Lower-cases a name for use mid-sentence, leaving an acronym such as LED alone. */

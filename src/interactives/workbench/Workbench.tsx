@@ -3,9 +3,9 @@ import type { ReactNode } from 'react'
 import { ArrowCounterClockwise, Warning } from '@phosphor-icons/react'
 import { APPLIANCES, APPLIANCE_ORDER } from '../../content/workbench'
 import {
-  applyTakeApartTap, checkReassemblyTap, checkTakeApartTap, currentTakeApartStep, findNumbering,
-  findRun, fullyApartMessage, partById, partsListOrder, reassemblyOrder, removableParts, scoreFind,
-  scoreReassembly,
+  applyReassemblyTap, applyTakeApartTap, checkTakeApartTap, currentReassemblyStep, currentTakeApartStep,
+  findNumbering, findRun, fullyApartMessage, partById, partsListOrder, reassemblyOrder, rebuildListOrder,
+  removableParts, scoreFind, scoreReassembly,
 } from '../../lib/workbench'
 import type { Appliance, FindQuestion, TakeApartState } from '../../lib/workbench'
 import { recordSim } from '../../lib/store'
@@ -47,7 +47,13 @@ interface FindState {
   answered: boolean
   done: boolean
 }
-interface RebuildState { placed: string[]; wrongSteps: string[]; done: boolean }
+interface RebuildState {
+  placed: string[]
+  wrongSteps: string[]
+  done: boolean
+  /** Seeds rebuildListOrder: a fresh list order every run, never the take-apart order. */
+  seed: number
+}
 type Message = { tone: 'note' | 'caution' | 'pass'; text: string } | null
 
 function newFind(a: Appliance): FindState {
@@ -60,6 +66,10 @@ function newFind(a: Appliance): FindState {
     answered: false,
     done: false,
   }
+}
+
+function newRebuild(): RebuildState {
+  return { placed: [], wrongSteps: [], done: false, seed: Math.floor(Math.random() * 2 ** 31) }
 }
 
 /**
@@ -92,7 +102,7 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
   const [seeThrough, setSeeThrough] = useState(false)
   const [apart, setApart] = useState<TakeApartState>({ safetyDone: false, removed: [] })
   const [find, setFind] = useState<FindState | null>(null)
-  const [rebuild, setRebuild] = useState<RebuildState>({ placed: [], wrongSteps: [], done: false })
+  const [rebuild, setRebuild] = useState<RebuildState>(newRebuild)
   const [message, setMessage] = useState<Message>(null)
   const [resetSignal, setResetSignal] = useState(0)
   const questionRef = useRef<HTMLParagraphElement>(null)
@@ -127,8 +137,22 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
     setSeeThrough(false)
     setApart({ safetyDone: false, removed: [] })
     setFind(a ? newFind(a) : null)
-    setRebuild({ placed: [], wrongSteps: [], done: false })
+    setRebuild(newRebuild())
     setMessage(null)
+  }
+
+  /**
+   * The simple view lists the take-apart steps (Put it back's key, reversed)
+   * and every part's description (Find the part's answers). Switching views,
+   * by hand or by the fallback on a lost WebGL context or a failed chunk,
+   * abandons the run in progress and starts a fresh one, so a run can never
+   * be finished with the simple view's answers in hand. An abandoned run
+   * records nothing.
+   */
+  function switchView(next: boolean) {
+    setSimple(next)
+    resetRun(appliance)
+    setResetSignal(n => n + 1)
   }
 
   function switchAppliance(id: string) {
@@ -217,28 +241,19 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
       return
     }
     if (mode === 'rebuild' && !rebuild.done) {
-      const r = checkReassemblyTap(a, rebuild.placed, partId)
-      const step = steps.find(s => s.place.some(id => !rebuild.placed.includes(id)))
-      if (!r.ok) {
-        setMessage({ tone: 'caution', text: r.reason })
-        const part = partById(a, partId)
-        // Only a genuine ordering mistake costs the step: a removable part
-        // that is not yet placed and is not what the current step wants.
-        // A double tap on a part just placed ("already in place"), or a tap
-        // on the soleplate or the element (the only assembled geometry at
-        // the start, which "never came off"), is shown its message and
-        // costs nothing.
-        if (part && !part.base && !rebuild.placed.includes(partId) && step && !step.place.includes(partId)) {
-          if (!rebuild.wrongSteps.includes(step.id)) setRebuild({ ...rebuild, wrongSteps: [...rebuild.wrongSteps, step.id] })
-        }
+      // applyReassemblyTap decides what a wrong tap costs; the blind-tapper
+      // guard in tests/workbench-content.test.ts scores runs through it too.
+      const { state: next, result } = applyReassemblyTap(a, rebuild, partId)
+      if (!result.ok) {
+        setMessage({ tone: 'caution', text: result.reason })
+        if (next !== rebuild) setRebuild({ ...rebuild, wrongSteps: next.wrongSteps })
         return
       }
-      const placed = [...rebuild.placed, partId]
-      const done = steps.every(s => s.place.every(id => placed.includes(id)))
-      setRebuild({ ...rebuild, placed, done })
+      const done = currentReassemblyStep(a, next.placed) === null
+      setRebuild({ ...rebuild, placed: next.placed, done })
       setMessage(null)
       if (done) {
-        const s = scoreReassembly(steps, rebuild.wrongSteps)
+        const s = scoreReassembly(steps, next.wrongSteps)
         record('rebuild', s.score, s.wrong)
       }
     }
@@ -261,11 +276,15 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
   }
 
   function resetRebuild() {
-    setRebuild({ placed: [], wrongSteps: [], done: false })
+    setRebuild(newRebuild())
     setMessage(null)
   }
 
   const part = selected ? partById(appliance, selected) : undefined
+  // Put it back never lists authoring order: it follows the take-apart order,
+  // so read bottom-up it was the reassembly key.
+  const listed = mode === 'rebuild' ? rebuildListOrder(appliance, rebuild.seed)
+    : partsListOrder(appliance, mode === 'find' && find ? find.order : null)
   const step = mode === 'apart' ? currentTakeApartStep(appliance, apart) : null
 
   return (
@@ -293,7 +312,7 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
             </button>
           ))}
         </div>
-        <button type="button" className="wb-link" onClick={() => setSimple(s => !s)}>
+        <button type="button" className="wb-link" onClick={() => switchView(!simple)}>
           {simple ? 'Try 3D' : 'Use simple view'}
         </button>
       </div>
@@ -304,8 +323,8 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
         <div className="workbench">
           <div className="wb-view">
             <Suspense fallback={<p className="wb-loading">Loading the 3D view</p>}>
-              <SceneBoundary onFail={() => setSimple(true)}>
-                <Scene3D appliance={appliance} state={sceneState} onPick={tap} onFail={() => setSimple(true)} resetSignal={resetSignal} />
+              <SceneBoundary onFail={() => switchView(true)}>
+                <Scene3D appliance={appliance} state={sceneState} onPick={tap} onFail={() => switchView(true)} resetSignal={resetSignal} />
               </SceneBoundary>
             </Suspense>
             <button
@@ -407,7 +426,7 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
             </div>
 
             <ul className="wb-parts" aria-label="Parts">
-              {partsListOrder(appliance, mode === 'find' && find ? find.order : null).map(p => (
+              {listed.map(p => (
                 <li key={p.id}>
                   <button
                     type="button"

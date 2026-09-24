@@ -1,7 +1,10 @@
 import { APPLIANCES, APPLIANCE_ORDER } from '../src/content/workbench'
 import { ACTIVITIES } from '../src/content/activities'
-import { TEST_SETTINGS, findNumbering, partsListOrder, reassemblyOrder } from '../src/lib/workbench'
-import type { Appliance } from '../src/lib/workbench'
+import {
+  TEST_SETTINGS, applyReassemblyTap, currentReassemblyStep, findNumbering, partsListOrder, reassemblyOrder,
+  rebuildListOrder, scoreReassembly,
+} from '../src/lib/workbench'
+import type { Appliance, ReassemblyState } from '../src/lib/workbench'
 import { buildGeometry, triangleCount } from '../src/interactives/workbench/shapes'
 
 const all = APPLIANCE_ORDER.map(id => APPLIANCES[id]).filter((a): a is Appliance => a !== undefined)
@@ -17,6 +20,23 @@ function strings(a: Appliance): string[] {
   for (const s of a.takeApart) out.push(s.text, s.why)
   for (const q of a.questions) out.push(q.prompt, q.reason)
   return out
+}
+
+/**
+ * A student who knows nothing and sweeps `order` again and again, tapping
+ * every chip, until the appliance is back together. The score is the one
+ * the screen records.
+ */
+function blindRebuild(a: Appliance, order: string[]): number {
+  let st: ReassemblyState = { placed: [], wrongSteps: [] }
+  for (let pass = 0; pass <= order.length && currentReassemblyStep(a, st.placed); pass++) {
+    for (const id of order) {
+      if (!currentReassemblyStep(a, st.placed)) break
+      st = applyReassemblyTap(a, st, id).state
+    }
+  }
+  expect(currentReassemblyStep(a, st.placed), `${a.id} blind run finishes`).toBeNull()
+  return scoreReassembly(reassemblyOrder(a), st.wrongSteps).score
 }
 
 /** Appliances that must carry at least one danger part. Pinned by id. */
@@ -125,6 +145,35 @@ describe('workbench appliances', () => {
         expect(listed.join(), `${a.id} seed ${seed} forwards`).not.toBe(authored.join())
         expect(listed.join(), `${a.id} seed ${seed} backwards`).not.toBe([...authored].reverse().join())
       }
+    }
+  })
+
+  // The tenth exploit. Put it back listed the parts in authoring order, which
+  // follows the take-apart order, and reassembly is that order reversed: a
+  // student tapping the list bottom-up rebuilt the fan 10 of 10 without
+  // knowing a thing. This plays a blind tapper who sweeps the listed chips
+  // top-down (or bottom-up), pass after pass until everything is back,
+  // through applyReassemblyTap, the same function the screen scores with, so
+  // only a real ordering mistake costs a step.
+  it('gives a blind tapper of the Put it back list no better than chance', () => {
+    const SEEDS = 500
+    for (const a of all) {
+      let total = 0
+      for (let seed = 0; seed < SEEDS; seed++) {
+        const listed = rebuildListOrder(a, seed).map(p => p.id)
+        expect([...listed].sort(), `${a.id} seed ${seed} lists every part`).toEqual(a.parts.map(p => p.id).sort())
+        for (const [dir, order] of [['top-down', listed], ['bottom-up', [...listed].reverse()]] as const) {
+          const score = blindRebuild(a, order)
+          expect(score, `${a.id} seed ${seed} ${dir}`).toBeLessThan(1)
+          total += score
+        }
+      }
+      // Measured over these seeds: a mean of 0.29 to 0.31 on every appliance, the
+      // best single run 8 of 9. The defect gave 10 of 10 (fan), 8 of 9 (TV) and
+      // 6 of 7 (lamp) bottom-up on every run. A sweep gets a step right whenever
+      // the part it needs happens to come up first, so chance is not zero; 0.4
+      // sits clear of chance and far below the defect.
+      expect(total / (SEEDS * 2), `${a.id} mean`).toBeLessThan(0.4)
     }
   })
 

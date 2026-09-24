@@ -53,6 +53,8 @@ interface PartNode {
   focus: THREE.Mesh[]
   dangerHull: THREE.Mesh[]
   marker: THREE.Sprite | null
+  /** The number the marker shows, so a renumbered run rebuilds it rather than keeping the old one. */
+  markerNumber: number | null
   centre: THREE.Vector3
   /** The part's own assembled bounds (explode 0), used to fit the camera at explode 1. */
   box: THREE.Box3
@@ -330,7 +332,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       if (p.base) footing.union(box)
       nodes.push({
         id: p.id, group, explode: v(p.explode), target: new THREE.Vector3(), shell: !!p.shell,
-        materials, focus, dangerHull, marker: null, centre: box.getCenter(new THREE.Vector3()), box, corners,
+        materials, focus, dangerHull, marker: null, markerNumber: null, centre: box.getCenter(new THREE.Vector3()), box, corners,
       })
     }
     const size = bounds.getSize(new THREE.Vector3())
@@ -362,7 +364,11 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     // fit reads them, so a fresh appliance fits its assembled layout, not zero vectors.
     lastLayout = ''
     fitting = true
-    update(state)
+    // `state` still belongs to the appliance just cleared, and part ids repeat across
+    // appliances (fuse, cord, screws), so its id-keyed fields would mark the wrong parts
+    // here: a marker numbered from the old run, a highlight, a part set aside. The new
+    // appliance's own state arrives in the next update.
+    update({ ...state, selected: null, next: null, reveal: null, removed: [], markers: null })
     fitting = false
     applyFit(true)
   }
@@ -496,16 +502,22 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
         h.visible = lit
         if (n.dangerHull.length > 0) h.material = dangerShown ? dangerFocusMaterial : focusMaterial
       }
+      // A new run renumbers the parts (Try again, a fresh mode, another appliance), so a
+      // marker whose number changed is rebuilt, not kept: a kept one would disagree with
+      // the chips.
       const number = s.markers?.[n.id]
-      if (number !== undefined && !n.marker) {
-        n.marker = markerSprite(number, markerSize, n.id)
-        n.marker.position.copy(n.centre).add(new THREE.Vector3(0, markerSize * 1.2, 0))
-        n.group.add(n.marker)
-      } else if (number === undefined && n.marker) {
+      if (n.marker && n.markerNumber !== number) {
         n.group.remove(n.marker)
         n.marker.material.map?.dispose()
         n.marker.material.dispose()
         n.marker = null
+        n.markerNumber = null
+      }
+      if (number !== undefined && !n.marker) {
+        n.marker = markerSprite(number, markerSize, n.id)
+        n.marker.position.copy(n.centre).add(new THREE.Vector3(0, markerSize * 1.2, 0))
+        n.group.add(n.marker)
+        n.markerNumber = number
       }
     }
     // The fit fills most of the view, so a layout that spreads out (the Explode slider,
