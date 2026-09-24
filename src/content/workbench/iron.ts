@@ -64,11 +64,11 @@ export const iron: Appliance = {
       shapes: [
         // Ceramic base, the bimetallic strip over it, two brass terminal screws, and
         // the adjusting spindle rising to the dial.
-        { shape: { kind: 'box', size: [3.4, 0.8, 2.2], radius: 0.18 }, material: 'ceramic', position: [2.6, 1.6, 0] },
-        { shape: { kind: 'box', size: [3.0, 0.12, 0.8], radius: 0.04 }, material: 'steel', position: [2.8, 2.1, 0] },
-        { shape: { kind: 'lathe', profile: [[0, 0], [0.34, 0], [0.34, 0.14], [0.26, 0.24], [0, 0.26]], segments: 16 }, material: 'brass', position: [1.2, 2.0, 0.65] },
-        { shape: { kind: 'lathe', profile: [[0, 0], [0.34, 0], [0.34, 0.14], [0.26, 0.24], [0, 0.26]], segments: 16 }, material: 'brass', position: [1.2, 2.0, -0.65] },
-        { shape: { kind: 'cylinder', radiusTop: 0.22, radiusBottom: 0.22, height: 3.4 }, material: 'steel', position: [2.8, 3.8, 0] },
+        { shape: { kind: 'box', size: [3.4, 0.8, 2.2], radius: 0.18 }, material: 'ceramic', position: [2.4, 1.6, 0] },
+        { shape: { kind: 'box', size: [3.0, 0.12, 0.8], radius: 0.04 }, material: 'steel', position: [2.6, 2.1, 0] },
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.34, 0], [0.34, 0.14], [0.26, 0.24], [0, 0.26]], segments: 16 }, material: 'brass', position: [1.0, 2.0, 0.65] },
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.34, 0], [0.34, 0.14], [0.26, 0.24], [0, 0.26]], segments: 16 }, material: 'brass', position: [1.0, 2.0, -0.65] },
+        { shape: { kind: 'cylinder', radiusTop: 0.22, radiusBottom: 0.22, height: 3.4 }, material: 'steel', position: [2.5, 3.8, 0] },
       ],
     },
     {
@@ -79,9 +79,9 @@ export const iron: Appliance = {
       explode: [0, 7, 6],
       shapes: [
         // A fluted knob on the cover top, with a raised pointer bar across its face.
-        { shape: { kind: 'knob', radius: 1.75, height: 1.25, flutes: 20, depth: 0.14 }, material: 'plastic-dark', position: [2.8, 5.25, 0] },
-        { shape: { kind: 'box', size: [2.2, 0.22, 0.34], radius: 0.08 }, material: 'plastic-dark', position: [2.8, 6.55, 0] },
-        { shape: { kind: 'box', size: [0.7, 0.06, 0.16] }, material: 'plastic-light', position: [3.55, 6.66, 0] },
+        { shape: { kind: 'knob', radius: 1.75, height: 1.25, flutes: 20, depth: 0.14 }, material: 'plastic-dark', position: [2.5, 5.25, 0] },
+        { shape: { kind: 'box', size: [2.2, 0.22, 0.34], radius: 0.08 }, material: 'plastic-dark', position: [2.5, 6.55, 0] },
+        { shape: { kind: 'box', size: [0.7, 0.06, 0.16] }, material: 'plastic-light', position: [3.25, 6.66, 0] },
       ],
     },
     {
@@ -100,7 +100,7 @@ export const iron: Appliance = {
         { shape: { kind: 'cylinder', radiusTop: 0.34, radiusBottom: 0.34, height: 1.3, segments: 16 }, material: 'aluminium', position: [-7.15, 2, 1.8], rotation: [0, 0, Math.PI / 2] },
         { shape: { kind: 'cylinder', radiusTop: 0.24, radiusBottom: 0.3, height: 0.4, segments: 16 }, material: 'ceramic', position: [-6.3, 2, 1.8], rotation: [0, 0, -Math.PI / 2] },
         { shape: { kind: 'tube', path: [[-7.8, 2, 1.8], [-8.9, 2, 2.1], [-9.6, 2.1, 2.8], [-9, 2.4, 3]], radius: 0.06 }, material: 'copper' },
-        { shape: { kind: 'tube', path: [[-6.1, 2, 1.8], [-3.5, 2.3, 1.5], [-0.5, 2.3, 0.9], [1.2, 2.2, 0.65]], radius: 0.06 }, material: 'copper' },
+        { shape: { kind: 'tube', path: [[-6.1, 2, 1.8], [-3.5, 2.3, 1.5], [-0.5, 2.3, 0.9], [1.0, 2.2, 0.65]], radius: 0.06 }, material: 'copper' },
       ],
     },
     {
@@ -110,9 +110,9 @@ export const iron: Appliance = {
       does: 'Glows while the thermostat is feeding current to the element, so you can see when the iron is heating.',
       explode: [4, 6, 0],
       shapes: [
-        // A domed lens in a dark bezel, set into the cover top beside the dial.
-        { shape: { kind: 'lathe', profile: [[0, 0], [0.62, 0], [0.62, 0.22], [0.5, 0.3], [0, 0.3]], segments: 24 }, material: 'plastic-dark', position: [0.3, 5.15, 1.9] },
-        { shape: { kind: 'lathe', profile: [[0, 0], [0.44, 0], [0.44, 0.3], [0.36, 0.45], [0.2, 0.52], [0, 0.54]], segments: 24 }, material: 'led', position: [0.3, 5.15, 1.9] },
+        // A domed lens in a dark bezel, set into the cover top in front of the dial.
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.62, 0], [0.62, 0.22], [0.5, 0.3], [0, 0.3]], segments: 24 }, material: 'plastic-dark', position: [5.0, 5.05, 0] },
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.44, 0], [0.44, 0.3], [0.36, 0.45], [0.2, 0.52], [0, 0.54]], segments: 24 }, material: 'led', position: [5.0, 5.05, 0] },
       ],
     },
     {
