@@ -185,7 +185,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
    * Fixed per appliance; every fit reuses it with a freshly computed distance and target. */
   let camDir = new THREE.Vector3(0, 0, 1)
   /** Whether the student has rotated or zoomed since the last fit. Tracked so a resize
-   * only refits a camera the student has not touched, per OrbitControls' own 'start' event. */
+   * or a layout change only refits a camera the student has not moved (see onChange). */
   let moved = false
   /** The explode amount and removed parts last laid out, so only a real change refits. */
   let lastLayout = ''
@@ -524,9 +524,19 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   canvas.addEventListener('pointerup', onUp)
   canvas.addEventListener('webglcontextlost', onLost)
   controls.addEventListener('change', schedule)
-  // A drag or a wheel zoom both fire 'start' first; once the student has touched the
-  // camera, a resize should leave it alone rather than pulling it back to a fit.
-  controls.addEventListener('start', () => { moved = true })
+  // Once the student has turned or zoomed the camera, a resize or a layout change
+  // leaves it alone rather than pulling it back to a fit. 'start' alone is not proof:
+  // OrbitControls fires it on every pointerdown, so a plain tap to pick a part would
+  // count, and the next Explode would run the model off the edge of a camera that
+  // never moved. Only a 'change' between 'start' and 'end' (a drag, a pinch, a wheel
+  // step) marks it moved; inertia after 'end' continues a move already counted.
+  let interacting = false
+  const onStart = () => { interacting = true }
+  const onEnd = () => { interacting = false }
+  const onChange = () => { if (interacting) moved = true }
+  controls.addEventListener('start', onStart)
+  controls.addEventListener('end', onEnd)
+  controls.addEventListener('change', onChange)
 
   function resize() {
     const w = canvas.clientWidth || 1
@@ -556,6 +566,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       canvas.removeEventListener('pointerup', onUp)
       canvas.removeEventListener('webglcontextlost', onLost)
       controls.removeEventListener('change', schedule)
+      controls.removeEventListener('start', onStart)
+      controls.removeEventListener('end', onEnd)
+      controls.removeEventListener('change', onChange)
       controls.dispose()
       clearAppliance()
       // The brushed grain is one texture shared by the base material and every clone of it.
