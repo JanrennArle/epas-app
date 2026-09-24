@@ -19,6 +19,23 @@ export type Shape =
   | { kind: 'extrude'; outline: [number, number][]; depth: number; bevel?: number }
   | { kind: 'torus'; radius: number; tube: number }
   | { kind: 'tube'; path: Vec3[]; radius: number }
+  /**
+   * A sculpted body: a closed plan outline ([x, z] points, smoothed into a curve)
+   * stacked into rings. Each layer is [y, scaleX, scaleZ, shiftX]: the outline is
+   * scaled about x = 0, z = 0, then moved along x, at height y. Shrinking the scale
+   * as y rises gives sloped sides and a rounded top. Repeat a layer to crease the
+   * surface there (a sharp edge instead of a smooth one). Flat caps close both ends.
+   */
+  | { kind: 'loft'; outline: [number, number][]; layers: [number, number, number, number][]; samples?: number }
+  /**
+   * A tube with an oval cross-section along a smooth path. `section` is the
+   * half-size across the path in its plane and the half-size along `up`; `scales`
+   * (one per path point) widens or narrows the section as it goes. `closed` joins
+   * the end back to the start, for a loop such as a handle.
+   */
+  | { kind: 'sweep'; path: Vec3[]; section: [number, number]; up?: Vec3; scales?: [number, number][]; closed?: boolean }
+  /** A knob with a fluted grip edge and a chamfered top, standing on y = 0. */
+  | { kind: 'knob'; radius: number; height: number; flutes: number; depth: number }
 
 export interface ShapeInstance {
   shape: Shape
