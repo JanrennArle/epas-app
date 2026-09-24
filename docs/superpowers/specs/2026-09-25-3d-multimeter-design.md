@@ -230,7 +230,7 @@ The face's accessible text names the range only, never the value. A student usin
 A pure engine, `src/lib/bench.ts`, owns a graded run.
 
 - Every display the meter shows for a sample is logged against that sample.
-- **Reading point:** the typed number and unit match, at the displayed precision, something the meter actually displayed for that sample on any range, excluding over range. "4.70 kΩ" matches `4.70` on 20k; "4.7 kΩ" matches `4.7` on 200k.
+- **Reading point:** the typed number and unit match the display on the best range of a function that can show the part's condition (the lowest range that is not over range), and the student actually saw that display. Matching a coarser range does not count: on a coarse range the marked value and the reading often look the same.
 - **Verdict point:** Good or Faulty is right.
 - **Fault point:** the named fault is right; a good part earns it by being judged good.
 - Score: points out of 3 per sample, recorded as a fraction of the run's total (24 for 8 samples, 15 for 5).
