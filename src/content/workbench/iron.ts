@@ -1,5 +1,15 @@
 import type { Appliance } from '../../lib/workbench'
 
+/**
+ * The iron's plan outline, [x, z] in centimetres: a pointed nose at +x and a
+ * broad, round-cornered heel. The soleplate and both bands of the cover are
+ * lofted from this one outline, so the cover always follows the plate's point.
+ */
+const PLAN: [number, number][] = [
+  [13.2, 0], [10, 2.3], [5.5, 4.4], [0, 5.4], [-6, 5.7], [-10.6, 5.5], [-12.2, 4.3], [-12.6, 2], [-12.7, 0],
+  [-12.6, -2], [-12.2, -4.3], [-10.6, -5.5], [-6, -5.7], [0, -5.4], [5.5, -4.4], [10, -2.3],
+]
+
 /** A 1000 to 1200 W dry iron, side on: tip toward +x, cord out of the heel. */
 export const iron: Appliance = {
   id: 'iron',
@@ -17,7 +27,9 @@ export const iron: Appliance = {
       base: true,
       explode: [0, 0, 0],
       shapes: [
-        { shape: { kind: 'extrude', outline: [[-12, -5.5], [5.5, -5.5], [13, 0], [5.5, 5.5], [-12, 5.5]], depth: 0.8, bevel: 0.25 }, material: 'chrome' },
+        // The satin body with a small chamfer underneath, then the polished bevel on top.
+        { shape: { kind: 'loft', outline: PLAN, samples: 96, layers: [[0, 0.975, 0.96, 0], [0.2, 1, 1, 0], [0.2, 1, 1, 0], [0.72, 1, 1, 0]] }, material: 'aluminium' },
+        { shape: { kind: 'loft', outline: PLAN, samples: 96, layers: [[0.72, 1, 1, 0], [0.98, 0.99, 0.975, 0], [1.1, 0.978, 0.95, -0.05]] }, material: 'chrome' },
       ],
     },
     {
@@ -50,9 +62,13 @@ export const iron: Appliance = {
       },
       explode: [0, 5, 0],
       shapes: [
-        { shape: { kind: 'box', size: [3.2, 0.8, 2.2], radius: 0.15 }, material: 'ceramic', position: [-2, 1.6, 0] },
-        { shape: { kind: 'box', size: [3.4, 0.15, 0.9] }, material: 'steel', position: [-2, 2.15, 0] },
-        { shape: { kind: 'cylinder', radiusTop: 0.25, radiusBottom: 0.25, height: 3.2 }, material: 'steel', position: [-2, 3.8, 0] },
+        // Ceramic base, the bimetallic strip over it, two brass terminal screws, and
+        // the adjusting spindle rising to the dial.
+        { shape: { kind: 'box', size: [3.4, 0.8, 2.2], radius: 0.18 }, material: 'ceramic', position: [2.6, 1.6, 0] },
+        { shape: { kind: 'box', size: [3.0, 0.12, 0.8], radius: 0.04 }, material: 'steel', position: [2.8, 2.1, 0] },
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.34, 0], [0.34, 0.14], [0.26, 0.24], [0, 0.26]], segments: 16 }, material: 'brass', position: [1.2, 2.0, 0.65] },
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.34, 0], [0.34, 0.14], [0.26, 0.24], [0, 0.26]], segments: 16 }, material: 'brass', position: [1.2, 2.0, -0.65] },
+        { shape: { kind: 'cylinder', radiusTop: 0.22, radiusBottom: 0.22, height: 3.4 }, material: 'steel', position: [2.8, 3.8, 0] },
       ],
     },
     {
@@ -62,8 +78,10 @@ export const iron: Appliance = {
       does: 'Turns the thermostat\'s adjusting spindle, which sets how far the strip must bend before it opens.',
       explode: [0, 7, 6],
       shapes: [
-        { shape: { kind: 'lathe', profile: [[0, 0], [1.7, 0], [1.8, 0.4], [1.55, 1.2], [0, 1.3]] }, material: 'plastic-dark', position: [-2, 5.5, 0] },
-        { shape: { kind: 'box', size: [0.3, 0.2, 1.3] }, material: 'plastic-light', position: [-2, 6.85, -0.8] },
+        // A fluted knob on the cover top, with a raised pointer bar across its face.
+        { shape: { kind: 'knob', radius: 1.75, height: 1.25, flutes: 20, depth: 0.14 }, material: 'plastic-dark', position: [2.8, 5.25, 0] },
+        { shape: { kind: 'box', size: [2.2, 0.22, 0.34], radius: 0.08 }, material: 'plastic-dark', position: [2.8, 6.55, 0] },
+        { shape: { kind: 'box', size: [0.7, 0.06, 0.16] }, material: 'plastic-light', position: [3.55, 6.66, 0] },
       ],
     },
     {
@@ -78,9 +96,11 @@ export const iron: Appliance = {
       },
       explode: [0, 3, 6],
       shapes: [
-        { shape: { kind: 'cylinder', radiusTop: 0.35, radiusBottom: 0.35, height: 1.6 }, material: 'ceramic', position: [-7, 2, 1.8], rotation: [0, 0, Math.PI / 2] },
-        { shape: { kind: 'tube', path: [[-8.6, 2, 1.8], [-9.4, 2, 2.4], [-9.8, 2, 3]], radius: 0.07 }, material: 'copper' },
-        { shape: { kind: 'tube', path: [[-5.4, 2, 1.8], [-4.4, 2.3, 1.2], [-3.4, 2.2, 0.6]], radius: 0.07 }, material: 'copper' },
+        // A metal-cased cylinder with a sealed ceramic end, a lead out of each end.
+        { shape: { kind: 'cylinder', radiusTop: 0.34, radiusBottom: 0.34, height: 1.3, segments: 16 }, material: 'aluminium', position: [-7.15, 2, 1.8], rotation: [0, 0, Math.PI / 2] },
+        { shape: { kind: 'cylinder', radiusTop: 0.24, radiusBottom: 0.3, height: 0.4, segments: 16 }, material: 'ceramic', position: [-6.3, 2, 1.8], rotation: [0, 0, -Math.PI / 2] },
+        { shape: { kind: 'tube', path: [[-7.8, 2, 1.8], [-8.9, 2, 2.1], [-9.6, 2.1, 2.8], [-9, 2.4, 3]], radius: 0.06 }, material: 'copper' },
+        { shape: { kind: 'tube', path: [[-6.1, 2, 1.8], [-3.5, 2.3, 1.5], [-0.5, 2.3, 0.9], [1.2, 2.2, 0.65]], radius: 0.06 }, material: 'copper' },
       ],
     },
     {
@@ -90,7 +110,9 @@ export const iron: Appliance = {
       does: 'Glows while the thermostat is feeding current to the element, so you can see when the iron is heating.',
       explode: [4, 6, 0],
       shapes: [
-        { shape: { kind: 'lathe', profile: [[0, 0], [0.5, 0], [0.5, 0.6], [0.32, 0.95], [0, 1.05]], segments: 20 }, material: 'led', position: [5, 5.4, 0] },
+        // A domed lens in a dark bezel, set into the cover top beside the dial.
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.62, 0], [0.62, 0.22], [0.5, 0.3], [0, 0.3]], segments: 24 }, material: 'plastic-dark', position: [0.3, 5.15, 1.9] },
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.44, 0], [0.44, 0.3], [0.36, 0.45], [0.2, 0.52], [0, 0.54]], segments: 24 }, material: 'led', position: [0.3, 5.15, 1.9] },
       ],
     },
     {
@@ -100,9 +122,11 @@ export const iron: Appliance = {
       does: 'Joins the supply cord to the iron\'s internal wiring, away from the hottest part of the plate.',
       explode: [-6, 3, 0],
       shapes: [
-        { shape: { kind: 'box', size: [2.4, 1, 3.2], radius: 0.15 }, material: 'ceramic', position: [-10.4, 1.8, 0] },
-        { shape: { kind: 'cylinder', radiusTop: 0.35, radiusBottom: 0.35, height: 0.4 }, material: 'brass', position: [-10.4, 2.45, -0.8] },
-        { shape: { kind: 'cylinder', radiusTop: 0.35, radiusBottom: 0.35, height: 0.4 }, material: 'brass', position: [-10.4, 2.45, 0.8] },
+        // Ceramic block with a raised divider between two brass screw terminals.
+        { shape: { kind: 'box', size: [2.4, 1, 3.2], radius: 0.18 }, material: 'ceramic', position: [-10.4, 1.8, 0] },
+        { shape: { kind: 'box', size: [2.0, 0.5, 0.3], radius: 0.08 }, material: 'ceramic', position: [-10.4, 2.45, 0] },
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.38, 0], [0.38, 0.16], [0.3, 0.28], [0, 0.3]], segments: 16 }, material: 'brass', position: [-10.4, 2.3, -0.85] },
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.38, 0], [0.38, 0.16], [0.3, 0.28], [0, 0.3]], segments: 16 }, material: 'brass', position: [-10.4, 2.3, 0.85] },
       ],
     },
     {
@@ -117,8 +141,18 @@ export const iron: Appliance = {
       },
       explode: [-9, 0, 0],
       shapes: [
-        { shape: { kind: 'tube', path: [[-11, 2, 0], [-14, 2.4, 0], [-18, 1.5, 1.2], [-24, 0.6, 3]], radius: 0.45 }, material: 'rubber' },
-        { shape: { kind: 'cylinder', radiusTop: 0.85, radiusBottom: 0.7, height: 3 }, material: 'rubber', position: [-13.4, 2.3, 0], rotation: [0, 0, Math.PI / 2] },
+        // The cord leaves the heel through a ribbed sleeve, drops to the bench and
+        // curls round to a two-pin plug lying beside the iron.
+        { shape: { kind: 'tube', path: [[-11, 2.3, 0], [-14.5, 2.4, 0], [-17.4, 1.5, 0.5], [-19.4, 0.5, 2.6], [-19.4, 0.45, 5.6], [-17.4, 0.45, 7.9], [-14.8, 0.8, 8.6]], radius: 0.42 }, material: 'rubber' },
+        {
+          shape: { kind: 'lathe', segments: 20, profile: [[0.01, 0], [0.95, 0], [0.95, 0.5], [0.8, 0.65], [0.84, 1.1], [0.7, 1.25], [0.74, 1.7], [0.62, 1.85], [0.66, 2.3], [0.55, 2.45], [0.58, 2.9], [0.5, 3.1], [0.01, 3.1]] },
+          material: 'rubber', position: [-12.2, 2.35, 0], rotation: [0, 0, Math.PI / 2],
+        },
+        // Plug body, cord grip and the two flat pins.
+        { shape: { kind: 'box', size: [2.6, 1.5, 2.3], radius: 0.4 }, material: 'plastic-dark', position: [-12.9, 0.8, 8.7] },
+        { shape: { kind: 'cylinder', radiusTop: 0.7, radiusBottom: 0.5, height: 1.0, segments: 16 }, material: 'plastic-dark', position: [-14.6, 0.8, 8.65], rotation: [0, 0, -Math.PI / 2] },
+        { shape: { kind: 'box', size: [1.7, 0.65, 0.16] }, material: 'brass', position: [-10.8, 0.8, 8.07] },
+        { shape: { kind: 'box', size: [1.7, 0.65, 0.16] }, material: 'brass', position: [-10.8, 0.8, 9.33] },
       ],
     },
     {
@@ -129,7 +163,23 @@ export const iron: Appliance = {
       shell: true,
       explode: [0, 10, 0],
       shapes: [
-        { shape: { kind: 'extrude', outline: [[-11.5, -5], [5, -5], [12, 0], [5, 5], [-11.5, 5]], depth: 4, bevel: 0.7 }, material: 'plastic-light', position: [0, 1.1, 0] },
+        // A light skirt standing on the plate, then a coloured upper body whose sides
+        // lean in as they rise, whose nose slopes back and whose heel rolls over.
+        // The small step between the two bands reads as the moulding's parting line.
+        {
+          shape: { kind: 'loft', outline: PLAN, samples: 96, layers: [[1.1, 0.965, 0.93, -0.15], [2.0, 0.957, 0.916, -0.19], [2.7, 0.944, 0.9, -0.26]] },
+          material: 'plastic-light',
+        },
+        {
+          shape: {
+            kind: 'loft', outline: PLAN, samples: 96,
+            layers: [
+              [2.7, 0.93, 0.884, -0.32], [3.5, 0.905, 0.845, -0.45], [4.2, 0.85, 0.77, -0.78], [4.75, 0.77, 0.65, -1.26],
+              [5.12, 0.67, 0.51, -1.85], [5.33, 0.55, 0.35, -2.45], [5.42, 0.42, 0.18, -3.0],
+            ],
+          },
+          material: 'plastic-colour',
+        },
       ],
     },
     {
@@ -140,7 +190,18 @@ export const iron: Appliance = {
       shell: true,
       explode: [0, 15, 0],
       shapes: [
-        { shape: { kind: 'tube', path: [[-10, 5.6, 0], [-9, 10, 0], [-2, 11.4, 0], [5, 10, 0], [8, 6, 0]], radius: 1 }, material: 'plastic-dark' },
+        // One closed loop in the iron's centre plane: rear strut up from the heel, the
+        // grip across the top (fullest in the middle), the front strut down onto the
+        // nose, and a foot rail that sits sunk into the cover between the two. The
+        // struts flare where they meet the cover so the join reads as one moulding.
+        {
+          shape: {
+            kind: 'sweep', closed: true, up: [0, 0, 1], section: [0.92, 0.78],
+            path: [[-9.2, 4.6, 0], [-9.9, 7.4, 0], [-8.7, 10.4, 0], [-5.4, 11.7, 0], [-0.5, 12, 0], [4, 11.5, 0], [6.9, 9.5, 0], [7.9, 6.7, 0], [7.4, 4.5, 0], [-1, 4.3, 0]],
+            scales: [[1.75, 1.2], [1.3, 1.05], [1.05, 1], [1, 1], [1.12, 1.1], [1, 1], [1.05, 1], [1.3, 1.05], [1.75, 1.2], [0.9, 1]],
+          },
+          material: 'plastic-dark',
+        },
       ],
     },
     {
@@ -150,8 +211,14 @@ export const iron: Appliance = {
       does: 'Clamp the upper parts down so they cannot shift or expose the live terminals.',
       explode: [-5, 8, 0],
       shapes: [
-        { shape: { kind: 'cylinder', radiusTop: 0.35, radiusBottom: 0.25, height: 1.4 }, material: 'chrome', position: [-11, 6.3, -3.4] },
-        { shape: { kind: 'cylinder', radiusTop: 0.35, radiusBottom: 0.25, height: 1.4 }, material: 'chrome', position: [-11, 6.3, 3.4] },
+        // Two pan-head screws on the heel either side of the handle, each with its
+        // slot and a shank running down to the plate.
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.45, 0], [0.45, 0.12], [0.34, 0.26], [0, 0.3]], segments: 20 }, material: 'chrome', position: [-8.2, 5.2, -2.0] },
+        { shape: { kind: 'box', size: [0.7, 0.08, 0.12] }, material: 'chip', position: [-8.2, 5.48, -2.0] },
+        { shape: { kind: 'cylinder', radiusTop: 0.15, radiusBottom: 0.15, height: 3.2, segments: 10 }, material: 'steel', position: [-8.2, 3.6, -2.0] },
+        { shape: { kind: 'lathe', profile: [[0, 0], [0.45, 0], [0.45, 0.12], [0.34, 0.26], [0, 0.3]], segments: 20 }, material: 'chrome', position: [-8.2, 5.2, 2.0] },
+        { shape: { kind: 'box', size: [0.7, 0.08, 0.12] }, material: 'chip', position: [-8.2, 5.48, 2.0] },
+        { shape: { kind: 'cylinder', radiusTop: 0.15, radiusBottom: 0.15, height: 3.2, segments: 10 }, material: 'steel', position: [-8.2, 3.6, 2.0] },
       ],
     },
   ],
