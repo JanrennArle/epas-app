@@ -87,7 +87,7 @@ export function LabFullScreen() {
   }
 
   return (
-    <div style={{ maxWidth: lab.simId === 'troubleshoot' || lab.simId === 'workbench' ? 'none' : '62ch' }}>
+    <div style={{ maxWidth: lab.simId === 'troubleshoot' || lab.simId === 'workbench' || lab.simId === 'multimeter' ? 'none' : '62ch' }}>
       <Link to="/labs" className="back"><ArrowLeft weight="bold" aria-hidden />Back to Labs</Link>
       <div style={{ margin: '10px 0 20px' }}>
         <Tape as="h1">{lab.title}</Tape>

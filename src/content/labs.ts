@@ -36,7 +36,7 @@ export const STANDALONE: Lab[] = [
     id: 'multimeter',
     simId: 'multimeter',
     title: 'Multimeter and component testing',
-    blurb: 'Measure resistance, continuity, diode drop and voltage on good and faulty parts.',
+    blurb: 'Use a digital multimeter on resistors, capacitors, diodes, LEDs and fuses, and practise reading an analog meter.',
   },
   {
     id: 'psu',
