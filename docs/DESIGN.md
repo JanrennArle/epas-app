@@ -208,6 +208,22 @@ The app's one WebGL surface (`src/interactives/workbench/`, the `/labs/workbench
 
 ---
 
+## 11. The 3D multimeter
+
+The app's second WebGL surface (`src/interactives/meter/`, the `/labs/multimeter` lab). It shares the Workbench's renderer conventions and its `shapes.ts` and `materials.ts` rather than a separate set, and the panel beside the canvas is ordinary Shadow Board with the Workbench's own `.wb-*` chip and panel classes; nothing about it is a third scoped theme.
+
+**Materials.** The meter body is a dark moulded case (`meter-face`) in a yellow rubber boot (`holster`), with a green-grey LCD (`lcd`) and steel stand and bail. Bench parts reuse finishes already in `materials.ts`: a tan resistor body, a blue electrolytic sleeve, an amber ceramic disc, an orange glass diode body, and red, green and yellow LEDs that carry their own glow, lit only when the diode test makes them conduct.
+
+**Real object colours, not the safety token.** The red probe lead (`lead-red`, a deep crimson PVC, darker and bluer than `--danger`) and the red resistor colour band (`#C4262E` in the flat view's own palette) are painted parts, not warnings, and nothing else on the lab is drawn in their hue. `tests/meter-models.test.ts` checks every part finish shared with the Workbench, but the red LED, for hue distance from the safety red.
+
+**The analog scale's AC ink.** The YX-360TRn-style analog face draws its AC V scale in a dark orange (`#B5651D`) rather than the real meter's red, because `--danger` is reserved for safety hazards, and the face's own drawn legend says so.
+
+**Results in `--pass` and `--caution`, never `--danger`.** Test the parts and the analog mode mark a right answer `--pass` and a wrong one `--caution` plus text, the same rule as quiz feedback everywhere else in the app.
+
+**One safety callout.** The lab carries a single `--danger` callout: an electrolytic capacitor can hold a charge and must be checked on DC volts and discharged before an ohms or capacitance reading. It shows in Free look, Practice and Test the parts, every mode with a bench part, and not in Read the analog meter, which has no part, no probes and nothing to discharge.
+
+---
+
 ## Not canonized
 
 Service Mode's `.win--danger` red-framed hazard window and the `--sv-danger` token exist only for the physical-hazard framing inside the fault labs (a live/dangerous point flagged before a student touches it). They are not recorded here as a general "danger panel" component for future non-safety surfaces, because the only shipped use is a genuine safety callout inside a scoped world; promoting it to a reusable pattern would risk the same drift the base `--danger` rule already guards against (red creeping onto non-hazard content).

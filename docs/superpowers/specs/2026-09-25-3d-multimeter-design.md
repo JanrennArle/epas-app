@@ -83,7 +83,7 @@ The embedded view shows only the mode its preset names; the full four-mode switc
 
 ### 4.6 A safety callout
 
-The lab carries one safety callout (the `--danger` treatment, the only red on the screen): electrolytic capacitors can hold a charge, so check with DC volts and discharge through a resistor before measuring ohms or capacitance, and in a real appliance a large capacitor can hold a dangerous charge long after it is unplugged. Stage 1 parts are all out of circuit and unpowered; the callout says so.
+The lab carries one safety callout (the `--danger` treatment, the only red on the screen): electrolytic capacitors can hold a charge, so check with DC volts and discharge through a resistor before measuring ohms or capacitance, and in a real appliance a large capacitor can hold a dangerous charge long after it is unplugged. Stage 1 parts are all out of circuit and unpowered; the callout says so. The callout shows in every mode that has a bench part (Free look, Practice, Test the parts) and not in Read the analog meter, which has no part, no probes and nothing to discharge.
 
 ## 5. How the meter behaves
 
@@ -234,7 +234,7 @@ A pure engine, `src/lib/bench.ts`, owns a graded run.
 - **Verdict point:** Good or Faulty is right.
 - **Fault point:** the named fault is right; a good part earns it by being judged good.
 - Score: points out of 3 per sample, recorded as a fraction of the run's total (24 for 8 samples, 15 for 5).
-- **Meter-handling mistakes**, recorded separately and not deducted: wrong jack; measured before discharging; judged a sample without any reading in a function that can reveal that kind's faults (resistor and fuse: Ω or buzzer; capacitor: capacitance or Ω; diode and LED: diode).
+- **Meter-handling mistakes**, recorded separately and not deducted: wrong jack; measured before discharging; judged a sample without any reading in a function that can reveal that kind's faults (resistor: Ω; fuse: Ω or buzzer, because the buzzer shows a voltage, not a resistance, so it cannot reveal a drifted resistor; capacitor: capacitance or Ω; diode and LED: diode).
 
 ### 8.2 Records
 

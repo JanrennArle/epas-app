@@ -130,3 +130,40 @@ Deferred items from executed plans. Each was reviewed, judged non-blocking, and 
   - Task 1's report misstated some file line counts. Cosmetic, in a report only; no code is affected.
   - **RESOLVED in plan 11.** ~~`mulberry32` and the shuffle loop were duplicated in `Workbench.tsx`.~~ The numbering moved into `findNumbering` in `src/lib/workbench.ts`, which owns the only copy.
   - **RESOLVED in plan 11.** ~~The camera fit under-filled the long iron and the contact shadow sat under the origin rather than the appliance.~~ Fixed in the realism pass: the fit fills 85% of the view from each shape's own box, and the shadow sits under the base parts.
+
+## Plan 12 (the 3D multimeter)
+
+The old five-part multimeter trainer is retired; `MultimeterTrainer.tsx`, `src/lib/measure.ts` and `tests/measure.test.ts` are removed. `src/interactives/registry.ts` maps `multimeter` to the new lab. Stage 1 only: resistor, electrolytic and ceramic capacitor, rectifier and signal diode, LED, fuse. Stages 2 (switches, wiring, coils and transducers) and 3 (transistors, the 78xx regulator) are the next plan.
+
+**Open for the teacher, not for code:**
+
+- **The typical readings in spec section 6.3** (rectifier 0.50 to 0.70 V forward, signal diode 0.55 to 0.72 V, red LED 1.60 to 1.85 V, green or yellow LED 1.75 to 1.95 V, a fuse under 1 Ω on 200 Ω with the buzzer sounding, an electrolytic climbing to `1` on Ω) are the lab's claim about real parts, exactly as the Workbench's part descriptions were, and go to the teacher for review the same way.
+- **`OHM_CENTRE = 20`** in `src/lib/analog.ts` sets where the ohm scale's mid-point falls on the ×1 range. It is flagged in the source for the teacher to confirm against the class's own analog meters.
+- **The jack order.** The 3D model's panel reads 20A, mA, COM, VΩ left to right; the DT-9205A's own jacks are COM, VΩ, mA, 20A in spec order. Checkpointed and accepted before Task 6 was built out, but the teacher should still confirm the lab's 20A jack and the rest of the DT-9205A layout match the meters the class actually uses, the same review the Workbench's appliances get.
+- **The DT-9205A diode position shows at most 1.999 V.** The lab's LED forward-drop readings (up to 1.95 V) stay under that limit; a real green or yellow LED measured above 2 V on this kind of meter reads `1` instead, which the teacher should mention alongside the typical-readings review.
+
+**Deferred minors, none a scoring or safety defect:**
+
+- Spec correction 1 (Task 1) was paraphrased in the task report rather than quoted literally; all the facts it corrected are present in the spec itself.
+- `goodValue`'s fallback (`nominal * (1 + tolerance / 2)`) could in theory land on the same displayed count as the marked value if none of its 64 tries clears the best-range check (Task 2). No collision was found across every kind, value and variant; revisit if the tolerance table ever changes.
+- The hFE hint is preceded by the "plug in" hint when the jacks are still empty, and the Cx-range hint can tell a student to "try a lower range" when a slot is empty (Task 5).
+- Task 7's first review found: the colour guard hardcodes the light-mode danger hex and does not check dark mode or the flat view's own hex constants; the lead-order test reads `leadEnds` by insertion order rather than by an explicit key; a stale comment remains in `ControlList.tsx`; `MeterLab.tsx` is 517 lines and holds the run lifecycle with no automated test.
+- After Task 7's fix round: the repeat-tap no-op and the run-restart note have no automated test (both are UI); the Cx-slot part keeps splayed legs; the flat dial ring is crowded at the top; the glass fuse's rating text is small in the flat view.
+- The analog AC ink `#B5651D` is about 3.7:1 against the cream plate, under the 4.5:1 floor for small text (Task 8). The phone-zoom view on the needle is beyond the brief and was accepted as a welcome extra. The analog run's lifecycle (start, mid-run, submit) is browser-checked only, with no automated test, the same gap Task 7 left on the bench run before its own UI held state worth testing.
+
+**Every `Ruling:` in this plan's ledger (`progress.md`), by subject:**
+
+1. Commit trailers credit the model that actually wrote each commit, not a single name fixed in the plan; `constraints.md` was updated to say so.
+2. `tests/meter.test.ts` is an engine test, not a guard, so the mutation-check rule does not bind it, the same line CLAUDE.md already drew for `tests/workbench.test.ts`.
+3. `suitableFns` keeps a resistor on Ω only; fuse keeps Ω or the buzzer. Spec section 8.1 is corrected in this docs pass (see below).
+4. The 3D model keeps the DT-9205A's four jacks, COM, VΩ, mA, 20A, and its 20 A top current range, not the DT-830's combined VΩmA jack and 10A jack a reviewer described.
+5. The leads are renamed "Lead 1" and "Lead 2" everywhere, neutral of polarity, and a polar sample's orientation is drawn from its own stream of the seed, independent of its fault; see the exploit-family note in `CLAUDE.md`.
+6. `parseReading` moved into `src/lib/bench.ts` as a tested engine function, since it is scoring input, and the answer panel explains why an unparseable reading is refused.
+7. A one-line note appears when a view switch or a lost 3D context restarts a graded run, so a student does not mistake the restart for lost work.
+8. The safety callout stays off in Read the analog meter and on in every mode with a bench part, since the callout warns about the bench's capacitors and the analog mode has neither a part nor probes; spec section 4.6 now says so.
+
+**Spec correction 3, carried from Task 3's ruling:** spec section 8.1 said meter-handling mistakes are measured by "a function that can reveal that kind's faults (resistor and fuse: Ω or buzzer; ...)". Corrected to "resistor: Ω; fuse: Ω or buzzer", because the buzzer shows a voltage, not a resistance, so it cannot reveal a drifted resistor.
+
+**Measured single-file size.** `npm run build:file` produced `release/EPAS-Grade-12.html` at 1,776,932 bytes, against 1,671,787 bytes before this plan, an increase of 105,145 bytes (about 103 KB) for the 3D multimeter's engines, content, models and its own Scene3D chunk (which the file build inlines alongside the Workbench's).
+
+**The old trainer's own CARRY-FORWARD entries now describe version-less records only.** Two lines under "From Plan 1" above, "`multimeter` writes one row when all five components have been judged" and "`multimeter` means success by `score === 1`", were true of every multimeter record until this plan. They still describe any record with no `evidence.version`, the retired trainer's shape, but a version 2 record (`mode: 'test'` or `mode: 'analog'`) is written on a different trigger and means success by `evidence.wrong.length === 0` instead, per `docs/RESEARCH-CONTEXT.md` section 6.3. Never pool the two shapes in one analysis.
