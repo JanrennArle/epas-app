@@ -8,11 +8,12 @@ import type { MaterialKey, ShapeInstance, Vec3 } from '../../lib/workbench'
 import { buildGeometry, buildOutlineGeometry } from '../workbench/shapes'
 import { createMaterials } from '../workbench/materials'
 import {
-  CLIP_BITE, CLIP_PITCH, CLIP_YAW, CX_AT, DIAL_CENTRE, FACE, FACE_AT, FACE_NORMAL, JACK_AT, LCD, LCD_AT, LEGEND,
+  CABLE, CLIP_BITE, CLIP_PITCH, CLIP_YAW, CX_AT, DIAL_CENTRE, FACE, FACE_AT, FACE_NORMAL, JACK_AT, LCD, LCD_AT, LEGEND,
   LEGEND_AT, MAT, METER_SHAPES, PART_ORIGIN, PLUG_LENGTH, REST, REST_AIM, TILT, TIP_LENGTH, dialAngle,
 } from './model'
 import type { Probe } from './model'
 import { buildPart } from './parts'
+import type { PartPrint } from './parts'
 import { dialLegend, displayTexture, faceLabels, printTexture } from './textures'
 
 export interface MeterTheme { background: string; highlight: string }
@@ -50,14 +51,17 @@ const PICK_SLOP = 6
 /** One detent of the dial per this much drag round its middle. */
 const DETENT = (25 * Math.PI) / 180
 const FIT_FILL = 0.9
-const MIN_ZOOM_FACTOR = 0.12
+/** How close the student may zoom, as a share of the fitted distance: close enough to read a resistor's bands. */
+const MIN_ZOOM_FACTOR = 0.05
 const MAX_ZOOM_FACTOR = 2.5
 /** The authored viewing direction: in front, a little to the right, looking down onto the mat. */
 const VIEW_DIR = new THREE.Vector3(0.3, 0.62, 1).normalize()
-const CABLE_R = 0.15
+const CABLE_R = CABLE.radius
 /** The bench mat: an anti-static mat's blue grey, matte. */
 const MAT_COLOUR = 0x4d6572
 const LED_GLOW = 1.4
+/** The LED bodies: each carries its own emissive colour, lit only while the diode test makes it glow. */
+const LED_KEYS: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['led', 'led-red', 'led-green', 'led-yellow'])
 
 const v3 = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2])
 
@@ -114,6 +118,19 @@ function facePlane(canvas: HTMLCanvasElement, w: number, h: number, at: Vec3, tr
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
   m.position.copy(v3(at))
   m.rotation.set(TILT, 0, 0)
+  return m
+}
+
+/** A part's printing: a flat plane, or a strip of a cylinder wrapped round a round body. */
+function printMesh(p: PartPrint, mat: THREE.Material): THREE.Mesh {
+  const [w, h] = p.size
+  const geometry = p.wrap
+    ? new THREE.CylinderGeometry(p.wrap, p.wrap, h, 24, 1, true, -w / p.wrap / 2, w / p.wrap)
+    : new THREE.PlaneGeometry(w, h)
+  const m = new THREE.Mesh(geometry, mat)
+  m.position.copy(v3(p.at))
+  if (p.rotation) m.rotation.set(...p.rotation)
+  m.raycast = () => {}
   return m
 }
 
@@ -262,6 +279,7 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
   let partLeds: THREE.MeshStandardMaterial[] = []
   let partMaterials: THREE.Material[] = []
   let leadEnds: Record<string, Vec3> = {}
+  let bite = CLIP_BITE
 
   // ---------- the cables ----------
   const cables: Record<Probe, THREE.Mesh | null> = { red: null, black: null }
@@ -324,14 +342,15 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
     partLeds = []
     partMaterials = []
     leadEnds = {}
+    bite = CLIP_BITE
     if (look) {
       const model = buildPart(look)
       leadEnds = model.leadEnds
+      bite = model.bite ?? CLIP_BITE
       for (const s of model.shapes) {
         const m = base[s.inst.material].clone()
         if (s.colour) m.color.set(s.colour)
-        if (s.inst.material === 'led') {
-          m.emissive.set(s.colour ?? '#ffffff')
+        if (LED_KEYS.has(s.inst.material)) {
           m.emissiveIntensity = 0
           partLeds.push(m)
         }
@@ -353,16 +372,16 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
         partMeshes.push(hit)
         pickables.push(hit)
       }
-      if (model.print) {
-        const tex = new THREE.CanvasTexture(printTexture(model.print.text))
+      for (const p of model.prints) {
+        const tex = new THREE.CanvasTexture(printTexture(p.art, p.size))
         tex.colorSpace = THREE.SRGBColorSpace
-        const pm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.6 })
+        tex.anisotropy = 4
+        const pm = new THREE.MeshStandardMaterial({
+          map: tex, transparent: true, depthWrite: false, roughness: 0.6,
+          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+        })
         partMaterials.push(pm)
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(...model.print.size), pm)
-        plane.position.copy(v3(model.print.at))
-        if (model.print.rotation) plane.rotation.set(...model.print.rotation)
-        plane.raycast = () => {}
-        part.add(plane)
+        part.add(printMesh(p, pm))
       }
     }
     placePart()
@@ -410,8 +429,8 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
         // The jaws bite the wire a little in from its end; a second probe on the same lead
         // bites further in, so the two clips sit side by side rather than inside each other.
         const other = p === 'red' ? meter.black.clip : meter.red.clip
-        const bite = CLIP_BITE + (p === 'black' && other === clip ? 0.75 : 0)
-        const local = e.clone().add(new THREE.Vector3(-side * bite, 0, 0))
+        const along = bite + (p === 'black' && other === clip ? Math.min(0.75, bite * 0.8) : 0)
+        const local = e.clone().add(new THREE.Vector3(-side * along, 0, 0))
         tipGroup.position.copy(part.localToWorld(local))
         const dir = new THREE.Vector3(side * Math.cos(CLIP_YAW) * Math.cos(CLIP_PITCH), Math.sin(CLIP_PITCH), Math.sin(CLIP_YAW) * Math.cos(CLIP_PITCH))
         aim(tipGroup, dir)
@@ -443,7 +462,7 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
     mid.y = Math.max(CABLE_R + 0.05, Math.min(a1.y, b1.y) - span * 0.18)
     for (const q of [a1, b1]) q.y = Math.max(q.y, CABLE_R + 0.05)
     const curve = new THREE.CatmullRomCurve3([a, a1, mid, b1, b], false, 'centripetal')
-    const geometry = new THREE.TubeGeometry(curve, 72, CABLE_R, 8, false)
+    const geometry = new THREE.TubeGeometry(curve, CABLE.tubular, CABLE_R, CABLE.radial, false)
     const old = cables[p]
     if (old) {
       old.geometry.dispose()
@@ -469,7 +488,7 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
     dialPivot.rotation.set(TILT, 0, -angle)
     placePart()
     placeProbes(s.meter)
-    const k = `${s.shown.text}|${s.shown.unit}|${s.shown.beep}`
+    const k = `${s.shown.text}|${s.shown.unit}|${s.shown.beep}|${s.shown.overload}`
     if (k !== lcdKey) {
       lcdKey = k
       displayTexture(s.shown, lcdCanvas)
@@ -614,12 +633,26 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
     return pick(hits[0])
   }
 
+  /**
+   * The gesture a pick can come from: set only when a pointer goes down alone. A second
+   * pointer (a pinch) clears it, so neither finger's lift can register as a tap.
+   */
   let down: { x: number; y: number; id: number } | null = null
+  const pointers = new Set<number>()
   let dialDrag: { centre: { x: number; y: number }; last: number; sum: number; turned: boolean } | null = null
 
   // Capture phase, so it runs before OrbitControls' own pointerdown and can keep a drag
   // that starts on the dial from turning the camera.
   const onDown = (e: PointerEvent) => {
+    // A primary pointer starts a new gesture: nothing else can still be down.
+    if (e.isPrimary) pointers.clear()
+    pointers.add(e.pointerId)
+    if (pointers.size > 1) {
+      down = null
+      if (dialDrag) controls.enabled = true
+      dialDrag = null
+      return
+    }
     down = { x: e.clientX, y: e.clientY, id: e.pointerId }
     dialDrag = null
     if (!e.isPrimary) return
@@ -644,6 +677,9 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
     while (dialDrag.sum <= -DETENT) { dialDrag.sum += DETENT; opts.onPick('dial:down') }
   }
   const onUp = (e: PointerEvent) => {
+    pointers.delete(e.pointerId)
+    // Only the lift of the pointer that went down alone can pick.
+    if (!down || down.id !== e.pointerId) return
     const start = down
     const drag = dialDrag
     down = null
@@ -652,7 +688,7 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
       controls.enabled = true
       try { canvas.releasePointerCapture(e.pointerId) } catch { /* already released */ }
     }
-    if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > PICK_SLOP) return
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > PICK_SLOP) return
     if (drag?.turned) return
     const id = choose(hitsAt(e))
     if (id === 'dial') {
@@ -663,7 +699,8 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
     }
     opts.onPick(id)
   }
-  const onCancel = () => {
+  const onCancel = (e: PointerEvent) => {
+    pointers.delete(e.pointerId)
     if (dialDrag) controls.enabled = true
     down = null
     dialDrag = null
@@ -706,11 +743,15 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
     setTheme,
     resetView() { applyFit(false) },
     lookAtPart() {
+      // The body, not the leads: the markings are on the body, and at true size a 6 mm
+      // resistor's bands need the camera close. The leads are the fallback for a part
+      // that is all contacts.
       const box = new THREE.Box3()
-      for (const m of partMeshes) if (!m.userData.hit) box.expandByObject(m)
+      for (const m of partMeshes) if (!m.userData.hit && !String(m.userData.pick).startsWith('lead:')) box.expandByObject(m)
+      if (box.isEmpty()) for (const m of partMeshes) if (!m.userData.hit) box.expandByObject(m)
       if (box.isEmpty()) return
       const target = box.getCenter(new THREE.Vector3())
-      const distance = Math.max(controls.minDistance * 1.05, box.getSize(new THREE.Vector3()).length() * 2.4)
+      const distance = Math.max(controls.minDistance * 1.05, box.getSize(new THREE.Vector3()).length() * 3)
       cameraGoal = { position: target.clone().addScaledVector(VIEW_DIR, distance), target }
       moved = true
       schedule()
@@ -742,7 +783,7 @@ export function createMeterScene(canvas: HTMLCanvasElement, opts: Options): Mete
         m.roughnessMap?.dispose()
         m.dispose()
       }
-      for (const o of [lcd, legend, labels]) (o.material as THREE.Material).dispose()
+      for (const o of [lcd, legend, labels, matShadow, meterShadow]) (o.material as THREE.Material).dispose()
       outline.dispose()
       hidden.dispose()
       env.dispose()

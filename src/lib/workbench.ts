@@ -13,6 +13,7 @@ export type MaterialKey =
   | 'rubber' | 'ceramic' | 'pcb' | 'chip' | 'glass' | 'led' | 'led-white'
   /** The multimeter lab's own finishes (src/interactives/meter). */
   | 'meter-face' | 'holster' | 'lead-red' | 'lead-black' | 'lcd' | 'resistor-body'
+  | 'electrolytic-sleeve' | 'ceramic-disc' | 'glass-diode' | 'led-red' | 'led-green' | 'led-yellow'
 
 export type Shape =
   | { kind: 'box'; size: Vec3; radius?: number }

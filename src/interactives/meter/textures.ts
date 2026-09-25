@@ -6,6 +6,7 @@
 import { DIAL } from '../../lib/meter'
 import type { Display, MeterFn } from '../../lib/meter'
 import { FACE, FACE_PRINT, LCD, LEGEND, dialAngle } from './model'
+import type { PrintArt } from './parts'
 
 function canvas(w: number, h: number): { c: HTMLCanvasElement; g: CanvasRenderingContext2D | null } {
   const c = document.createElement('canvas')
@@ -258,13 +259,44 @@ export function faceLabels(): HTMLCanvasElement {
 }
 
 /** A part's printed marking: dark text on a light print, sized for a small plane. */
-export function printTexture(text: string): HTMLCanvasElement {
-  const { c, g } = canvas(512, 184)
+/**
+ * A part's printing, drawn to the print's own proportions so nothing stretches.
+ * Text fills the height it is given; vertical text runs up the long side, as the
+ * value does along an electrolytic's can. The stripe is an electrolytic's minus
+ * stripe: a lighter band printed with minus signs down its length.
+ */
+export function printTexture(art: PrintArt, size: [number, number]): HTMLCanvasElement {
+  const [w, h] = size
+  const scale = 1024 / Math.max(w, h, 1e-6)
+  const cw = Math.max(16, Math.round(w * scale))
+  const ch = Math.max(16, Math.round(h * scale))
+  const { c, g } = canvas(cw, ch)
   if (!g) return c
-  g.font = `700 96px ${SANS}`
-  g.fillStyle = '#EEEEE6'
+  if (art.kind === 'stripe') {
+    g.fillStyle = art.ground
+    g.fillRect(0, 0, cw, ch)
+    g.fillStyle = art.ink
+    const bar = cw * 0.6
+    const thick = Math.max(2, cw * 0.1)
+    const n = Math.max(2, Math.floor(ch / (cw * 0.62)))
+    for (let i = 0; i < n; i++) {
+      const y = ((i + 0.5) / n) * ch
+      g.fillRect(cw / 2 - bar / 2, y - thick / 2, bar, thick)
+    }
+    return c
+  }
+  g.fillStyle = art.ink
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillText(text, 256, 96, 490)
+  if (art.vertical) {
+    // Reads from the bottom of the canvas to the top, the glyphs' tops toward its left edge.
+    g.translate(cw / 2, ch / 2)
+    g.rotate(-Math.PI / 2)
+    g.font = `700 ${Math.round(cw * 0.72)}px ${SANS}`
+    g.fillText(art.text, 0, cw * 0.04, ch * 0.94)
+  } else {
+    g.font = `700 ${Math.round(ch * 0.72)}px ${SANS}`
+    g.fillText(art.text, cw / 2, ch * 0.54, cw * 0.94)
+  }
   return c
 }

@@ -43,6 +43,12 @@ export function leadLabel(kind: PartKind, lead: string): string {
 
 const PROBE_NAME = { red: 'Red', black: 'Black' } as const
 
+/**
+ * .wb-chip sets its text in capitals, which turns mA into MA (a different unit) and µ
+ * into a capital mu. Anything printed with a unit symbol keeps the case it is written in.
+ */
+export const CASE = { textTransform: 'none' } as const
+
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={label} style={{ display: 'grid', gap: 6 }}>
@@ -96,6 +102,7 @@ export function ControlList({ meter, kind, onPicks, onDischarge }: {
               aria-pressed={meter[p].jack === j}
               aria-label={`${PROBE_NAME[p]} plug in ${JACK_LABEL[j]}`}
               onClick={() => onPicks([`plug:${p}`, `jack:${j}`])}
+              style={CASE}
             >
               {JACK_LABEL[j]}
             </button>

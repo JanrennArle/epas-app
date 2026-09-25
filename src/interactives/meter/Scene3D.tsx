@@ -65,8 +65,19 @@ export default function Scene3D({ look, state, onPick, onFail, resetSignal, focu
   // The part first, so the state that follows places the probes on its leads.
   useEffect(() => { handle.current?.setPart(look) }, [look])
   useEffect(() => { handle.current?.update(state) }, [state])
-  useEffect(() => { if (resetSignal > 0) handle.current?.resetView() }, [resetSignal])
-  useEffect(() => { if (focusSignal > 0) handle.current?.lookAtPart() }, [focusSignal])
+  // The signals count presses made before this scene existed too; a fresh scene fits itself,
+  // so it reacts only to a change it sees after mounting, never to the count it was born with.
+  const seen = useRef({ reset: resetSignal, focus: focusSignal })
+  useEffect(() => {
+    if (resetSignal === seen.current.reset) return
+    seen.current.reset = resetSignal
+    handle.current?.resetView()
+  }, [resetSignal])
+  useEffect(() => {
+    if (focusSignal === seen.current.focus) return
+    seen.current.focus = focusSignal
+    handle.current?.lookAtPart()
+  }, [focusSignal])
 
   return <canvas ref={canvasRef} aria-hidden className="wb-canvas" />
 }

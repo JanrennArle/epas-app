@@ -1,25 +1,41 @@
-import { Component, Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowCounterClockwise, MagnifyingGlassPlus, Warning } from '@phosphor-icons/react'
 import { CONTROL_INFO, PART_INFO, SAFETY_TEXT, infoFor } from '../../content/meter'
 import type { Info } from '../../content/meter'
+import { complete, deviceFor, dischargeSample, evidenceOf, newRun, observe, scoreRun, setAnswer } from '../../lib/bench'
+import type { Answer, Run, RunResult as Result } from '../../lib/bench'
 import { dialPosition, probesOn, read } from '../../lib/meter'
 import type { Display, MeterState } from '../../lib/meter'
 import { hintFor } from '../../lib/meterHints'
 import { applyPick, clearClips, initialMeter } from '../../lib/meterInput'
 import type { Armed, InputState } from '../../lib/meterInput'
 import {
-  CONDITIONS, FAULT_LABEL, KINDS, KIND_LABEL, LEADS, VALUES, VARIANTS, deviceOf, lookOf, makeSample, valueLabel, variantAllowed,
+  CONDITIONS, FAULT_LABEL, KINDS, KIND_LABEL, LEADS, VALUES, VARIANTS, deviceOf, generateRun, lookOf, makeSample, valueLabel, variantAllowed,
 } from '../../lib/samples'
 import type { Fault, PartKind, Sample, SampleSpec } from '../../lib/samples'
+import { recordSim } from '../../lib/store'
 import type { InteractiveProps } from '../types'
+import { AnswerPanel, EMPTY_DRAFT } from './AnswerPanel'
+import type { Draft } from './AnswerPanel'
 import { ControlList, JACK_LABEL, positionName } from './ControlList'
+import { FlatMeter } from './FlatMeter'
+import { RunResult, sampleName } from './RunResult'
 import type { MeterSceneState } from './scene'
 
 const Scene3D = lazy(() => import('./Scene3D'))
 
-type Mode = 'free' | 'practice'
-const MODE_LABEL: Record<Mode, string> = { free: 'Free look', practice: 'Practice' }
+type Mode = 'free' | 'practice' | 'test'
+const MODE_LABEL: Record<Mode, string> = { free: 'Free look', practice: 'Practice', test: 'Test the parts' }
+
+/** Which modes a lesson preset shows: Free look alone, a graded run alone, or all of them in Labs. */
+function modesFor(preset: unknown): Mode[] {
+  if (preset === 'identify') return ['free']
+  if (preset === 'test') return ['test']
+  return ['free', 'practice', 'test']
+}
+/** A lesson's graded run is 5 samples; the Labs run is 8. */
+const sizeFor = (preset: unknown): 5 | 8 => (preset === 'test' ? 5 : 8)
 
 /** Free look's part: a fixed, good 4.7 kΩ resistor. */
 const FREE_SAMPLE = makeSample('free', { kind: 'resistor', nominal: 4700, variant: '4-band', fault: 'good' }, 1)
@@ -60,6 +76,24 @@ function specFor(kind: PartKind): SampleSpec {
   return { kind, nominal, variant, fault: 'good' }
 }
 
+/** One graded run: its seed and samples, which sample is on the mat, what has been typed, and the result once submitted. */
+interface TestState {
+  /** Unique per run on this screen, so a run is recorded at most once. */
+  token: number
+  seed: number
+  run: Run
+  current: number
+  drafts: Record<string, Draft>
+  submitted: Result | null
+}
+let runTokens = 0
+function freshTest(size: 5 | 8): TestState {
+  const seed = newSeed()
+  return { token: ++runTokens, seed, run: newRun(generateRun(seed, size)), current: 0, drafts: {}, submitted: null }
+}
+
+const sampleDone = (run: Run, s: Sample) => complete({ ...run, samples: [s] })
+
 /** Catches a failure loading or running the 3D scene and falls back, as the Workbench does. */
 class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -91,7 +125,7 @@ function Readout({ shown }: { shown: Display }) {
           fontFamily: 'var(--font-mono, monospace)', fontVariantNumeric: 'tabular-nums',
         }}
       >
-        <span style={{ fontSize: '2rem', fontWeight: 700, letterSpacing: '0.04em' }}>{shown.text || ' '}</span>
+        <span style={{ fontSize: '2rem', fontWeight: 700, letterSpacing: '0.04em' }}>{shown.text || ' '}</span>
         <span style={{ fontSize: '1.05rem', fontWeight: 700, minWidth: '2.2em' }}>{shown.unit}</span>
         {shown.beep && <span style={{ fontSize: '0.9rem', fontWeight: 700 }}>BEEP</span>}
       </div>
@@ -100,16 +134,33 @@ function Readout({ shown }: { shown: Display }) {
   )
 }
 
-export function MeterLab({ config }: InteractiveProps) {
+/**
+ * The multimeter lab. Keyed on the lesson's preset, so a preset that changes under a
+ * mounted lab gives a whole new lab rather than one mode's state under another's name.
+ */
+export function MeterLab(props: InteractiveProps) {
+  return <Lab key={String(props.config?.preset ?? '')} {...props} />
+}
+
+function Lab({ moduleId, config, onEvent }: InteractiveProps) {
   const preset = config?.preset
-  // Task 7 turns 'test' into a graded run of 5 samples. Until then it opens Practice.
-  const modes: Mode[] = preset === 'identify' ? ['free'] : preset === 'test' ? ['practice'] : ['free', 'practice']
-  const [mode, setMode] = useState<Mode>(modes[0] ?? 'free')
+  const modes = modesFor(preset)
+  const size = sizeFor(preset)
+  // The mode is derived: whatever was chosen, if this preset offers it, else the preset's first.
+  const [chosen, setChosen] = useState<Mode | null>(null)
+  const mode: Mode = chosen !== null && modes.includes(chosen) ? chosen : modes[0] ?? 'free'
+
   const [meter, setMeter] = useState<MeterState>(initialMeter)
   const [input, setInput] = useState<InputState>({ armed: null })
+  // Mirrors of meter and input, written in the same breath as the state. Several picks can
+  // arrive before React renders (a fast drag round the dial sends a step per detent from one
+  // pointer move), and each must start from the last one's result, not from the last render.
+  const liveMeter = useRef(meter)
+  const liveInput = useRef(input)
   const [spec, setSpec] = useState<SampleSpec>(FIRST_SPEC)
   const [seed, setSeed] = useState(newSeed)
   const [discharged, setDischarged] = useState(false)
+  const [test, setTest] = useState<TestState>(() => freshTest(size))
   const [clock, setClock] = useState(() => ({ start: now(), now: now() }))
   const [simple, setSimple] = useState(() => !canUseWebGL())
   const [info, setInfo] = useState<Info | null>(null)
@@ -117,12 +168,24 @@ export function MeterLab({ config }: InteractiveProps) {
   const [hints, setHints] = useState(true)
   const [resetSignal, setResetSignal] = useState(0)
   const [focusSignal, setFocusSignal] = useState(0)
+  const recorded = useRef<number | null>(null)
+
+  function putMeter(m: MeterState) {
+    liveMeter.current = m
+    setMeter(m)
+  }
+  function putInput(i: InputState) {
+    liveInput.current = i
+    setInput(i)
+  }
 
   const practiceSample = useMemo(() => makeSample('practice', spec, seed), [spec, seed])
-  const sample: Sample = mode === 'free' ? FREE_SAMPLE : practiceSample
+  const testSample: Sample = test.run.samples[test.current] ?? test.run.samples[0] ?? FREE_SAMPLE
+  const sample: Sample = mode === 'free' ? FREE_SAMPLE : mode === 'practice' ? practiceSample : testSample
   const look = useMemo(() => lookOf(sample), [sample])
-  const device = useMemo(() => deviceOf(sample, discharged), [sample, discharged])
-  const shown = read(meter, device, (clock.now - clock.start) / 1000)
+  const device = mode === 'test' ? deviceFor(test.run, testSample.id) : deviceOf(sample, discharged)
+  const t = (clock.now - clock.start) / 1000
+  const shown = read(meter, device, t)
   const onPart = probesOn(meter, device)
 
   // The display only needs a clock while it is still moving: a climbing reading, or
@@ -133,20 +196,45 @@ export function MeterLab({ config }: InteractiveProps) {
     return () => window.clearInterval(id)
   }, [shown.settled])
 
+  // A graded run logs what the meter shows on each sample: on every meter change and on
+  // every tick of a moving display. observe returns the same run when nothing new was
+  // seen, and then nothing is stored and nothing re-renders.
+  const observing = mode === 'test' && !test.submitted ? testSample.id : null
+  useEffect(() => {
+    if (observing === null) return
+    setTest(prev => {
+      if (prev.submitted) return prev
+      const next = observe(prev.run, observing, meter, t)
+      return next === prev.run ? prev : { ...prev, run: next }
+    })
+  }, [observing, test.token, meter, t])
+
   function restartClock() {
-    const t = now()
-    setClock({ start: t, now: t })
+    const t0 = now()
+    setClock({ start: t0, now: t0 })
   }
 
+  /** A fresh graded run: new seed, new samples, the meter back to its box. The old run, unsubmitted, leaves no record. */
+  function startRun() {
+    setTest(freshTest(size))
+    putMeter(initialMeter())
+    putInput({ armed: null })
+    setNote(null)
+    restartClock()
+    setResetSignal(n => n + 1)
+  }
+
+  /** Entering a mode starts it from the beginning; entering Test the parts starts a new run. */
   function reset(next: Mode) {
-    setMode(next)
-    setMeter(initialMeter())
-    setInput({ armed: null })
+    setChosen(next)
+    putMeter(initialMeter())
+    putInput({ armed: null })
     setDischarged(false)
     setInfo(null)
     setNote(null)
     restartClock()
     setResetSignal(n => n + 1)
+    if (next === 'test') setTest(freshTest(size))
   }
 
   function describe(id: string | null): Info | null {
@@ -157,8 +245,9 @@ export function MeterLab({ config }: InteractiveProps) {
   }
 
   function pick(ids: (string | null)[]) {
-    let m = meter
-    let inp = input
+    const start = liveMeter.current
+    let m = start
+    let inp = liveInput.current
     let n: string | null = null
     let shownInfo: Info | null | undefined
     for (const id of ids) {
@@ -181,17 +270,22 @@ export function MeterLab({ config }: InteractiveProps) {
       inp = r.input
       n = r.note
     }
-    if (m !== meter) {
-      setMeter(m)
+    if (m !== start) {
+      putMeter(m)
       restartClock()
     }
-    setInput(inp)
+    putInput(inp)
     setNote(n)
     if (shownInfo !== undefined) setInfo(shownInfo)
   }
 
   function discharge() {
-    setDischarged(true)
+    if (mode === 'test') {
+      const id = testSample.id
+      setTest(prev => ({ ...prev, run: dischargeSample(prev.run, id) }))
+    } else {
+      setDischarged(true)
+    }
     restartClock()
     setNote('The capacitor has been discharged through a resistor.')
   }
@@ -200,21 +294,56 @@ export function MeterLab({ config }: InteractiveProps) {
     setSpec(next)
     setSeed(newSeed())
     setDischarged(false)
-    setMeter(m => clearClips(m))
-    setInput({ armed: null })
+    putMeter(clearClips(liveMeter.current))
+    putInput({ armed: null })
     setNote(null)
     restartClock()
   }
 
+  /** Previous and Next: the probes come off the part, the dial and the plugs stay as they are. */
+  function moveTo(index: number) {
+    setTest(prev => ({ ...prev, current: Math.max(0, Math.min(prev.run.samples.length - 1, index)) }))
+    putMeter(clearClips(liveMeter.current))
+    putInput({ armed: null })
+    setNote(null)
+    restartClock()
+  }
+
+  function answer(patch: Partial<Answer>) {
+    const id = testSample.id
+    setTest(prev => (prev.submitted ? prev : { ...prev, run: setAnswer(prev.run, id, patch) }))
+  }
+  function draft(d: Draft) {
+    const id = testSample.id
+    setTest(prev => (prev.submitted ? prev : { ...prev, drafts: { ...prev.drafts, [id]: d } }))
+  }
+
+  function submit() {
+    if (test.submitted || !complete(test.run) || recorded.current === test.token) return
+    recorded.current = test.token
+    const result = scoreRun(test.run)
+    const evidence = evidenceOf(test.run, result, test.seed)
+    recordSim({ simId: 'multimeter', moduleId, score: result.score, at: new Date().toISOString(), evidence })
+    onEvent?.({ type: 'complete', score: result.score, evidence })
+    setTest(prev => ({ ...prev, submitted: result }))
+  }
+
+  /**
+   * The 3D and flat views show the same meter. In Free look and Practice switching keeps
+   * the meter as it is (plugs, clips, dial) and only the camera starts over. In Test the
+   * parts, switching by hand or by the fallback abandons an unsubmitted run and starts a
+   * fresh one, with no record, as the Workbench does.
+   */
   function switchView(next: boolean) {
     setSimple(next)
-    reset(mode)
+    putInput({ armed: null })
+    if (mode === 'test' && !test.submitted) startRun()
   }
 
   const sceneState: MeterSceneState = useMemo(
     () => ({ meter, shown, look, armed: input.armed }),
     // `shown` is rebuilt every render; only these of its fields reach the scene.
-    [meter, look, input.armed, shown.text, shown.unit, shown.beep, shown.glow],
+    [meter, look, input.armed, shown.text, shown.unit, shown.beep, shown.glow, shown.overload],
   )
 
   const pos = dialPosition(meter.dial)
@@ -222,10 +351,9 @@ export function MeterLab({ config }: InteractiveProps) {
   const hasValues = values.length > 1 || valueLabel(spec.kind, values[0] ?? 0) !== ''
   const variants = VARIANTS[spec.kind].filter(v => variantAllowed(spec.kind, spec.nominal, v))
   const selectStyle = { minHeight: 44, padding: '0 10px', font: 'inherit', color: 'var(--ink)', background: 'var(--surface)', border: '2px solid var(--line)', borderRadius: 3, width: '100%' }
-
-  const controls = (
-    <ControlList meter={meter} kind={sample.kind} onPicks={pick} onDischarge={discharge} />
-  )
+  const samples = test.run.samples
+  const answered = samples.filter(s => sampleDone(test.run, s)).length
+  const currentAnswer: Answer = test.run.answers[testSample.id] ?? { reading: null, verdict: null, fault: null }
 
   return (
     <section aria-label="Multimeter Trainer" className="workbench-lab">
@@ -251,10 +379,8 @@ export function MeterLab({ config }: InteractiveProps) {
 
       <div className="workbench">
         {simple ? (
-          <div style={{ display: 'grid', gap: 10 }}>
-            <p style={{ margin: 0 }}>Simple view: work the meter with the buttons below.</p>
-            <Readout shown={shown} />
-            {controls}
+          <div className="wb-view" style={{ aspectRatio: 'auto' }}>
+            <FlatMeter meter={meter} shown={shown} look={look} armed={input.armed} onPick={id => pick([id])} />
           </div>
         ) : (
           <div className="wb-view" style={{ aspectRatio: 'auto', height: 'min(76vh, 660px, 130vw)', minHeight: 380 }}>
@@ -273,7 +399,7 @@ export function MeterLab({ config }: InteractiveProps) {
         )}
 
         <div className="wb-panel">
-          {!simple && <Readout shown={shown} />}
+          <Readout shown={shown} />
           <div className="sign" style={{ display: 'grid', gap: 10 }}>
             {mode === 'free' && (
               info ? (
@@ -287,7 +413,7 @@ export function MeterLab({ config }: InteractiveProps) {
               ) : (
                 <p style={{ margin: 0 }}>
                   Tap any part of the meter to see what it is and what it is for. The dial, the jacks and the probes still work, so you can try them.
-                  Drag to turn the view, pinch or scroll to zoom.
+                  {simple ? '' : ' Drag to turn the view, pinch or scroll to zoom.'}
                 </p>
               )
             )}
@@ -342,6 +468,38 @@ export function MeterLab({ config }: InteractiveProps) {
               </>
             )}
 
+            {mode === 'test' && (test.submitted ? (
+              <RunResult run={test.run} result={test.submitted} onNewRun={startRun} />
+            ) : (
+              <>
+                <p style={{ margin: 0 }}>
+                  Read each part&apos;s markings and measure it. Type the reading you took, then judge the part. Nothing is marked until you submit the run.
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+                  <h3 className="label" style={{ fontSize: '1.2rem', color: 'var(--ink)', margin: 0 }} aria-live="polite">
+                    {sampleName(testSample.id)} of {samples.length}
+                  </h3>
+                  <div className="wb-chips">
+                    <button type="button" className="wb-chip" disabled={test.current === 0} onClick={() => moveTo(test.current - 1)}>Previous</button>
+                    <button type="button" className="wb-chip" disabled={test.current >= samples.length - 1} onClick={() => moveTo(test.current + 1)}>Next</button>
+                  </div>
+                </div>
+                <AnswerPanel
+                  key={`${test.token}:${testSample.id}`}
+                  label={sampleName(testSample.id)}
+                  kind={testSample.kind}
+                  answer={currentAnswer}
+                  draft={test.drafts[testSample.id] ?? EMPTY_DRAFT}
+                  onDraft={draft}
+                  onAnswer={answer}
+                />
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', borderTop: '2px solid var(--line)', paddingTop: 10 }}>
+                  <p style={{ margin: 0 }} aria-live="polite">{answered} of {samples.length} answered</p>
+                  <button type="button" className="plate plate--primary" disabled={!complete(test.run)} onClick={submit}>Submit</button>
+                </div>
+              </>
+            ))}
+
             {(input.armed || note) && (
               <p role="status" style={{ margin: 0, color: 'var(--ink-2)' }}>
                 {input.armed ? ARMED_TEXT[input.armed] : note}
@@ -351,7 +509,7 @@ export function MeterLab({ config }: InteractiveProps) {
               Black plug {meter.black.jack ? `in ${JACK_LABEL[meter.black.jack]}` : 'not plugged in'}. Red plug {meter.red.jack ? `in ${JACK_LABEL[meter.red.jack]}` : 'not plugged in'}.
             </p>
           </div>
-          {!simple && controls}
+          <ControlList meter={meter} kind={sample.kind} onPicks={pick} onDischarge={discharge} />
         </div>
       </div>
     </section>

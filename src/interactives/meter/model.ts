@@ -318,3 +318,10 @@ export const CLIP_PITCH = (13 * Math.PI) / 180
 export const CLIP_YAW = (38 * Math.PI) / 180
 /** How far along the wire, from its end, the jaws bite. */
 export const CLIP_BITE = 0.9
+
+/**
+ * Each test lead's cable, which the scene sweeps from the plug to the probe as a tube:
+ * its radius and segment counts. Here rather than in the scene so the triangle budget
+ * in tests/meter-models.test.ts counts the leads the student sees, not only the meter.
+ */
+export const CABLE = { radius: 0.15, tubular: 72, radial: 8 }
