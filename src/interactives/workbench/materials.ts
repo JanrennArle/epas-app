@@ -32,6 +32,14 @@ const SPECS: Record<MaterialKey, Spec> = {
   glass: { color: 0x2a3238, metalness: 0.2, roughness: 0.06 },
   led: { color: 0xffb347, metalness: 0, roughness: 0.3, emissive: 0xff8a1f, emissiveIntensity: 1.4 },
   'led-white': { color: 0xffffff, metalness: 0, roughness: 0.25, emissive: 0xfff4dc, emissiveIntensity: 1.1 },
+  // The multimeter lab. The lead red is a deep crimson PVC with a satin finish, darker and
+  // bluer than the --danger token, and nothing but the red test lead uses it.
+  'meter-face': { color: 0x34383b, metalness: 0, roughness: 0.6 },
+  holster: { color: 0xe8b830, metalness: 0, roughness: 0.8 },
+  'lead-red': { color: 0x9e1b1b, metalness: 0, roughness: 0.45 },
+  'lead-black': { color: 0x17191b, metalness: 0, roughness: 0.45 },
+  lcd: { color: 0xb9c4a8, metalness: 0, roughness: 0.55 },
+  'resistor-body': { color: 0xd9c49a, metalness: 0, roughness: 0.7 },
 }
 
 /**

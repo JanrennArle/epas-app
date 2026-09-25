@@ -11,6 +11,8 @@ export type MaterialKey =
   | 'steel' | 'chrome' | 'aluminium' | 'brass' | 'copper'
   | 'plastic-dark' | 'plastic-light' | 'plastic-colour' | 'plastic-clear'
   | 'rubber' | 'ceramic' | 'pcb' | 'chip' | 'glass' | 'led' | 'led-white'
+  /** The multimeter lab's own finishes (src/interactives/meter). */
+  | 'meter-face' | 'holster' | 'lead-red' | 'lead-black' | 'lcd' | 'resistor-body'
 
 export type Shape =
   | { kind: 'box'; size: Vec3; radius?: number }
