@@ -5,7 +5,9 @@
  * the same look always gives the same model.
  *
  * Part frame: the mat is y = 0, the part's middle is at the origin, and its
- * lead ends lie out along -x and +x in the order LEADS lists them. Axial parts
+ * lead ends lie out along -x and +x in the order leadOrder gives: LEADS' order,
+ * or reversed when the look is flipped, so a polar part's band, stripe or longer
+ * leg is on either side from sample to sample. Axial parts
  * (resistor, diodes, fuses) lie along x. Radial parts (the electrolytic, the
  * ceramic disc, the LED) stand on their legs with the legs splayed out along
  * the mat, the way a technician bends them apart to clip on.
@@ -13,7 +15,7 @@
  * Sizes are true: a 6.3 mm resistor, a DO-41 rectifier, a 5 mm LED, a 5 x 20
  * mm fuse. "Look at the part" in the lab glides in close enough to read them.
  */
-import { LEADS } from '../../lib/samples'
+import { leadOrder } from '../../lib/samples'
 import type { BandColour, PartLook } from '../../lib/samples'
 import type { MaterialKey, ShapeInstance, Vec3 } from '../../lib/workbench'
 
@@ -31,10 +33,13 @@ export interface PartPrint {
   rotation?: Vec3
   /** Wrapped round a cylinder of this radius whose axis is the print's own y, facing its own +z. */
   wrap?: number
+  /** This print shows which lead is which (the electrolytic's minus stripe). */
+  polarity?: true
 }
 
 export interface PartModel {
-  shapes: { inst: ShapeInstance; colour?: string; pick: string }[]
+  /** `polarity` marks the shape that shows which lead is which: a diode's band, the LED's cathode anvil. */
+  shapes: { inst: ShapeInstance; colour?: string; pick: string; polarity?: true }[]
   /** The tip of each lead, keyed by lead id, where a probe clips on. */
   leadEnds: Record<string, Vec3>
   /** Printed markings, drawn by the scene on planes or curved strips. */
@@ -92,13 +97,13 @@ function radialLead(side: 1 | -1, pitch: number, top: number, reach: number, z =
   ]
 }
 
-/** The part's two leads as wire tubes, the first lead toward -x; each lead's end is its path's last point. */
-function wires(ids: readonly string[], path: (side: 1 | -1, index: number) => Vec3[]): Pick<PartModel, 'shapes' | 'leadEnds'> {
+/** The part's two leads as wire tubes, left to right as given; each lead's end is its path's last point. */
+function wires(ids: readonly string[], path: (side: 1 | -1, id: string) => Vec3[]): Pick<PartModel, 'shapes' | 'leadEnds'> {
   const shapes: PartModel['shapes'] = []
   const leadEnds: Record<string, Vec3> = {}
   ids.slice(0, 2).forEach((id, i) => {
     const side: 1 | -1 = i === 0 ? -1 : 1
-    const p = path(side, i)
+    const p = path(side, id)
     shapes.push({ inst: { shape: { kind: 'tube', path: p, radius: WIRE }, material: 'steel' }, pick: `lead:${id}` })
     const end = p[p.length - 1]
     if (end) leadEnds[id] = end
@@ -120,6 +125,8 @@ function onAxial(x: number, r: number, axisY: number, size: [number, number], ar
 }
 
 const textOf = (look: PartLook) => (look.marking.kind === 'text' ? look.marking.text : '')
+/** Which side a polar part's second lead (cathode, minus) lies on: +1 on the right, -1 when flipped. */
+const secondSide = (look: PartLook): 1 | -1 => (look.flipped ? -1 : 1)
 
 // ---------- the resistor ----------
 
@@ -171,7 +178,7 @@ function resistor(look: PartLook): PartModel {
       pick: 'part',
     })
   })
-  const l = wires(LEADS.resistor, side => axialLead(side, HALF - 0.02))
+  const l = wires(leadOrder(look), side => axialLead(side, HALF - 0.02))
   return { shapes: [...shapes, ...l.shapes], leadEnds: l.leadEnds, prints: [] }
 }
 
@@ -182,6 +189,7 @@ const CAN = { r: 0.315, h: 1.1, base: 0.47 }
 
 function electrolytic(look: PartLook): PartModel {
   const { r, h, base } = CAN
+  const minus = secondSide(look)
   // The sleeve, with the crimp near the base and the sleeve rolled over the top edge.
   const profile: [number, number][] = [
     [0, 0], [0.28, 0], [0.305, 0.02], [r, 0.06], [r, 0.12], [0.298, 0.15], [r, 0.18],
@@ -197,14 +205,14 @@ function electrolytic(look: PartLook): PartModel {
     { inst: { shape: { kind: 'cylinder', radiusTop: 0.272, radiusBottom: 0.272, height: 0.05, segments: 24 }, material: 'rubber', position: [0, base - 0.02, 0] }, pick: 'part' },
   ]
   // The minus lead is the shorter one, on the stripe's side.
-  const l = wires(LEADS.electrolytic, side => radialLead(side, 0.125, base - 0.04, side === 1 ? SHORT_REACH : REACH))
+  const l = wires(leadOrder(look), (side, id) => radialLead(side, 0.125, base - 0.04, id === 'minus' ? SHORT_REACH : REACH))
   const band = { y: base + 0.2 + (h - 0.34) / 2, len: h - 0.34 }
   const prints: PartPrint[] = [
     // The stripe down the minus side, turned toward the viewer so it can be seen from the front.
-    { art: { kind: 'stripe', ground: '#9DB3CF', ink: '#1D3F7A' }, at: [0, band.y, 0], size: [0.3, band.len], rotation: [0, 0.9, 0], wrap: r + 0.003 },
+    { art: { kind: 'stripe', ground: '#9DB3CF', ink: '#1D3F7A' }, at: [0, band.y, 0], size: [0.3, band.len], rotation: [0, 0.9 * minus, 0], wrap: r + 0.003, polarity: true },
   ]
   const text = textOf(look)
-  if (text) prints.push({ art: { kind: 'text', text, ink: '#EEF0F3', vertical: true }, at: [0, band.y, 0], size: [0.3, band.len], rotation: [0, -0.45, 0], wrap: r + 0.003 })
+  if (text) prints.push({ art: { kind: 'text', text, ink: '#EEF0F3', vertical: true }, at: [0, band.y, 0], size: [0.3, band.len], rotation: [0, -0.45 * minus, 0], wrap: r + 0.003 })
   return { shapes: [...shapes, ...l.shapes], leadEnds: l.leadEnds, prints }
 }
 
@@ -223,7 +231,7 @@ function ceramic(look: PartLook): PartModel {
   ]
   // The legs leave the lower part of the disc, which is tipped back, so they start a little toward the viewer.
   const legTop = centre - 0.19 * Math.cos(tilt)
-  const l = wires(LEADS.ceramic, side => radialLead(side, 0.1, legTop, REACH, 0.19 * Math.sin(tilt)))
+  const l = wires(leadOrder(look), side => radialLead(side, 0.1, legTop, REACH, 0.19 * Math.sin(tilt)))
   const text = textOf(look)
   const prints: PartPrint[] = text
     ? [{ art: { kind: 'text', text, ink: '#2A1E12' }, at: [0, centre + face * Math.sin(tilt), face * Math.cos(tilt)], size: [0.36, 0.17], rotation: [-tilt, 0, 0] }]
@@ -242,14 +250,15 @@ function pill(r: number, half: number): [number, number][] {
 function rectifier(look: PartLook): PartModel {
   const r = 0.135
   const half = 0.26
+  const cathode = secondSide(look)
   const shapes: PartModel['shapes'] = [
     { inst: { shape: { kind: 'lathe', profile: pill(r, half), segments: 24 }, material: 'chip', position: [0, AXIS_Y, 0], rotation: ALONG_X }, pick: 'part' },
-    // The cathode is the second lead, at +x.
-    { inst: { shape: { kind: 'cylinder', radiusTop: r + 0.003, radiusBottom: r + 0.003, height: 0.075, segments: 24 }, material: 'plastic-light', position: [half - 0.095, AXIS_Y, 0], rotation: ALONG_X }, colour: '#A7ABAE', pick: 'part' },
+    // The band is at the cathode end, whichever way round the part lies.
+    { inst: { shape: { kind: 'cylinder', radiusTop: r + 0.003, radiusBottom: r + 0.003, height: 0.075, segments: 24 }, material: 'plastic-light', position: [(half - 0.095) * cathode, AXIS_Y, 0], rotation: ALONG_X }, colour: '#A7ABAE', pick: 'part', polarity: true },
   ]
-  const l = wires(LEADS.rectifier, side => axialLead(side, half - 0.01))
+  const l = wires(leadOrder(look), side => axialLead(side, half - 0.01))
   const text = textOf(look)
-  const prints = text ? [onAxial(-0.045, r, AXIS_Y, [0.3, 0.085], { kind: 'text', text, ink: '#C3C7CA' })] : []
+  const prints = text ? [onAxial(-0.045 * cathode, r, AXIS_Y, [0.3, 0.085], { kind: 'text', text, ink: '#C3C7CA' })] : []
   return { shapes: [...shapes, ...l.shapes], leadEnds: l.leadEnds, prints }
 }
 
@@ -257,6 +266,7 @@ function rectifier(look: PartLook): PartModel {
 function signalDiode(look: PartLook): PartModel {
   const r = 0.09
   const half = 0.19
+  const cathode = secondSide(look)
   const slug = (x: number): PartModel['shapes'][number] => ({
     inst: { shape: { kind: 'cylinder', radiusTop: 0.05, radiusBottom: 0.05, height: 0.1, segments: 12 }, material: 'steel', position: [x, AXIS_Y, 0], rotation: ALONG_X },
     pick: 'part',
@@ -264,11 +274,11 @@ function signalDiode(look: PartLook): PartModel {
   const shapes: PartModel['shapes'] = [
     slug(-0.12), slug(0.12),
     { inst: { shape: { kind: 'lathe', profile: pill(r, half), segments: 24 }, material: 'glass-diode', position: [0, AXIS_Y, 0], rotation: ALONG_X }, pick: 'part' },
-    { inst: { shape: { kind: 'cylinder', radiusTop: r + 0.003, radiusBottom: r + 0.003, height: 0.05, segments: 24 }, material: 'chip', position: [half - 0.075, AXIS_Y, 0], rotation: ALONG_X }, pick: 'part' },
+    { inst: { shape: { kind: 'cylinder', radiusTop: r + 0.003, radiusBottom: r + 0.003, height: 0.05, segments: 24 }, material: 'chip', position: [(half - 0.075) * cathode, AXIS_Y, 0], rotation: ALONG_X }, pick: 'part', polarity: true },
   ]
-  const l = wires(LEADS['signal-diode'], side => axialLead(side, half - 0.01))
+  const l = wires(leadOrder(look), side => axialLead(side, half - 0.01))
   const text = textOf(look)
-  const prints = text ? [onAxial(-0.04, r, AXIS_Y, [0.17, 0.055], { kind: 'text', text, ink: '#1B1B1B' })] : []
+  const prints = text ? [onAxial(-0.04 * cathode, r, AXIS_Y, [0.17, 0.055], { kind: 'text', text, ink: '#1B1B1B' })] : []
   return { shapes: [...shapes, ...l.shapes], leadEnds: l.leadEnds, prints }
 }
 
@@ -281,19 +291,20 @@ function led(look: PartLook): PartModel {
   const material = LED_MATERIAL[look.marking.kind === 'led' ? look.marking.colour : 'red'] ?? 'led-red'
   const base = 0.5
   const r = 0.25
+  const cathode = secondSide(look)
   const dome: [number, number][] = Array.from({ length: 6 }, (_, k) => {
     const a = ((k + 1) / 6) * (Math.PI / 2)
     return [r * Math.cos(a), 0.5 + r * Math.sin(a)] as [number, number]
   })
   const lens: [number, number][] = [[0, 0], [r, 0], [r, 0.5], ...dome.slice(0, -1), [0, 0.75]]
   const shapes: PartModel['shapes'] = [
-    { inst: { shape: { kind: 'box', size: [0.035, 0.42, 0.03] }, material: 'steel', position: [-0.064, base + 0.28, 0] }, pick: 'part' },
-    { inst: { shape: { kind: 'box', size: [0.11, 0.34, 0.03] }, material: 'steel', position: [0.07, base + 0.24, 0] }, pick: 'part' },
+    { inst: { shape: { kind: 'box', size: [0.035, 0.42, 0.03] }, material: 'steel', position: [-0.064 * cathode, base + 0.28, 0] }, pick: 'part' },
+    { inst: { shape: { kind: 'box', size: [0.11, 0.34, 0.03] }, material: 'steel', position: [0.07 * cathode, base + 0.24, 0] }, pick: 'part', polarity: true },
     { inst: { shape: { kind: 'cylinder', radiusTop: 0.29, radiusBottom: 0.29, height: 0.1, segments: 32 }, material, position: [0, base + 0.05, 0] }, pick: 'part' },
     { inst: { shape: { kind: 'lathe', profile: lens, segments: 32 }, material, position: [0, base + 0.1, 0] }, pick: 'part' },
   ]
-  // The anode is the first lead and the longer one.
-  const l = wires(LEADS.led, side => radialLead(side, 0.127, base + 0.02, side === -1 ? REACH : SHORT_REACH))
+  // The anode is the longer leg, on whichever side it lies.
+  const l = wires(leadOrder(look), (side, id) => radialLead(side, 0.127, base + 0.02, id === 'anode' ? REACH : SHORT_REACH))
   return { shapes: [...shapes, ...l.shapes], leadEnds: l.leadEnds, prints: [] }
 }
 
@@ -310,7 +321,7 @@ function fuse(look: PartLook): PartModel {
     const right: [number, number][] = [[r + 0.002, capIn], [capR, capIn + 0.02], [capR, half - 0.025], [capR - 0.013, half], [0, half]]
     return s === 1 ? right : right.map(([a, b]) => [a, -b] as [number, number]).reverse()
   }
-  const [a = 'a', b = 'b'] = LEADS.fuse
+  const [a = 'a', b = 'b'] = leadOrder(look)
   const shapes: PartModel['shapes'] = [
     { inst: { shape: { kind: 'cylinder', radiusTop: r, radiusBottom: r, height: (capIn + 0.05) * 2, segments: 28 }, material: glass ? 'plastic-clear' : 'ceramic', position: [0, axis, 0], rotation: ALONG_X }, pick: 'part' },
     // The end caps are the fuse's contacts: a probe clips straight onto them.

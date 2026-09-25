@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { DIAL } from '../../lib/meter'
 import type { Display, Jack, MeterState } from '../../lib/meter'
 import type { Armed } from '../../lib/meterInput'
-import { LEADS } from '../../lib/samples'
+import { leadOrder } from '../../lib/samples'
 import type { PartKind, PartLook } from '../../lib/samples'
 import { JACK_LABEL, leadLabel } from './ControlList'
 import { JACK_ORDER, dialAngle } from './model'
@@ -165,11 +165,11 @@ const MID = 200
 const LONG = 160
 const SHORT = 126
 
-/** Where each lead ends, left then right. The electrolytic's minus and the LED's cathode are the shorter legs. */
-function leadXs(kind: PartKind): [number, number] {
-  if (kind === 'fuse') return [120, 280]
-  const short = kind === 'electrolytic' || kind === 'led'
-  return [MID - LONG, MID + (short ? SHORT : LONG)]
+/** Where a lead ends: the fuse's caps, or out along the mat. The electrolytic's minus and the LED's cathode are the shorter legs. */
+function leadX(kind: PartKind, lead: string, side: -1 | 1): number {
+  if (kind === 'fuse') return MID + side * 80
+  const short = (kind === 'electrolytic' && lead === 'minus') || (kind === 'led' && lead === 'cathode')
+  return MID + side * (short ? SHORT : LONG)
 }
 
 /** The main colour of a part, for the stub drawn standing in the Cx slot. */
@@ -193,6 +193,10 @@ const BAND_X: Record<number, number[]> = { 4: [-46, -30, -14, 44], 5: [-47, -33,
 
 function Body({ look, glow }: { look: PartLook; glow: boolean }) {
   const text = printText(look)
+  // A flipped polar part lies end for end: its band, stripe or anvil moves to the other side.
+  const m = look.flipped ? -1 : 1
+  /** The left edge of a rect drawn from MID + x, w wide, on whichever side the part lies. */
+  const left = (x: number, w: number) => (m > 0 ? MID + x : MID - x - w)
   switch (look.kind) {
     case 'resistor': {
       const bands = look.marking.kind === 'bands' ? look.marking.bands : []
@@ -209,8 +213,8 @@ function Body({ look, glow }: { look: PartLook; glow: boolean }) {
       return (
         <g>
           <rect x={MID - 50} y={LY - 18} width="100" height="36" rx="10" fill="#131517" />
-          <rect x={MID + 24} y={LY - 18} width="14" height="36" fill="#A7ABAE" />
-          <text x={MID - 8} y={LY + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#C3C7CA">{text}</text>
+          <rect x={left(24, 14)} y={LY - 18} width="14" height="36" fill="#A7ABAE" data-polarity="" />
+          <text x={MID - 8 * m} y={LY + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#C3C7CA">{text}</text>
         </g>
       )
     case 'signal-diode':
@@ -219,8 +223,8 @@ function Body({ look, glow }: { look: PartLook; glow: boolean }) {
           <rect x={MID - 34} y={LY - 7} width="16" height="14" fill="#9AA3A8" />
           <rect x={MID + 18} y={LY - 7} width="16" height="14" fill="#9AA3A8" />
           <rect x={MID - 42} y={LY - 14} width="84" height="28" rx="11" fill="#D9822A" fillOpacity="0.72" stroke="#b8752f" strokeWidth="1" />
-          <rect x={MID + 22} y={LY - 14} width="9" height="28" fill="#1B1B1B" />
-          <text x={MID - 8} y={LY - 20} textAnchor="middle" fontSize="11" fontWeight="700" fill="#F3F2EC">{text}</text>
+          <rect x={left(22, 9)} y={LY - 14} width="9" height="28" fill="#1B1B1B" data-polarity="" />
+          <text x={MID - 8 * m} y={LY - 20} textAnchor="middle" fontSize="11" fontWeight="700" fill="#F3F2EC">{text}</text>
         </g>
       )
     case 'fuse': {
@@ -250,9 +254,9 @@ function Body({ look, glow }: { look: PartLook; glow: boolean }) {
         <g>
           <rect x={MID - 30} y={LY - 136} width="60" height="112" rx="8" fill="#1D3F7A" />
           <rect x={MID - 30} y={LY - 136} width="60" height="7" rx="3" fill="#C9CED2" />
-          <rect x={MID + 12} y={LY - 124} width="16" height="96" fill="#9DB3CF" />
-          {[0, 1, 2, 3, 4].map(i => <rect key={i} x={MID + 15} y={LY - 116 + i * 19} width="10" height="3" fill="#1D3F7A" />)}
-          <text transform={`translate(${MID - 7} ${LY - 80}) rotate(-90)`} textAnchor="middle" fontSize="12" fontWeight="700" fill="#EEF0F3">{text}</text>
+          <rect x={left(12, 16)} y={LY - 124} width="16" height="96" fill="#9DB3CF" data-polarity="" />
+          {[0, 1, 2, 3, 4].map(i => <rect key={i} x={left(15, 10)} y={LY - 116 + i * 19} width="10" height="3" fill="#1D3F7A" />)}
+          <text transform={`translate(${MID - 7 * m} ${LY - 80}) rotate(-90)`} textAnchor="middle" fontSize="12" fontWeight="700" fill="#EEF0F3">{text}</text>
           <rect x={MID - 28} y={LY - 26} width="56" height="6" fill="#151718" />
         </g>
       )
@@ -268,8 +272,8 @@ function Body({ look, glow }: { look: PartLook; glow: boolean }) {
       return (
         <g>
           {glow && <circle cx={MID} cy={LY - 86} r="48" fill={fill} fillOpacity="0.35" />}
-          <rect x={MID - 12} y={LY - 110} width="5" height="84" fill="#9AA3A8" />
-          <rect x={MID + 4} y={LY - 96} width="14" height="70" fill="#9AA3A8" />
+          <rect x={left(-12, 5)} y={LY - 110} width="5" height="84" fill="#9AA3A8" />
+          <rect x={left(4, 14)} y={LY - 96} width="14" height="70" fill="#9AA3A8" data-polarity="" />
           <path d={`M ${MID - 24} ${LY - 32} L ${MID - 24} ${LY - 108} A 24 24 0 0 1 ${MID + 24} ${LY - 108} L ${MID + 24} ${LY - 32} Z`} fill={fill} fillOpacity={glow ? 0.95 : 0.78} />
           <rect x={MID - 29} y={LY - 34} width="58" height="10" rx="2" fill={fill} />
         </g>
@@ -307,10 +311,10 @@ function PartMat({ meter, look, armed, glow, onPick }: {
   onPick: (id: string) => void
 }) {
   const kind = look?.kind ?? null
-  const leads = kind ? LEADS[kind] : []
-  const [left, right] = kind ? leadXs(kind) : [MID - LONG, MID + LONG]
-  const endOf = (lead: string) => (leads.indexOf(lead) === 0 ? left : right)
+  // Left to right as the part lies; "Lead 1" is always the left one.
+  const leads = look ? leadOrder(look) : []
   const sideOf = (lead: string): -1 | 1 => (leads.indexOf(lead) === 0 ? -1 : 1)
+  const endOf = (lead: string) => (kind ? leadX(kind, lead, sideOf(lead)) : MID + sideOf(lead) * LONG)
   return (
     <svg viewBox="0 0 400 320" style={{ width: '100%', height: 'auto', display: 'block', touchAction: 'manipulation' }} aria-hidden onClick={() => onPick('')}>
       <rect x="0" y="0" width="400" height="320" rx="10" fill="#4D6572" />
@@ -318,7 +322,7 @@ function PartMat({ meter, look, armed, glow, onPick }: {
         <g opacity={meter.cx ? 0.3 : 1}>
           {kind !== 'fuse' && leads.map((lead, i) => (
             <Hit key={lead} id={`lead:${lead}`} onPick={onPick}>
-              <path d={leadPath(kind, i === 0 ? -1 : 1, i === 0 ? left : right)} fill="none" stroke={STEEL} strokeWidth="4" strokeLinecap="round" />
+              <path d={leadPath(kind, i === 0 ? -1 : 1, endOf(lead))} fill="none" stroke={STEEL} strokeWidth="4" strokeLinecap="round" />
             </Hit>
           ))}
           <Hit id="part" onPick={onPick}>
@@ -330,7 +334,7 @@ function PartMat({ meter, look, armed, glow, onPick }: {
             <Hit key={lead} id={`lead:${lead}`} onPick={onPick}>
               <circle cx={endOf(lead)} cy={LY} r="22" fill="transparent" />
               {kind !== 'fuse' && <circle cx={endOf(lead)} cy={LY} r="5" fill={STEEL} />}
-              <text x={endOf(lead)} y={LY - (kind === 'fuse' ? 30 : 16)} textAnchor="middle" fontSize="13" fontWeight="700" fill="#F3F2EC">{leadLabel(kind, lead)}</text>
+              <text x={endOf(lead)} y={LY - (kind === 'fuse' ? 30 : 16)} textAnchor="middle" fontSize="13" fontWeight="700" fill="#F3F2EC">{leadLabel(leads, lead)}</text>
             </Hit>
           ))}
         </g>

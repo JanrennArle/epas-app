@@ -17,6 +17,27 @@ type Dimension = 'ohm' | 'farad' | 'volt'
 const DIMENSION: Record<string, Dimension> = { 'Ω': 'ohm', 'kΩ': 'ohm', 'MΩ': 'ohm', pF: 'farad', nF: 'farad', 'µF': 'farad', mV: 'volt', V: 'volt' }
 
 export type TypedReading = { overRange: true } | { overRange: false; value: number; unit: Unit }
+
+/** Why a typed reading is not accepted: nothing typed, no unit, not a plain decimal, or a minus sign where no reading can be below zero. */
+export type ReadingIssue = 'empty' | 'no-unit' | 'format' | 'negative'
+
+/**
+ * The student's typed number and chosen unit as a reading, or why it is not one.
+ * Only plain decimals are accepted, with a point or a comma: no exponent, no hex, no
+ * letters after the digits (a "k" typed into the number would be a second unit). A
+ * minus sign is allowed only in volts, the one reading on this bench that can be below
+ * zero (a charged capacitor read the wrong way round on DC volts).
+ */
+export function parseReading(text: string, unit: Unit | null): { reading: TypedReading | null; issue: ReadingIssue | null } {
+  const t = text.trim()
+  if (t === '') return { reading: null, issue: 'empty' }
+  const m = /^(-?)(\d+(?:[.,]\d*)?|[.,]\d+)$/.exec(t)
+  if (!m) return { reading: null, issue: 'format' }
+  if (m[1] === '-' && (unit === null || DIMENSION[unit] !== 'volt')) return { reading: null, issue: unit === null ? 'no-unit' : 'negative' }
+  if (unit === null) return { reading: null, issue: 'no-unit' }
+  const value = Number(`${m[1]}${(m[2] ?? '').replace(',', '.')}`)
+  return Number.isFinite(value) ? { reading: { overRange: false, value, unit }, issue: null } : { reading: null, issue: 'format' }
+}
 export type Verdict = 'good' | 'faulty'
 export interface Answer { reading: TypedReading | null; verdict: Verdict | null; fault: Fault | null }
 export interface Shown { dial: string; text: string; overload: boolean }

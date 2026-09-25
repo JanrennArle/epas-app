@@ -1,5 +1,5 @@
-import { UNITS } from '../../lib/bench'
-import type { Answer, TypedReading, Unit } from '../../lib/bench'
+import { UNITS, parseReading } from '../../lib/bench'
+import type { Answer, ReadingIssue, TypedReading, Unit } from '../../lib/bench'
 import { CONDITIONS, FAULT_LABEL, FAULT_ORDER } from '../../lib/samples'
 import type { PartKind } from '../../lib/samples'
 import { CASE } from './ControlList'
@@ -8,13 +8,17 @@ import { CASE } from './ControlList'
 export interface Draft { text: string; unit: Unit | null; overRange: boolean }
 export const EMPTY_DRAFT: Draft = { text: '', unit: null, overRange: false }
 
-/** The reading a draft stands for: a number and a unit, or over range; null until it is one of those. */
-export function readingOf(d: Draft): TypedReading | null {
-  if (d.overRange) return { overRange: true }
-  const t = d.text.trim().replace(',', '.')
-  if (t === '' || d.unit === null) return null
-  const value = Number(t)
-  return Number.isFinite(value) ? { overRange: false, value, unit: d.unit } : null
+/** The reading a draft stands for (over range, or bench.ts's parse of the typed number and unit), and why not when it is none. */
+function readingOf(d: Draft): { reading: TypedReading | null; issue: ReadingIssue | null } {
+  return d.overRange ? { reading: { overRange: true }, issue: null } : parseReading(d.text, d.unit)
+}
+
+/** What to tell the student about a reading that is not accepted. Nothing for an empty field. */
+const ISSUE_TEXT: Record<ReadingIssue, string | null> = {
+  empty: null,
+  'no-unit': 'Pick the unit the display shows.',
+  format: 'Type the digits only, then pick the unit.',
+  negative: 'Only a volts reading can be below zero. Check the unit.',
 }
 
 /**
@@ -36,8 +40,10 @@ export function AnswerPanel({ label, kind, answer, draft, onDraft, onAnswer }: {
 
   function change(next: Draft) {
     onDraft(next)
-    onAnswer({ reading: readingOf(next) })
+    onAnswer({ reading: readingOf(next).reading })
   }
+  const issue = readingOf(draft).issue
+  const issueText = issue && draft.text.trim() !== '' ? ISSUE_TEXT[issue] : null
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -51,8 +57,12 @@ export function AnswerPanel({ label, kind, answer, draft, onDraft, onAnswer }: {
           value={draft.text}
           onChange={e => change({ ...draft, text: e.target.value, overRange: false })}
           placeholder="The number on the display"
+          aria-describedby={issueText ? `${inputId}-issue` : undefined}
           style={{ minHeight: 44, padding: '0 10px', font: 'inherit', fontVariantNumeric: 'tabular-nums', color: 'var(--ink)', background: 'var(--surface)', border: '2px solid var(--line)', borderRadius: 3, width: '100%', maxWidth: 260 }}
         />
+        {issueText && (
+          <p id={`${inputId}-issue`} role="status" style={{ margin: 0, color: 'var(--caution)', fontWeight: 700 }}>{issueText}</p>
+        )}
         <div className="wb-chips" role="group" aria-label="Unit">
           {UNITS.map(u => (
             <button

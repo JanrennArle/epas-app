@@ -29,6 +29,12 @@ export interface Sample extends SampleSpec {
   actual: { ohms: number; farads: number; drop: number | null }
   /** Residual volts on an electrolytic; 0 otherwise. */
   charge: number
+  /**
+   * The part lies end for end: a polar part's second lead (cathode, minus) on the left.
+   * Drawn from its own stream of the seed, so it never depends on the fault. Always
+   * false for a part with no polarity.
+   */
+  flipped: boolean
 }
 
 export const KINDS: readonly PartKind[] = ['resistor', 'electrolytic', 'ceramic', 'rectifier', 'signal-diode', 'led', 'fuse']
@@ -261,7 +267,21 @@ export function makeSample(id: string, spec: SampleSpec, seed: number): Sample {
   const rating = Number.parseFloat(spec.variant)
   const charged = rand() < 0.5
   const charge = canHold && charged ? between(rand, 3, Math.min(30, Number.isFinite(rating) ? rating : 16)) : 0
-  return { id, ...spec, tolerance, marking: markingOf(spec, tolerance), actual, charge }
+  return { id, ...spec, tolerance, marking: markingOf(spec, tolerance), actual, charge, flipped: POLAR[spec.kind] && orientationOf(seed) }
+}
+
+/** The kinds whose two leads differ, so which way round they lie is something to read. */
+export const POLAR: Record<PartKind, boolean> = {
+  resistor: false, ceramic: false, fuse: false, electrolytic: true, rectifier: true, 'signal-diode': true, led: true,
+}
+
+/**
+ * Which way round a part lies: a stream of its own, keyed on the seed alone, so the
+ * draws that set its value and fault leave it untouched and a good part and a faulty
+ * one from the same seed lie the same way.
+ */
+function orientationOf(seed: number): boolean {
+  return mulberry32(Math.imul(seed ^ 0x2c1b3c6d, 0x297a2d39) ^ 0x68e31da4)() < 0.5
 }
 
 /**
@@ -324,9 +344,26 @@ export function deviceOf(s: Sample, discharged: boolean): Device {
   }
 }
 
-/** Everything a model may be built from. The fault is not in it, except the one thing a real eye can see. */
-export interface PartLook { kind: PartKind; variant: string; marking: Marking; blownGlass: boolean }
+/**
+ * Everything a model may be built from. The fault is not in it, except the one thing a
+ * real eye can see. `flipped` turns a polar part end for end, so its band, stripe or
+ * longer leg is on the left for about half the samples and must be read, not assumed.
+ */
+export interface PartLook { kind: PartKind; variant: string; marking: Marking; blownGlass: boolean; flipped: boolean }
 
 export function lookOf(s: Sample): PartLook {
-  return { kind: s.kind, variant: s.variant, marking: s.marking, blownGlass: s.kind === 'fuse' && s.variant === 'glass' && s.fault === 'open' }
+  return {
+    kind: s.kind, variant: s.variant, marking: s.marking,
+    blownGlass: s.kind === 'fuse' && s.variant === 'glass' && s.fault === 'open',
+    flipped: POLAR[s.kind] && s.flipped,
+  }
+}
+
+/**
+ * A part's leads as they lie, left to right. "Lead 1" is always the left one, whatever
+ * its polarity, so a label never names the anode or the minus lead for the student.
+ */
+export function leadOrder(look: Pick<PartLook, 'kind' | 'flipped'>): readonly string[] {
+  const leads = LEADS[look.kind]
+  return look.flipped ? [...leads].reverse() : leads
 }

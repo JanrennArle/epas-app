@@ -11,7 +11,7 @@ import { hintFor } from '../../lib/meterHints'
 import { applyPick, clearClips, initialMeter } from '../../lib/meterInput'
 import type { Armed, InputState } from '../../lib/meterInput'
 import {
-  CONDITIONS, FAULT_LABEL, KINDS, KIND_LABEL, LEADS, VALUES, VARIANTS, deviceOf, generateRun, lookOf, makeSample, valueLabel, variantAllowed,
+  CONDITIONS, FAULT_LABEL, KINDS, KIND_LABEL, LEADS, VALUES, VARIANTS, deviceOf, generateRun, leadOrder, lookOf, makeSample, valueLabel, variantAllowed,
 } from '../../lib/samples'
 import type { Fault, PartKind, Sample, SampleSpec } from '../../lib/samples'
 import { recordSim } from '../../lib/store'
@@ -169,6 +169,8 @@ function Lab({ moduleId, config, onEvent }: InteractiveProps) {
   const [resetSignal, setResetSignal] = useState(0)
   const [focusSignal, setFocusSignal] = useState(0)
   const recorded = useRef<number | null>(null)
+  /** A view switch or a lost 3D context threw away an unsubmitted run; say so until the next run starts another way. */
+  const [restarted, setRestarted] = useState(false)
 
   function putMeter(m: MeterState) {
     liveMeter.current = m
@@ -216,6 +218,7 @@ function Lab({ moduleId, config, onEvent }: InteractiveProps) {
 
   /** A fresh graded run: new seed, new samples, the meter back to its box. The old run, unsubmitted, leaves no record. */
   function startRun() {
+    setRestarted(false)
     setTest(freshTest(size))
     putMeter(initialMeter())
     putInput({ armed: null })
@@ -224,9 +227,15 @@ function Lab({ moduleId, config, onEvent }: InteractiveProps) {
     setResetSignal(n => n + 1)
   }
 
-  /** Entering a mode starts it from the beginning; entering Test the parts starts a new run. */
+  /**
+   * Entering a mode from another starts it from the beginning; entering Test the parts
+   * starts a new run. Tapping the mode already on does nothing, so a stray tap on its
+   * chip can never throw away a run in progress.
+   */
   function reset(next: Mode) {
+    if (next === mode) return
     setChosen(next)
+    setRestarted(false)
     putMeter(initialMeter())
     putInput({ armed: null })
     setDischarged(false)
@@ -337,7 +346,10 @@ function Lab({ moduleId, config, onEvent }: InteractiveProps) {
   function switchView(next: boolean) {
     setSimple(next)
     putInput({ armed: null })
-    if (mode === 'test' && !test.submitted) startRun()
+    if (mode === 'test' && !test.submitted) {
+      startRun()
+      setRestarted(true)
+    }
   }
 
   const sceneState: MeterSceneState = useMemo(
@@ -472,6 +484,11 @@ function Lab({ moduleId, config, onEvent }: InteractiveProps) {
               <RunResult run={test.run} result={test.submitted} onNewRun={startRun} />
             ) : (
               <>
+                {restarted && (
+                  <p role="status" style={{ margin: 0, color: 'var(--caution)', fontWeight: 700 }}>
+                    The view changed, so the run started again with new parts.
+                  </p>
+                )}
                 <p style={{ margin: 0 }}>
                   Read each part&apos;s markings and measure it. Type the reading you took, then judge the part. Nothing is marked until you submit the run.
                 </p>
@@ -509,7 +526,7 @@ function Lab({ moduleId, config, onEvent }: InteractiveProps) {
               Black plug {meter.black.jack ? `in ${JACK_LABEL[meter.black.jack]}` : 'not plugged in'}. Red plug {meter.red.jack ? `in ${JACK_LABEL[meter.red.jack]}` : 'not plugged in'}.
             </p>
           </div>
-          <ControlList meter={meter} kind={sample.kind} onPicks={pick} onDischarge={discharge} />
+          <ControlList meter={meter} kind={sample.kind} leads={leadOrder(look)} onPicks={pick} onDischarge={discharge} />
         </div>
       </div>
     </section>

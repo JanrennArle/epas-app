@@ -1,6 +1,6 @@
 import {
   CONDITIONS, FAMILY_OF, KINDS, VALUES, VARIANTS, ceramicCode, decodeBands, decodeCeramic, deviceOf,
-  generateRun, isBalanced, lookOf, makeSample, resistorBands, variantAllowed,
+  LEADS, POLAR, generateRun, isBalanced, leadOrder, lookOf, makeSample, resistorBands, variantAllowed,
 } from '../src/lib/samples'
 import type { Fault, Sample } from '../src/lib/samples'
 import { bestRange } from '../src/lib/meter'
@@ -130,6 +130,52 @@ describe('no answer on the surface', () => {
         expect({ ...l, blownGlass: false }).toEqual({ ...looks[0]!, blownGlass: false })
         if (!blown) expect(l.blownGlass).toBe(false)
       }
+    }
+  })
+})
+
+describe('which way round a part lies', () => {
+  const polar = KINDS.filter(k => POLAR[k])
+  const firstSpec = (kind: (typeof KINDS)[number]) => {
+    const variant = VARIANTS[kind][0]!
+    return { kind, variant, nominal: VALUES[kind].find(v => variantAllowed(kind, v, variant))! }
+  }
+
+  it('names the polar kinds', () => {
+    expect([...polar].sort()).toEqual(['electrolytic', 'led', 'rectifier', 'signal-diode'])
+  })
+
+  it('lies the same way for every condition from the same seed', () => {
+    for (const kind of polar) for (const seed of SEEDS.slice(0, 500)) {
+      const ways = CONDITIONS[kind].map(fault => lookOf(makeSample('S1', { ...firstSpec(kind), fault }, seed)).flipped)
+      expect(new Set(ways).size, `${kind} seed ${seed}`).toBe(1)
+    }
+  })
+
+  it('lies each way round for about half the samples of every polar kind and condition', () => {
+    for (const kind of polar) for (const fault of CONDITIONS[kind]) {
+      const flipped = SEEDS.filter(seed => lookOf(makeSample('S1', { ...firstSpec(kind), fault }, seed)).flipped).length
+      expect(flipped / SEEDS.length, `${kind} ${fault}`).toBeGreaterThan(0.44)
+      expect(flipped / SEEDS.length, `${kind} ${fault}`).toBeLessThan(0.56)
+    }
+  })
+
+  it('lies each way round in generated runs, good and faulty alike', () => {
+    const tally: Record<'good' | 'faulty', [number, number]> = { good: [0, 0], faulty: [0, 0] }
+    for (const seed of SEEDS.slice(0, 1500)) for (const s of generateRun(seed, 8)) {
+      if (!POLAR[s.kind]) { expect(lookOf(s).flipped).toBe(false); continue }
+      tally[s.fault === 'good' ? 'good' : 'faulty'][lookOf(s).flipped ? 1 : 0] += 1
+    }
+    for (const [which, [plain, flipped]] of Object.entries(tally)) {
+      expect(flipped / (plain + flipped), which).toBeGreaterThan(0.44)
+      expect(flipped / (plain + flipped), which).toBeLessThan(0.56)
+    }
+  })
+
+  it('lists the leads left to right as the part lies', () => {
+    for (const kind of KINDS) {
+      expect(leadOrder({ kind, flipped: false })).toEqual(LEADS[kind])
+      expect(leadOrder({ kind, flipped: true })).toEqual([...LEADS[kind]].reverse())
     }
   })
 })

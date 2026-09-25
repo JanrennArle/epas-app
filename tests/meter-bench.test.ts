@@ -1,5 +1,5 @@
 import {
-  UNIT_SCALE, bestDisplay, checkReading, complete, dischargeSample, evidenceOf, newRun, observe, scoreRun,
+  UNIT_SCALE, bestDisplay, checkReading, complete, dischargeSample, evidenceOf, newRun, observe, parseReading, scoreRun,
   setAnswer, suitableFns,
 } from '../src/lib/bench'
 import type { Run, TypedReading, Unit } from '../src/lib/bench'
@@ -142,5 +142,35 @@ describe('blind strategies score badly', () => {
         if (typed) expect(checkReading(s, run.logs[s.id]!, typed), `${s.kind} ${s.nominal}`).toBe(false)
       }
     }
+  })
+})
+
+describe('parsing a typed reading', () => {
+  const ok = (text: string, unit: Unit) => parseReading(text, unit).reading
+  it('takes a point or a comma as the decimal separator', () => {
+    expect(ok('4.63', 'kΩ')).toEqual({ overRange: false, value: 4.63, unit: 'kΩ' })
+    expect(ok('4,63', 'kΩ')).toEqual({ overRange: false, value: 4.63, unit: 'kΩ' })
+    expect(ok(' 0.568 ', 'V')).toEqual({ overRange: false, value: 0.568, unit: 'V' })
+    expect(ok('.5', 'µF')).toEqual({ overRange: false, value: 0.5, unit: 'µF' })
+    expect(ok('4.', 'kΩ')).toEqual({ overRange: false, value: 4, unit: 'kΩ' })
+    expect(ok('12', 'Ω')).toEqual({ overRange: false, value: 12, unit: 'Ω' })
+  })
+  it('rejects anything but a plain decimal', () => {
+    for (const text of ['0x1F', '1e3', '1E3', '4.63k', '4.63 k', '4.6.3', '4,6,3', '+4.6', 'Infinity', 'NaN', '1_000', '-', '.', '4 63', '０.5']) {
+      expect(parseReading(text, 'kΩ'), text).toEqual({ reading: null, issue: 'format' })
+    }
+  })
+  it('allows a minus sign only on a volts reading', () => {
+    expect(ok('-12.4', 'V')).toEqual({ overRange: false, value: -12.4, unit: 'V' })
+    expect(ok('-150', 'mV')).toEqual({ overRange: false, value: -150, unit: 'mV' })
+    for (const unit of ['Ω', 'kΩ', 'MΩ', 'pF', 'nF', 'µF'] as const) {
+      expect(parseReading('-4.7', unit), unit).toEqual({ reading: null, issue: 'negative' })
+    }
+  })
+  it('needs a number and a unit', () => {
+    expect(parseReading('', 'kΩ')).toEqual({ reading: null, issue: 'empty' })
+    expect(parseReading('   ', 'kΩ')).toEqual({ reading: null, issue: 'empty' })
+    expect(parseReading('4.7', null)).toEqual({ reading: null, issue: 'no-unit' })
+    expect(parseReading('-4.7', null)).toEqual({ reading: null, issue: 'no-unit' })
   })
 })

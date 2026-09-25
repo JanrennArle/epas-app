@@ -3,7 +3,8 @@ import { buildGeometry, triangleCount } from '../src/interactives/workbench/shap
 import { PART_FINISHES } from '../src/interactives/workbench/materials'
 import { CABLE, METER_SHAPES } from '../src/interactives/meter/model'
 import { buildPart } from '../src/interactives/meter/parts'
-import { CONDITIONS, KINDS, VALUES, VARIANTS, lookOf, makeSample, variantAllowed } from '../src/lib/samples'
+import { CONDITIONS, KINDS, LEADS, POLAR, VALUES, VARIANTS, leadOrder, lookOf, makeSample, variantAllowed } from '../src/lib/samples'
+import type { PartLook } from '../src/lib/samples'
 import { initialMeter } from '../src/lib/meterInput'
 import { FlatMeter } from '../src/interactives/meter/FlatMeter'
 import { createElement } from 'react'
@@ -64,16 +65,63 @@ describe('multimeter models', () => {
       for (const d of drawings) expect(d, `${kind} ${variant}`).toBe(drawings[0])
     }
   })
-  it('gives every part both its leads, each ending on or beside the mat', () => {
-    for (const kind of KINDS) for (const variant of VARIANTS[kind]) {
-      const nominal = VALUES[kind].find(v => variantAllowed(kind, v, variant))!
-      const model = buildPart(lookOf(makeSample('S1', { kind, nominal, variant, fault: 'good' }, 1)))
-      const ends = Object.values(model.leadEnds)
-      expect(ends.length, `${kind} ${variant}`).toBe(2)
-      // The first lead lies toward -x and the second toward +x, as the scene's clips expect.
-      expect(ends[0]![0], `${kind} ${variant}`).toBeLessThan(0)
-      expect(ends[1]![0], `${kind} ${variant}`).toBeGreaterThan(0)
+  /** Every kind and variant, each way round it can lie. */
+  const everyLook = (): PartLook[] => KINDS.flatMap(kind => VARIANTS[kind].flatMap(variant => {
+    const nominal = VALUES[kind].find(v => variantAllowed(kind, v, variant))!
+    const look = lookOf(makeSample('S1', { kind, nominal, variant, fault: 'good' }, 1))
+    return POLAR[kind] ? [{ ...look, flipped: false }, { ...look, flipped: true }] : [look]
+  }))
+  const flat = (look: PartLook) => renderToStaticMarkup(createElement(FlatMeter, {
+    meter: initialMeter(), shown: { text: '', unit: '', overload: false, beep: false, glow: false, unstable: false, settled: true }, look, armed: null, onPick: () => {},
+  }))
+
+  it('puts each lead where its label says, in the model and in the flat view', () => {
+    for (const look of everyLook()) {
+      const name = `${look.kind} ${look.variant}${look.flipped ? ' flipped' : ''}`
+      const [left, right] = leadOrder(look)
+      const model = buildPart(look)
+      expect(Object.keys(model.leadEnds).sort(), name).toEqual([left, right].sort())
+      // Lead 1 is the left lead in 3D ...
+      expect(model.leadEnds[left!]![0], name).toBeLessThan(0)
+      expect(model.leadEnds[right!]![0], name).toBeGreaterThan(0)
+      // ... and in the flat view, where each lead's tap target and its label sit together.
+      const ends = [...flat(look).matchAll(/data-pick="lead:(\w+)"><circle cx="([\d.]+)"[^]*?>(Lead \d)<\/text>/g)]
+        .map(m => ({ lead: m[1], x: Number(m[2]), label: m[3] }))
+      expect(ends.map(e => [e.lead, e.label]), name).toEqual([[left, 'Lead 1'], [right, 'Lead 2']])
+      expect(ends[0]!.x, name).toBeLessThan(200)
+      expect(ends[1]!.x, name).toBeGreaterThan(200)
     }
+  })
+  it('moves the band, stripe or longer leg when a polar part lies the other way round', () => {
+    for (const look of everyLook().filter(l => POLAR[l.kind] && !l.flipped)) {
+      const other = { ...look, flipped: true }
+      expect(JSON.stringify(buildPart(other)), look.kind).not.toBe(JSON.stringify(buildPart(look)))
+      expect(flat(other), look.kind).not.toBe(flat(look))
+    }
+  })
+  it('draws the polarity marking on the side of the lead it marks', () => {
+    for (const look of everyLook().filter(l => POLAR[l.kind])) {
+      const name = `${look.kind} ${look.variant}${look.flipped ? ' flipped' : ''}`
+      // The band, the stripe and the anvil all mark the second lead in LEADS: the cathode or the minus.
+      const marked = LEADS[look.kind][1]!
+      const side = Math.sign(buildPart(look).leadEnds[marked]![0])
+      const model = buildPart(look)
+      const marks = [
+        ...model.shapes.filter(x => x.polarity).map(x => x.inst.position?.[0] ?? 0),
+        ...model.prints.filter(p => p.polarity).map(p => Math.sin(p.rotation?.[1] ?? 0)),
+      ]
+      expect(marks.length, name).toBe(1)
+      expect(Math.sign(marks[0]!), name).toBe(side)
+      const drawn = [...flat(look).matchAll(/<rect x="([\d.-]+)"[^>]*width="([\d.]+)"[^>]*data-polarity=""/g)]
+      expect(drawn.length, name).toBe(1)
+      expect(Math.sign(Number(drawn[0]![1]) + Number(drawn[0]![2]) / 2 - 200), name).toBe(side)
+    }
+  })
+  it('never names a lead by its polarity', () => {
+    // The words a student reads (text nodes and titles), not the pick ids underneath.
+    const words = (markup: string) => [...markup.matchAll(/>([^<]+)</g)].map(m => m[1]).join(' ')
+    for (const look of everyLook()) expect(words(flat(look)), look.kind).not.toMatch(/Anode|Cathode|[+-] lead/i)
+    expect(readFileSync('src/interactives/meter/ControlList.tsx', 'utf8')).not.toMatch(/'(Anode|Cathode|[+-] lead)'/)
   })
   it('keeps the part builder and the flat view blind to the fault', () => {
     for (const file of ['src/interactives/meter/parts.ts', 'src/interactives/meter/FlatMeter.tsx']) {

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { DIAL } from '../../lib/meter'
 import type { DialPosition, MeterFn, MeterState } from '../../lib/meter'
 import { JACKS } from '../../lib/meterInput'
-import { FAMILY_OF, LEADS } from '../../lib/samples'
+import { FAMILY_OF } from '../../lib/samples'
 import type { PartKind } from '../../lib/samples'
 
 const SECTIONS: { fn: MeterFn; label: string }[] = [
@@ -32,13 +32,13 @@ export function positionName(d: DialPosition): string {
 
 export const JACK_LABEL: Record<string, string> = { COM: 'COM', VOhm: 'VΩ', mA: 'mA', '20A': '20A' }
 
-/** What each lead is called: the names the part's own markings justify. */
-export function leadLabel(kind: PartKind, lead: string): string {
-  if (lead === 'plus') return '+ lead'
-  if (lead === 'minus') return '- lead'
-  if (lead === 'anode') return 'Anode'
-  if (lead === 'cathode') return 'Cathode'
-  return (LEADS[kind] as readonly string[]).indexOf(lead) === 1 ? 'Lead 2' : 'Lead 1'
+/**
+ * What each lead is called: its place, left to right as the part lies (leadOrder), never
+ * its polarity. Naming the anode or the minus lead would read the band, the stripe or the
+ * longer leg for the student, which is the skill a graded run asks for.
+ */
+export function leadLabel(order: readonly string[], lead: string): string {
+  return order.indexOf(lead) === 1 ? 'Lead 2' : 'Lead 1'
 }
 
 const PROBE_NAME = { red: 'Red', black: 'Black' } as const
@@ -59,16 +59,18 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * Every control of the 3D meter as a button, emitting the same pick ids the scene
- * does. It is the keyboard and screen-reader path, and the whole of the simple view.
+ * Every control of the meter as a button, emitting the same pick ids the 3D scene and
+ * the flat view do. It sits beside both views and is the keyboard and screen-reader path.
  */
-export function ControlList({ meter, kind, onPicks, onDischarge }: {
+export function ControlList({ meter, kind, leads: order, onPicks, onDischarge }: {
   meter: MeterState
   kind: PartKind | null
+  /** The part's leads left to right as it lies (leadOrder). */
+  leads: readonly string[]
   onPicks: (ids: string[]) => void
   onDischarge: () => void
 }) {
-  const leads = kind ? LEADS[kind] : []
+  const leads = kind ? order : []
   const capacitor = kind !== null && FAMILY_OF[kind] === 'capacitor'
   return (
     <div className="sign" style={{ display: 'grid', gap: 14 }} aria-label="Meter controls" role="region">
@@ -121,10 +123,10 @@ export function ControlList({ meter, kind, onPicks, onDischarge }: {
                 type="button"
                 className="wb-chip"
                 aria-pressed={on}
-                aria-label={`${PROBE_NAME[p]} probe on ${leadLabel(kind, lead)}`}
+                aria-label={`${PROBE_NAME[p]} probe on ${leadLabel(order, lead)}`}
                 onClick={() => onPicks(picks)}
               >
-                {leadLabel(kind, lead)}
+                {leadLabel(order, lead)}
               </button>
             )
           })}
