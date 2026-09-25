@@ -145,6 +145,7 @@ The old five-part multimeter trainer is retired; `MultimeterTrainer.tsx`, `src/l
 **Deferred minors, none a scoring or safety defect:**
 
 - Spec correction 1 (Task 1) was paraphrased in the task report rather than quoted literally; all the facts it corrected are present in the spec itself.
+- Task 4's report misstated some line counts and test labels. Cosmetic, in a report only; no code is affected.
 - `goodValue`'s fallback (`nominal * (1 + tolerance / 2)`) could in theory land on the same displayed count as the marked value if none of its 64 tries clears the best-range check (Task 2). No collision was found across every kind, value and variant; revisit if the tolerance table ever changes.
 - The hFE hint is preceded by the "plug in" hint when the jacks are still empty, and the Cx-range hint can tell a student to "try a lower range" when a slot is empty (Task 5).
 - Task 7's first review found: the colour guard hardcodes the light-mode danger hex and does not check dark mode or the flat view's own hex constants; the lead-order test reads `leadEnds` by insertion order rather than by an explicit key; a stale comment remains in `ControlList.tsx`; `MeterLab.tsx` is 517 lines and holds the run lifecycle with no automated test.
