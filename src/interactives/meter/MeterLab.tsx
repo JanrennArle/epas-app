@@ -16,6 +16,7 @@ import {
 import type { Fault, PartKind, Sample, SampleSpec } from '../../lib/samples'
 import { recordSim } from '../../lib/store'
 import type { InteractiveProps } from '../types'
+import { AnalogMode } from './AnalogMode'
 import { AnswerPanel, EMPTY_DRAFT } from './AnswerPanel'
 import type { Draft } from './AnswerPanel'
 import { ControlList, JACK_LABEL, positionName } from './ControlList'
@@ -25,14 +26,14 @@ import type { MeterSceneState } from './scene'
 
 const Scene3D = lazy(() => import('./Scene3D'))
 
-type Mode = 'free' | 'practice' | 'test'
-const MODE_LABEL: Record<Mode, string> = { free: 'Free look', practice: 'Practice', test: 'Test the parts' }
+type Mode = 'free' | 'practice' | 'test' | 'analog'
+const MODE_LABEL: Record<Mode, string> = { free: 'Free look', practice: 'Practice', test: 'Test the parts', analog: 'Read the analog meter' }
 
 /** Which modes a lesson preset shows: Free look alone, a graded run alone, or all of them in Labs. */
 function modesFor(preset: unknown): Mode[] {
   if (preset === 'identify') return ['free']
   if (preset === 'test') return ['test']
-  return ['free', 'practice', 'test']
+  return ['free', 'practice', 'test', 'analog']
 }
 /** A lesson's graded run is 5 samples; the Labs run is 8. */
 const sizeFor = (preset: unknown): 5 | 8 => (preset === 'test' ? 5 : 8)
@@ -379,156 +380,165 @@ function Lab({ moduleId, config, onEvent }: InteractiveProps) {
             ))}
           </div>
         ) : <span className="label">{MODE_LABEL[mode]}</span>}
-        <button type="button" className="wb-link" onClick={() => switchView(!simple)}>
-          {simple ? 'Try 3D' : 'Use simple view'}
-        </button>
-      </div>
-
-      <div className="callout callout--safety" role="note" style={{ margin: 0, maxWidth: 'none' }}>
-        <strong><Warning weight="fill" aria-hidden />Safety</strong>
-        {SAFETY_TEXT}
-      </div>
-
-      <div className="workbench">
-        {simple ? (
-          <div className="wb-view" style={{ aspectRatio: 'auto' }}>
-            <FlatMeter meter={meter} shown={shown} look={look} armed={input.armed} onPick={id => pick([id])} />
-          </div>
-        ) : (
-          <div className="wb-view" style={{ aspectRatio: 'auto', height: 'min(76vh, 660px, 130vw)', minHeight: 380 }}>
-            <Suspense fallback={<p className="wb-loading">Loading the 3D view</p>}>
-              <SceneBoundary onFail={() => switchView(true)}>
-                <Scene3D look={look} state={sceneState} onPick={id => pick([id])} onFail={() => switchView(true)} resetSignal={resetSignal} focusSignal={focusSignal} />
-              </SceneBoundary>
-            </Suspense>
-            <button type="button" className="plate plate--quiet wb-reset" aria-label="Reset view" onClick={() => setResetSignal(n => n + 1)}>
-              <ArrowCounterClockwise weight="bold" aria-hidden /><span className="wb-reset-label">Reset view</span>
-            </button>
-            <button type="button" className="plate plate--quiet wb-reset" style={{ left: 8, right: 'auto', top: 'auto', bottom: 8 }} aria-label="Look at the part" onClick={() => setFocusSignal(n => n + 1)}>
-              <MagnifyingGlassPlus weight="bold" aria-hidden /><span className="wb-reset-label">Look at the part</span>
-            </button>
-          </div>
+        {mode !== 'analog' && (
+          <button type="button" className="wb-link" onClick={() => switchView(!simple)}>
+            {simple ? 'Try 3D' : 'Use simple view'}
+          </button>
         )}
+      </div>
 
-        <div className="wb-panel">
-          <Readout shown={shown} />
-          <div className="sign" style={{ display: 'grid', gap: 10 }}>
-            {mode === 'free' && (
-              info ? (
-                <div>
-                  <h3 className="label" style={{ fontSize: '1.2rem', color: 'var(--ink)', margin: '0 0 6px' }}>{info.name}</h3>
-                  <p style={{ margin: 0 }}>{info.text}</p>
-                  {info === CONTROL_INFO.dial && pos && (
-                    <p style={{ margin: '6px 0 0' }}>It is on {positionName(pos)} now.</p>
-                  )}
-                </div>
-              ) : (
-                <p style={{ margin: 0 }}>
-                  Tap any part of the meter to see what it is and what it is for. The dial, the jacks and the probes still work, so you can try them.
-                  {simple ? '' : ' Drag to turn the view, pinch or scroll to zoom.'}
-                </p>
-              )
-            )}
+      {/* The analog face is a reading exercise with no part and no probes, so the bench's
+          capacitor warning does not apply to it. It keeps its own state: leaving the mode
+          unmounts it, and an unfinished run leaves no record. */}
+      {mode === 'analog' ? <AnalogMode moduleId={moduleId} onEvent={onEvent} /> : (
+        <>
+          <div className="callout callout--safety" role="note" style={{ margin: 0, maxWidth: 'none' }}>
+            <strong><Warning weight="fill" aria-hidden />Safety</strong>
+            {SAFETY_TEXT}
+          </div>
 
-            {mode === 'practice' && (
-              <>
-                <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-                  <label style={{ display: 'grid', gap: 4 }}>
-                    <span className="label">Part</span>
-                    <select style={selectStyle} value={spec.kind} onChange={e => changeSpec(specFor(e.target.value as PartKind))}>
-                      {KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-                    </select>
-                  </label>
-                  {hasValues && (
-                    <label style={{ display: 'grid', gap: 4 }}>
-                      <span className="label">Value</span>
-                      <select
-                        style={selectStyle}
-                        value={String(spec.nominal)}
-                        onChange={e => {
-                          const nominal = Number(e.target.value)
-                          const variant = variantAllowed(spec.kind, nominal, spec.variant) ? spec.variant
-                            : VARIANTS[spec.kind].find(v => variantAllowed(spec.kind, nominal, v)) ?? spec.variant
-                          changeSpec({ ...spec, nominal, variant })
-                        }}
-                      >
-                        {values.map(v => <option key={v} value={String(v)}>{valueLabel(spec.kind, v)}</option>)}
-                      </select>
-                    </label>
-                  )}
-                  <label style={{ display: 'grid', gap: 4 }}>
-                    <span className="label">Type</span>
-                    <select style={selectStyle} value={spec.variant} onChange={e => changeSpec({ ...spec, variant: e.target.value })}>
-                      {variants.map(v => <option key={v} value={v}>{v}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: 'grid', gap: 4 }}>
-                    <span className="label">Condition</span>
-                    <select style={selectStyle} value={spec.fault} onChange={e => changeSpec({ ...spec, fault: e.target.value as Fault })}>
-                      {CONDITIONS[spec.kind].map(f => <option key={f} value={f}>{FAULT_LABEL[f]}</option>)}
-                    </select>
-                  </label>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, justifyContent: 'space-between' }}>
-                  <p aria-live="polite" style={{ margin: 0, minHeight: '3em' }}>
-                    {hints ? hintFor(meter, shown, onPart) : ''}
-                  </p>
-                  <button type="button" className="wb-link" aria-pressed={hints} onClick={() => setHints(h => !h)} style={{ flex: 'none' }}>
-                    {hints ? 'Hide hints' : 'Show hints'}
-                  </button>
-                </div>
-              </>
-            )}
-
-            {mode === 'test' && (test.submitted ? (
-              <RunResult run={test.run} result={test.submitted} onNewRun={startRun} />
+          <div className="workbench">
+            {simple ? (
+              <div className="wb-view" style={{ aspectRatio: 'auto' }}>
+                <FlatMeter meter={meter} shown={shown} look={look} armed={input.armed} onPick={id => pick([id])} />
+              </div>
             ) : (
-              <>
-                {restarted && (
-                  <p role="status" style={{ margin: 0, color: 'var(--caution)', fontWeight: 700 }}>
-                    The view changed, so the run started again with new parts.
+              <div className="wb-view" style={{ aspectRatio: 'auto', height: 'min(76vh, 660px, 130vw)', minHeight: 380 }}>
+                <Suspense fallback={<p className="wb-loading">Loading the 3D view</p>}>
+                  <SceneBoundary onFail={() => switchView(true)}>
+                    <Scene3D look={look} state={sceneState} onPick={id => pick([id])} onFail={() => switchView(true)} resetSignal={resetSignal} focusSignal={focusSignal} />
+                  </SceneBoundary>
+                </Suspense>
+                <button type="button" className="plate plate--quiet wb-reset" aria-label="Reset view" onClick={() => setResetSignal(n => n + 1)}>
+                  <ArrowCounterClockwise weight="bold" aria-hidden /><span className="wb-reset-label">Reset view</span>
+                </button>
+                <button type="button" className="plate plate--quiet wb-reset" style={{ left: 8, right: 'auto', top: 'auto', bottom: 8 }} aria-label="Look at the part" onClick={() => setFocusSignal(n => n + 1)}>
+                  <MagnifyingGlassPlus weight="bold" aria-hidden /><span className="wb-reset-label">Look at the part</span>
+                </button>
+              </div>
+            )}
+
+            <div className="wb-panel">
+              <Readout shown={shown} />
+              <div className="sign" style={{ display: 'grid', gap: 10 }}>
+                {mode === 'free' && (
+                  info ? (
+                    <div>
+                      <h3 className="label" style={{ fontSize: '1.2rem', color: 'var(--ink)', margin: '0 0 6px' }}>{info.name}</h3>
+                      <p style={{ margin: 0 }}>{info.text}</p>
+                      {info === CONTROL_INFO.dial && pos && (
+                        <p style={{ margin: '6px 0 0' }}>It is on {positionName(pos)} now.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <p style={{ margin: 0 }}>
+                      Tap any part of the meter to see what it is and what it is for. The dial, the jacks and the probes still work, so you can try them.
+                      {simple ? '' : ' Drag to turn the view, pinch or scroll to zoom.'}
+                    </p>
+                  )
+                )}
+
+                {mode === 'practice' && (
+                  <>
+                    <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+                      <label style={{ display: 'grid', gap: 4 }}>
+                        <span className="label">Part</span>
+                        <select style={selectStyle} value={spec.kind} onChange={e => changeSpec(specFor(e.target.value as PartKind))}>
+                          {KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+                        </select>
+                      </label>
+                      {hasValues && (
+                        <label style={{ display: 'grid', gap: 4 }}>
+                          <span className="label">Value</span>
+                          <select
+                            style={selectStyle}
+                            value={String(spec.nominal)}
+                            onChange={e => {
+                              const nominal = Number(e.target.value)
+                              const variant = variantAllowed(spec.kind, nominal, spec.variant) ? spec.variant
+                                : VARIANTS[spec.kind].find(v => variantAllowed(spec.kind, nominal, v)) ?? spec.variant
+                              changeSpec({ ...spec, nominal, variant })
+                            }}
+                          >
+                            {values.map(v => <option key={v} value={String(v)}>{valueLabel(spec.kind, v)}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      <label style={{ display: 'grid', gap: 4 }}>
+                        <span className="label">Type</span>
+                        <select style={selectStyle} value={spec.variant} onChange={e => changeSpec({ ...spec, variant: e.target.value })}>
+                          {variants.map(v => <option key={v} value={v}>{v}</option>)}
+                        </select>
+                      </label>
+                      <label style={{ display: 'grid', gap: 4 }}>
+                        <span className="label">Condition</span>
+                        <select style={selectStyle} value={spec.fault} onChange={e => changeSpec({ ...spec, fault: e.target.value as Fault })}>
+                          {CONDITIONS[spec.kind].map(f => <option key={f} value={f}>{FAULT_LABEL[f]}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, justifyContent: 'space-between' }}>
+                      <p aria-live="polite" style={{ margin: 0, minHeight: '3em' }}>
+                        {hints ? hintFor(meter, shown, onPart) : ''}
+                      </p>
+                      <button type="button" className="wb-link" aria-pressed={hints} onClick={() => setHints(h => !h)} style={{ flex: 'none' }}>
+                        {hints ? 'Hide hints' : 'Show hints'}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {mode === 'test' && (test.submitted ? (
+                  <RunResult run={test.run} result={test.submitted} onNewRun={startRun} />
+                ) : (
+                  <>
+                    {restarted && (
+                      <p role="status" style={{ margin: 0, color: 'var(--caution)', fontWeight: 700 }}>
+                        The view changed, so the run started again with new parts.
+                      </p>
+                    )}
+                    <p style={{ margin: 0 }}>
+                      Read each part&apos;s markings and measure it. Type the reading you took, then judge the part. Nothing is marked until you submit the run.
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+                      <h3 className="label" style={{ fontSize: '1.2rem', color: 'var(--ink)', margin: 0 }} aria-live="polite">
+                        {sampleName(testSample.id)} of {samples.length}
+                      </h3>
+                      <div className="wb-chips">
+                        <button type="button" className="wb-chip" disabled={test.current === 0} onClick={() => moveTo(test.current - 1)}>Previous</button>
+                        <button type="button" className="wb-chip" disabled={test.current >= samples.length - 1} onClick={() => moveTo(test.current + 1)}>Next</button>
+                      </div>
+                    </div>
+                    <AnswerPanel
+                      key={`${test.token}:${testSample.id}`}
+                      label={sampleName(testSample.id)}
+                      kind={testSample.kind}
+                      answer={currentAnswer}
+                      draft={test.drafts[testSample.id] ?? EMPTY_DRAFT}
+                      onDraft={draft}
+                      onAnswer={answer}
+                    />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', borderTop: '2px solid var(--line)', paddingTop: 10 }}>
+                      <p style={{ margin: 0 }} aria-live="polite">{answered} of {samples.length} answered</p>
+                      <button type="button" className="plate plate--primary" disabled={!complete(test.run)} onClick={submit}>Submit</button>
+                    </div>
+                  </>
+                ))}
+
+                {(input.armed || note) && (
+                  <p role="status" style={{ margin: 0, color: 'var(--ink-2)' }}>
+                    {input.armed ? ARMED_TEXT[input.armed] : note}
                   </p>
                 )}
-                <p style={{ margin: 0 }}>
-                  Read each part&apos;s markings and measure it. Type the reading you took, then judge the part. Nothing is marked until you submit the run.
+                <p className="sr-only">
+                  Black plug {meter.black.jack ? `in ${JACK_LABEL[meter.black.jack]}` : 'not plugged in'}. Red plug {meter.red.jack ? `in ${JACK_LABEL[meter.red.jack]}` : 'not plugged in'}.
                 </p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-                  <h3 className="label" style={{ fontSize: '1.2rem', color: 'var(--ink)', margin: 0 }} aria-live="polite">
-                    {sampleName(testSample.id)} of {samples.length}
-                  </h3>
-                  <div className="wb-chips">
-                    <button type="button" className="wb-chip" disabled={test.current === 0} onClick={() => moveTo(test.current - 1)}>Previous</button>
-                    <button type="button" className="wb-chip" disabled={test.current >= samples.length - 1} onClick={() => moveTo(test.current + 1)}>Next</button>
-                  </div>
-                </div>
-                <AnswerPanel
-                  key={`${test.token}:${testSample.id}`}
-                  label={sampleName(testSample.id)}
-                  kind={testSample.kind}
-                  answer={currentAnswer}
-                  draft={test.drafts[testSample.id] ?? EMPTY_DRAFT}
-                  onDraft={draft}
-                  onAnswer={answer}
-                />
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', borderTop: '2px solid var(--line)', paddingTop: 10 }}>
-                  <p style={{ margin: 0 }} aria-live="polite">{answered} of {samples.length} answered</p>
-                  <button type="button" className="plate plate--primary" disabled={!complete(test.run)} onClick={submit}>Submit</button>
-                </div>
-              </>
-            ))}
-
-            {(input.armed || note) && (
-              <p role="status" style={{ margin: 0, color: 'var(--ink-2)' }}>
-                {input.armed ? ARMED_TEXT[input.armed] : note}
-              </p>
-            )}
-            <p className="sr-only">
-              Black plug {meter.black.jack ? `in ${JACK_LABEL[meter.black.jack]}` : 'not plugged in'}. Red plug {meter.red.jack ? `in ${JACK_LABEL[meter.red.jack]}` : 'not plugged in'}.
-            </p>
+              </div>
+              <ControlList meter={meter} kind={sample.kind} leads={leadOrder(look)} onPicks={pick} onDischarge={discharge} />
+            </div>
           </div>
-          <ControlList meter={meter} kind={sample.kind} leads={leadOrder(look)} onPicks={pick} onDischarge={discharge} />
-        </div>
-      </div>
+        </>
+      )}
     </section>
   )
 }
