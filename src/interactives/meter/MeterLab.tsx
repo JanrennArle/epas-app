@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { ArrowCounterClockwise, MagnifyingGlassPlus, Warning } from '@phosphor-icons/react'
 import { CONTROL_INFO, PART_INFO, SAFETY_TEXT, infoFor } from '../../content/meter'
 import type { Info } from '../../content/meter'
-import { complete, deviceFor, dischargeSample, evidenceOf, newRun, observe, scoreRun, setAnswer } from '../../lib/bench'
+import { complete, deviceFor, dischargeSample, evidenceOf, newRun, observe, runStarted, scoreRun, setAnswer } from '../../lib/bench'
 import type { Answer, Run, RunResult as Result } from '../../lib/bench'
 import { dialPosition, probesOn, read } from '../../lib/meter'
 import type { Display, MeterState } from '../../lib/meter'
@@ -342,14 +342,17 @@ function Lab({ moduleId, config, onEvent }: InteractiveProps) {
    * The 3D and flat views show the same meter. In Free look and Practice switching keeps
    * the meter as it is (plugs, clips, dial) and only the camera starts over. In Test the
    * parts, switching by hand or by the fallback abandons an unsubmitted run and starts a
-   * fresh one, with no record, as the Workbench does.
+   * fresh one, with no record, as the Workbench does. The restart note only appears when
+   * something was actually lost: a run abandoned before the student took a reading or
+   * entered any answer is indistinguishable from one that just started.
    */
   function switchView(next: boolean) {
     setSimple(next)
     putInput({ armed: null })
     if (mode === 'test' && !test.submitted) {
+      const hadProgress = runStarted(test.run)
       startRun()
-      setRestarted(true)
+      if (hadProgress) setRestarted(true)
     }
   }
 

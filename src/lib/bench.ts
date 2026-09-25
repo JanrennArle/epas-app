@@ -63,7 +63,7 @@ export function newRun(samples: Sample[]): Run {
   }
 }
 
-const logOf = (run: Run, id: string): SampleLog => run.logs[id] ?? EMPTY_LOG
+export const logOf = (run: Run, id: string): SampleLog => run.logs[id] ?? EMPTY_LOG
 const sampleOf = (run: Run, id: string): Sample | undefined => run.samples.find(s => s.id === id)
 
 export function deviceFor(run: Run, id: string): Device | null {
@@ -95,6 +95,15 @@ export function observe(run: Run, id: string, m: MeterState, t: number): Run {
     shown: loggable && !seen ? [...log.shown, { dial: m.dial, text: shown.text, overload: shown.overload }] : log.shown,
   }
   return { ...run, logs: { ...run.logs, [id]: next } }
+}
+
+/** True once the student has done anything on this run worth not discarding silently: logged a display, or entered any part of an answer. */
+export function runStarted(run: Run): boolean {
+  return run.samples.some(s => {
+    const log = logOf(run, s.id)
+    const a = run.answers[s.id]
+    return log.shown.length > 0 || (!!a && (a.reading !== null || a.verdict !== null))
+  })
 }
 
 export function dischargeSample(run: Run, id: string): Run {
@@ -141,19 +150,34 @@ export function bestDisplay(s: Sample, fn: MeterFn): Shown {
   return over ?? { dial: ranges[0]?.id ?? 'off', text: '1', overload: true }
 }
 
+/** The typed reading is the best-range display of this one suitable function, and the student saw it. */
+function readingMatchesFn(s: Sample, log: SampleLog, typed: TypedReading, fn: MeterFn): boolean {
+  const best = bestDisplay(s, fn)
+  if (best.overload) return typed.overRange && log.shown.some(x => x.overload && dialPosition(x.dial)?.fn === fn)
+  if (typed.overRange) return false
+  const pos = dialPosition(best.dial)
+  if (!pos || !log.shown.some(x => x.dial === best.dial && x.text === best.text)) return false
+  if (DIMENSION[typed.unit] !== DIMENSION[pos.unit]) return false
+  const shownValue = Number(best.text) * pos.unitScale
+  return Math.abs(typed.value * UNIT_SCALE[typed.unit] - shownValue) <= pos.res * 0.5000001
+}
+
 /** The typed reading is the best display of a suitable function, and the student saw it. */
 export function checkReading(s: Sample, log: SampleLog, typed: TypedReading | null): boolean {
   if (!typed) return false
-  return suitableFns(s).some(fn => {
-    const best = bestDisplay(s, fn)
-    if (best.overload) return typed.overRange && log.shown.some(x => x.overload && dialPosition(x.dial)?.fn === fn)
-    if (typed.overRange) return false
-    const pos = dialPosition(best.dial)
-    if (!pos || !log.shown.some(x => x.dial === best.dial && x.text === best.text)) return false
-    if (DIMENSION[typed.unit] !== DIMENSION[pos.unit]) return false
-    const shownValue = Number(best.text) * pos.unitScale
-    return Math.abs(typed.value * UNIT_SCALE[typed.unit] - shownValue) <= pos.res * 0.5000001
-  })
+  return suitableFns(s).some(fn => readingMatchesFn(s, log, typed, fn))
+}
+
+/**
+ * Which suitable function the reading credit actually came from: the one the typed
+ * reading matched, when it was credited (a capacitor can be credited on capacitance or
+ * on Ω). Falls back to the first suitable function when nothing was typed or the
+ * reading was not credited, so a caller always has a function to describe.
+ */
+export function creditedFn(s: Sample, log: SampleLog, typed: TypedReading | null): MeterFn | null {
+  const suitable = suitableFns(s)
+  const hit = typed ? suitable.find(fn => readingMatchesFn(s, log, typed, fn)) : undefined
+  return hit ?? suitable[0] ?? null
 }
 
 export function complete(run: Run): boolean {

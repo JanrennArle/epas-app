@@ -212,6 +212,19 @@ export function read(m: MeterState, d: Device | null, t: number): Display {
   return BLANK
 }
 
+/**
+ * A plug is actually in the wrong jack for the function being measured: the
+ * black plug in something other than COM, or the red plug in mA or 20A
+ * while on V, ohms or diode. A plug in no jack at all (null) has simply not
+ * been plugged in yet, which is not a mistake. Stage 1 has no current
+ * measurement, so the DC current positions never record a jack mistake.
+ */
+function wrongJack(m: MeterState, pos: DialPosition): boolean {
+  if (pos.fn === 'dca') return false
+  if (m.black.jack !== null && m.black.jack !== 'COM') return true
+  return m.red.jack === 'mA' || m.red.jack === '20A'
+}
+
 export function mistakes(m: MeterState, d: Device | null): MeterMistake[] {
   const pos = dialPosition(m.dial)
   if (!m.power || !pos || !d || pos.fn === 'off' || pos.fn === 'hfe') return []
@@ -219,7 +232,7 @@ export function mistakes(m: MeterState, d: Device | null): MeterMistake[] {
     return m.cx && Math.abs(slotPath(d).volts) > CHARGE_THRESHOLD ? ['charged-measure'] : []
   }
   if (m.cx || !probesOn(m, d)) return []
-  if (!jacksRight(m, pos)) return ['wrong-jack']
+  if (wrongJack(m, pos)) return ['wrong-jack']
   if (pos.fn === 'ohm' && Math.abs(probePath(m, d).volts) > CHARGE_THRESHOLD) return ['charged-measure']
   return []
 }

@@ -216,7 +216,7 @@ The app's second WebGL surface (`src/interactives/meter/`, the `/labs/multimeter
 
 **Real object colours, not the safety token.** The red probe lead (`lead-red`, a deep crimson PVC, darker and bluer than `--danger`) and the red resistor colour band (`#C4262E` in the flat view's own palette) are painted parts, not warnings, and nothing else on the lab is drawn in their hue. `tests/meter-models.test.ts` checks every part finish shared with the Workbench, but the red LED, for hue distance from the safety red.
 
-**The analog scale's AC ink.** The YX-360TRn-style analog face draws its AC V scale in a dark orange (`#B5651D`) rather than the real meter's red, because `--danger` is reserved for safety hazards, and the face's own drawn legend says so.
+**The analog scale's AC ink.** The YX-360TRn-style analog face draws its AC V scale in a dark orange (`#9A5619`, 4.8:1 against the cream plate) rather than the real meter's red, because `--danger` is reserved for safety hazards, and the face's own drawn legend says so.
 
 **Results in `--pass` and `--caution`, never `--danger`.** Test the parts and the analog mode mark a right answer `--pass` and a wrong one `--caution` plus text, the same rule as quiz feedback everywhere else in the app.
 

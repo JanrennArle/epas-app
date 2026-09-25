@@ -1,6 +1,6 @@
 import {
-  UNIT_SCALE, bestDisplay, checkReading, complete, dischargeSample, evidenceOf, newRun, observe, parseReading, scoreRun,
-  setAnswer, suitableFns,
+  UNIT_SCALE, bestDisplay, checkReading, complete, creditedFn, dischargeSample, evidenceOf, logOf, newRun, observe, parseReading,
+  runStarted, scoreRun, setAnswer, suitableFns,
 } from '../src/lib/bench'
 import type { Run, TypedReading, Unit } from '../src/lib/bench'
 import { DIAL, dialPosition } from '../src/lib/meter'
@@ -60,6 +60,13 @@ describe('reading check', () => {
     expect(run.logs.S1!.shown).toEqual([])
     expect(run.logs.S1!.mistakes).toEqual(['wrong-jack'])
   })
+  it('records no mistake when the student clips onto the part before plugging the leads in', () => {
+    const clippedOnly: MeterState = { power: true, dial: 'ohm-20k', red: { jack: null, clip: 'a' }, black: { jack: null, clip: 'b' }, cx: false }
+    let run = observe(newRun([r4k7]), 'S1', clippedOnly, 0)
+    expect(run.logs.S1!.mistakes).toEqual([])
+    run = observe(run, 'S1', meter('ohm-20k', 'a', 'b'), 0)
+    expect(run.logs.S1!.mistakes).toEqual([])
+  })
   it('does not log a charged capacitor until it is discharged', () => {
     const c = SEEDS.map(s => makeSample('S1', { kind: 'electrolytic', nominal: 100e-6, variant: '25V', fault: 'good' }, s)).find(x => x.charge > 0)!
     let run = observe(newRun([c]), 'S1', meter('cap-200u', null, null, true), 60)
@@ -67,6 +74,49 @@ describe('reading check', () => {
     expect(run.logs.S1!.mistakes).toEqual(['charged-measure'])
     run = observe(dischargeSample(run, 'S1'), 'S1', meter('cap-200u', null, null, true), 60)
     expect(run.logs.S1!.shown.length).toBe(1)
+  })
+})
+
+describe('run progress', () => {
+  const r4k7 = makeSample('S1', { kind: 'resistor', nominal: 4700, variant: '4-band', fault: 'good' }, 5)
+  it('is false for a freshly started run', () => {
+    expect(runStarted(newRun([r4k7]))).toBe(false)
+  })
+  it('is true once a display has been logged', () => {
+    const run = observe(newRun([r4k7]), 'S1', meter('ohm-20k', 'a', 'b'), 0)
+    expect(runStarted(run)).toBe(true)
+  })
+  it('is true once any part of an answer has been entered', () => {
+    const run = setAnswer(newRun([r4k7]), 'S1', { verdict: 'good' })
+    expect(runStarted(run)).toBe(true)
+  })
+})
+
+describe('reading credit', () => {
+  const c = SEEDS.map(s => makeSample('S1', { kind: 'electrolytic', nominal: 100e-6, variant: '25V', fault: 'good' }, s)).find(x => x.charge === 0)!
+  it('falls back to the first suitable function when nothing was measured', () => {
+    const run = newRun([c])
+    expect(creditedFn(c, logOf(run, 'S1'), null)).toBe(suitableFns(c)[0])
+  })
+  it('credits capacitance when the typed reading matches the cap display', () => {
+    let run = dischargeSample(newRun([c]), 'S1')
+    run = observe(run, 'S1', meter('cap-200u', null, null, true), 60)
+    const best = bestDisplay(c, 'cap')
+    const typed: TypedReading = { overRange: false, value: Number(best.text), unit: dialPosition(best.dial)!.unit as Unit }
+    const log = logOf(run, 'S1')
+    expect(checkReading(c, log, typed)).toBe(true)
+    expect(creditedFn(c, log, typed)).toBe('cap')
+  })
+  it('credits ohms, not capacitance, when only the (open) ohm reading was taken and matches', () => {
+    let run = dischargeSample(newRun([c]), 'S1')
+    const [a, b] = LEADS[c.kind]
+    // A good capacitor never settles a finite value on ohms; a discharged one still
+    // shows over range there, which is the reading a student can honestly credit.
+    run = observe(run, 'S1', meter('ohm-20M', a!, b!), 60)
+    const typed = { overRange: true } as const
+    const log = logOf(run, 'S1')
+    expect(checkReading(c, log, typed)).toBe(true)
+    expect(creditedFn(c, log, typed)).toBe('ohm')
   })
 })
 

@@ -49,6 +49,18 @@ describe('probes and jacks', () => {
   it('records no jack mistake while the probes are off the part', () => {
     expect(mistakes(on('ohm-20k', { red: { jack: 'mA', clip: null } }), device({ ohms: 1 }))).toEqual([])
   })
+  it('records no mistake for a plug not yet in any jack', () => {
+    const r = device({ ohms: 4700 })
+    expect(mistakes(on('ohm-20k', { red: { jack: null, clip: 'a' } }), r)).toEqual([])
+    expect(mistakes(on('ohm-20k', { black: { jack: null, clip: 'b' } }), r)).toEqual([])
+  })
+  it('records no mistake for the red plug correctly in VOhm while the dial sits on a current position', () => {
+    expect(mistakes(on('dca-20A'), device({ ohms: 4700 }))).toEqual([])
+  })
+  it('still records the mistake for the red plug in mA while on ohms', () => {
+    const m = on('ohm-20k', { red: { jack: 'mA', clip: 'a' } })
+    expect(mistakes(m, device({ ohms: 4700 }))).toEqual(['wrong-jack'])
+  })
   it('reads open with a probe unclipped or both on one lead', () => {
     expect(read(on('ohm-200', { red: { jack: 'VOhm', clip: null } }), device({ ohms: 10 }), 0).overload).toBe(true)
     expect(read(on('ohm-200', { red: { jack: 'VOhm', clip: 'b' } }), device({ ohms: 10 }), 0).overload).toBe(true)

@@ -18,7 +18,8 @@ const CY = 300
 const HALF_SPAN = 50
 
 const INK = '#1B1A17'
-const AC_INK = '#B5651D'
+/** 4.8:1 against CREAM (WCAG contrast), same hue as the original #B5651D, just darker. */
+const AC_INK = '#9A5619'
 const CREAM = '#F3ECD6'
 const CASE_DARK = '#26292C'
 
