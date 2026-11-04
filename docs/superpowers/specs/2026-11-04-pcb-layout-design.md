@@ -89,13 +89,13 @@ Pressing Check runs every rule below. Errors are listed as text and marked on th
 | Every connection in the netlist is made by copper | must hold |
 | No copper of one net within the clearance of another net's copper or pads (a short or near short) | clearance 0.5 mm |
 | Trace width | at least 1.0 mm; the app draws 1.5 mm by default, 2.0 mm on the power supply's high-current nets (rectifier to regulator, and the outputs) |
-| Pad size | annular ring at least 0.45 mm around each drill hole |
+| Pad size | annular ring at least 0.4 mm around each drill hole |
 | Copper and pads inside the board outline, at least 1.0 mm from the edge | must hold |
 | Parts inside the board outline and not overlapping each other | must hold |
 | Segments only at 0, 45 or 90 degrees | guaranteed by the editor; checked anyway |
 | A trace end that connects to nothing (a dangling stub) | warning only, does not fail the board |
 
-**Pads (my call, from the builder check):** a 0.6 mm ring on a 1.0 mm drill makes 2.2 mm pads, which on 2.54 mm pitch parts would sit 0.34 mm apart and fail the clearance rule on every board. So parts on 2.54 mm pitch (the 7805, transistors, LEDs) get oval pads 1.7 mm across the row and 2.4 mm along it, with a 0.8 mm drill, leaving 0.84 mm between neighbouring pins. All other parts get round 2.2 mm pads with a 1.0 mm drill (1.2 mm for the screw terminals). No trace passes between two pins of a 2.54 mm part. The teacher checks these against a first real etch (section 13).
+**Pads (my call, from the builder check):** a 0.6 mm ring on a 1.0 mm drill makes 2.2 mm pads, which on 2.54 mm pitch parts would sit 0.34 mm apart and fail the clearance rule on every board. So parts on 2.54 mm pitch (transistors, LEDs and the small radial capacitors) get oval pads 1.7 mm along the pin row and 2.4 mm across it, with a 0.8 mm drill, leaving 0.84 mm between neighbouring pins. The 7805 is the exception: a TO-220's legs need a 1.0 mm drill, and a 1.7 mm oval on that drill leaves only a 0.35 mm ring, so its pads are 1.8 mm along the row by 2.8 mm across it, leaving a 0.74 mm gap between pins and a 0.4 mm ring. All other parts get round 2.2 mm pads with a 1.0 mm drill (1.2 mm for the screw terminals). No trace passes between two pins of a 2.54 mm part. The teacher checks these against a first real etch (section 13).
 
 **Copper text (my call):** the code text is not a conductor, so it is exempt from the trace-width rule; its strokes are at least 0.6 mm and its corner zone must stay clear of other copper, which the check enforces.
 
