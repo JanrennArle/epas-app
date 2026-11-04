@@ -138,7 +138,7 @@ Values are my call from standard teaching circuits; the teacher reviews them. Ea
 
 **Regulated DC power supply, Task 1** (board 60 x 40 mm)
 - J1, transformer secondary in, 2-pin screw terminal (5.08 mm pitch, 1.2 mm drill)
-- D1 to D4, 1N4007 bridge (axial, 10.16 mm pitch, 1.0 mm drill)
+- D1 to D4, 1N4007 bridge (the diode-400 footprint: axial, 10.16 mm pitch, 1.0 mm drill, pads A and K, band at K)
 - C1, 1000 µF 25 V electrolytic (radial, 5.0 mm pitch)
 - C2, 0.33 µF ceramic (5.08 mm pitch), regulator input
 - U1, 7805 regulator (TO-220, 2.54 mm pitch, 1.0 mm drill, keep-out for the heatsink)

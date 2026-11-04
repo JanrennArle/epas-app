@@ -224,6 +224,22 @@ The app's second WebGL surface (`src/interactives/meter/`, the `/labs/multimeter
 
 ---
 
+## 12. PCB layout
+
+The third interactive surface after the two 3D labs, drawn in flat SVG (`src/interactives/pcb/`) with the `.pcb` scope in `src/index.css`, used on `/labs/pcb` alone.
+
+**Copper is a real object colour, not a token.** `--pcb-copper` is a copper orange (`#B4652C`, lightened to `#D98A4A` in dark mode), well away from `--danger` in hue, and the board, edge, silkscreen and hole colours are their own `--pcb-*` values. Red stays reserved for the lab's safety notes. The board is drawn from the component side, with the copper seen through it.
+
+**Rat lines show what is left, never how to do it.** An unmade connection is a thin dashed line in `--pcb-rat` between the nearest pads of two copper islands. It joins pads that still need joining and draws no route, no corner and no suggestion of where copper should go.
+
+**Check errors are `--caution`, warnings are quiet.** An error is a ring and a numbered badge in `--caution` at the place, with the same number in the list beside the board. A warning (a dangling trace end) is a dashed ring in `--ink-3`, so a board that passes does not look like it failed. After any edit the markers go dashed until the next Check.
+
+**The magnifier.** While a finger is down on the board, a 112 px round loupe sits above the fingertip, fixed to the viewport, showing the copper and a crosshair at the point the trace will land. It draws the copper without the error markers.
+
+**Touch.** Controls are at least 44 px. The board uses `touch-action: none`, so one finger routes or drags, two fingers pan and pinch, and a second finger during a drag cancels it.
+
+---
+
 ## Not canonized
 
 Service Mode's `.win--danger` red-framed hazard window and the `--sv-danger` token exist only for the physical-hazard framing inside the fault labs (a live/dangerous point flagged before a student touches it). They are not recorded here as a general "danger panel" component for future non-safety surfaces, because the only shipped use is a genuine safety callout inside a scoped world; promoting it to a reusable pattern would risk the same drift the base `--danger` rule already guards against (red creeping onto non-hazard content).
