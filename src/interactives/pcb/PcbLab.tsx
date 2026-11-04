@@ -1,0 +1,664 @@
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import {
+  ArrowCounterClockwise, ArrowsIn, ArrowClockwise, MagnifyingGlassMinus, MagnifyingGlassPlus, Trash, X,
+} from '@phosphor-icons/react'
+import { CIRCUITS, CIRCUIT_ORDER } from '../../content/pcb/circuits'
+import { applyEdit, emptyBoard, ratLines, remaining } from '../../lib/pcb'
+import type { Board, CircuitId, Placement, Pt } from '../../lib/pcb'
+import { checkBoard, nextAttempt, pcbEvidence } from '../../lib/pcbCheck'
+import type { CheckResult } from '../../lib/pcbCheck'
+import { initialGesture, step } from '../../lib/pcbGesture'
+import type { GestureAction, GestureEvent, GestureState } from '../../lib/pcbGesture'
+import {
+  beginRoute, commitLift, footprintOf, nearestCopper, originFor, partAt, partBox, placeCentred, planLift, rotateInPlace,
+} from '../../lib/pcbTouch'
+import type { Lift, Route } from '../../lib/pcbTouch'
+import { clearBoard, loadBoard, loadState, recordSim, saveBoard } from '../../lib/store'
+import { PlateButton } from '../../ui/board/Plate'
+import type { InteractiveProps } from '../types'
+import { BoardView } from './BoardView'
+import type { Marker, View } from './BoardView'
+import { PartTray } from './PartTray'
+
+type Mode = 'place' | 'route' | 'schematic'
+const MODES: { id: Mode; label: string }[] = [
+  { id: 'place', label: 'Place' },
+  { id: 'route', label: 'Route' },
+  { id: 'schematic', label: 'Schematic' },
+]
+
+/**
+ * How near copper a finger must land to start a route, in screen px: a 44 px
+ * target round the copper, whatever the zoom. At whole-board zoom on a phone
+ * a pad is 11 to 20 px across, smaller than a thumb, so the reach is what
+ * makes a trace startable; the nearest copper wins, and the route visibly
+ * starts from that pad's centre. The same reach picks a part to move or a
+ * trace to select.
+ */
+const START_PX = 22
+/**
+ * How near copper a lift must be to end the route there, in px. Much tighter
+ * than the start, because the magnifier shows the finger exactly where it is,
+ * and a loose end would capture corners meant to pass beside a pad.
+ */
+const LAND_PX = 8
+/** Undo keeps this many earlier boards. */
+const UNDO = 100
+/** Saves are at most this often, in ms. */
+const SAVE_MS = 1000
+
+type Drag =
+  | { kind: 'route'; route: Route; lift: Lift; finger: Pt }
+  | { kind: 'move'; ref: string; grab: Pt; centre: Pt }
+  | { kind: 'pan'; last: Pt }
+  | { kind: 'tray'; ref: string; centre: Pt | null }
+
+interface Checked {
+  result: CheckResult
+  /** The exact board the check ran on, so a later edit shows the list is out of date. */
+  board: Board
+}
+
+interface LabState {
+  id: CircuitId
+  board: Board
+  history: Board[]
+  mode: Mode
+  view: View | null
+  size: { w: number; h: number } | null
+  drag: Drag | null
+  route: Route | null
+  armed: string | null
+  selPart: string | null
+  selTrace: string | null
+  checked: Checked | null
+  focusErr: number | null
+  saveFailed: boolean
+  confirmClear: boolean
+  note: string | null
+}
+
+function boardFor(id: CircuitId): Board {
+  return loadBoard(id) ?? emptyBoard(id)
+}
+
+function fresh(id: CircuitId): LabState {
+  return {
+    id, board: boardFor(id), history: [], mode: 'place', view: null, size: null, drag: null, route: null,
+    armed: null, selPart: null, selTrace: null, checked: null, focusErr: null, saveFailed: false, confirmClear: false, note: null,
+  }
+}
+
+/** The whole board in view, with a little margin round it. */
+function fit(id: CircuitId, w: number, h: number): View {
+  const c = CIRCUITS[id]
+  const margin = 3
+  const s = Math.min(w / (c.board.w + 2 * margin), h / (c.board.h + 2 * margin))
+  return { s, tx: (w - c.board.w * s) / 2, ty: (h - c.board.h * s) / 2 }
+}
+
+let traceCount = 0
+function newTraceId(b: Board): string {
+  let id = ''
+  do id = `t${Date.now().toString(36)}${(traceCount++).toString(36)}`
+  while (b.traces.some(t => t.id === id))
+  return id
+}
+
+/** The parts of a board a save keeps, in a fixed form. */
+function canon(b: Board): string {
+  return JSON.stringify([
+    b.placements.map(p => [p.ref, p.at.x, p.at.y, p.rot]),
+    b.traces.map(t => [t.id, t.width, t.points.map(q => [q.x, q.y])]),
+  ])
+}
+
+/** True when the saved copy reads back as this board: a full or blocked storage drops the write silently. */
+function savedAs(b: Board): boolean {
+  const back = loadBoard(b.circuit)
+  return !!back && canon(back) === canon(b)
+}
+
+export function PcbLab({ onEvent }: InteractiveProps) {
+  const [initial] = useState(() => fresh('starter'))
+  const st = useRef<LabState>(initial)
+  const [, render] = useReducer((n: number) => n + 1, 0)
+  const gesture = useRef<GestureState>(initialGesture())
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  const save = useRef<{ timer: number | null; last: number; dirty: boolean }>({ timer: null, last: 0, dirty: false })
+
+  function set(patch: Partial<LabState>) {
+    st.current = { ...st.current, ...patch }
+    render()
+  }
+
+  function flush() {
+    const sv = save.current
+    if (sv.timer !== null) {
+      window.clearTimeout(sv.timer)
+      sv.timer = null
+    }
+    if (!sv.dirty) return
+    const b = st.current.board
+    saveBoard(b)
+    sv.dirty = false
+    sv.last = Date.now()
+    const ok = savedAs(b)
+    if (ok !== !st.current.saveFailed) set({ saveFailed: !ok })
+  }
+
+  function scheduleSave() {
+    const sv = save.current
+    sv.dirty = true
+    if (sv.timer !== null) return
+    const wait = Math.max(0, SAVE_MS - (Date.now() - sv.last))
+    sv.timer = window.setTimeout(flush, wait)
+  }
+
+  // Save on leaving: unmounting, the tab going to the background, or the page closing.
+  useEffect(() => {
+    const hide = () => { if (document.visibilityState === 'hidden') flush() }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', hide)
+      flush()
+    }
+    // flush reads everything through refs, so the listeners never go stale.
+  }, [])
+
+  /** Replaces the board with an edited one: one undo step, a save soon. */
+  function commit(next: Board, patch: Partial<LabState> = {}) {
+    const s = st.current
+    if (next === s.board) {
+      set(patch)
+      return
+    }
+    set({ board: next, history: [...s.history, s.board].slice(-UNDO), note: null, ...patch })
+    scheduleSave()
+  }
+
+  function undo() {
+    const s = st.current
+    const prev = s.history[s.history.length - 1]
+    if (!prev) return
+    // A route in progress carries on from its trace's last corner, if that trace survived.
+    let route: Route | null = null
+    if (s.route?.traceId) {
+      const t = prev.traces.find(x => x.id === s.route?.traceId)
+      const last = t?.points[t.points.length - 1]
+      if (t && last) route = { ...s.route, anchor: last }
+    }
+    set({
+      board: prev, history: s.history.slice(0, -1), route, drag: null, note: null,
+      selPart: prev.placements.some(p => p.ref === s.selPart) ? s.selPart : null,
+      selTrace: prev.traces.some(t => t.id === s.selTrace) ? s.selTrace : null,
+    })
+    scheduleSave()
+  }
+
+  function switchCircuit(id: CircuitId) {
+    if (id === st.current.id) return
+    flush()
+    const size = st.current.size
+    const next = fresh(id)
+    gesture.current = initialGesture()
+    st.current = { ...next, mode: st.current.mode, size, view: size ? fit(id, size.w, size.h) : null }
+    render()
+  }
+
+  function switchMode(mode: Mode) {
+    gesture.current = initialGesture()
+    set({ mode, drag: null, route: null, armed: null, selPart: null, selTrace: null })
+  }
+
+  // ---- the view --------------------------------------------------------------
+
+  function clampView(v: View): View {
+    const s = st.current
+    const size = s.size
+    if (!size) return v
+    const base = fit(s.id, size.w, size.h)
+    const c = CIRCUITS[s.id].board
+    const sc = Math.min(Math.max(v.s, base.s * 0.6), Math.max(base.s * 10, 60))
+    const keep = 40
+    return {
+      s: sc,
+      tx: Math.min(size.w - keep, Math.max(keep - c.w * sc, v.tx)),
+      ty: Math.min(size.h - keep, Math.max(keep - c.h * sc, v.ty)),
+    }
+  }
+
+  function zoomAbout(v: View, k: number, about: Pt): View {
+    const target = clampView({ ...v, s: v.s * k })
+    const kk = target.s / v.s
+    return clampView({ s: target.s, tx: about.x - kk * (about.x - v.tx), ty: about.y - kk * (about.y - v.ty) })
+  }
+
+  function onSize(w: number, h: number) {
+    const s = st.current
+    if (w <= 0 || h <= 0) return
+    if (s.size && Math.abs(s.size.w - w) < 1 && Math.abs(s.size.h - h) < 1) return
+    set({ size: { w, h }, view: fit(s.id, w, h) })
+  }
+
+  function onWheel(p: Pt, deltaY: number) {
+    const v = st.current.view
+    if (!v) return
+    set({ view: zoomAbout(v, Math.exp(-deltaY * 0.0015), p) })
+  }
+
+  function zoomBy(k: number) {
+    const s = st.current
+    if (!s.view || !s.size) return
+    set({ view: zoomAbout(s.view, k, { x: s.size.w / 2, y: s.size.h / 2 }) })
+  }
+
+  function toWorld(p: Pt): Pt {
+    const v = st.current.view ?? { s: 1, tx: 0, ty: 0 }
+    return { x: (p.x - v.tx) / v.s, y: (p.y - v.ty) / v.s }
+  }
+  const px = (n: number): number => n / (st.current.view?.s ?? 1)
+
+  // ---- pointers on the board -------------------------------------------------
+
+  function onPointer(e: GestureEvent) {
+    const r = step(gesture.current, e)
+    gesture.current = r.state
+    act(r.action)
+    // Anything that stops a single-finger drag (a second finger, a cancel)
+    // throws its preview away. The route keeps the corners already laid.
+    const drag = st.current.drag
+    if (drag && drag.kind !== 'tray' && r.state.kind !== 'drag') set({ drag: null })
+  }
+
+  function act(a: GestureAction) {
+    const s = st.current
+    if (a.kind === 'none') return
+    if (a.kind === 'panzoom') {
+      if (!s.view) return
+      const panned = { ...s.view, tx: s.view.tx + a.dx, ty: s.view.ty + a.dy }
+      set({ view: zoomAbout(panned, a.scale, a.about), drag: null })
+      return
+    }
+    if (a.kind === 'tap') {
+      tap(toWorld(a.p))
+      return
+    }
+    // A segment: the first one decides what the drag is.
+    let drag = s.drag
+    if (!drag) {
+      drag = startDrag(a.from)
+      if (!drag) return
+    }
+    const w = toWorld(a.to)
+    if (drag.kind === 'pan') {
+      if (!s.view) return
+      set({ view: clampView({ ...s.view, tx: s.view.tx + a.to.x - drag.last.x, ty: s.view.ty + a.to.y - drag.last.y }), drag: a.final ? null : { kind: 'pan', last: a.to } })
+      return
+    }
+    if (drag.kind === 'route') {
+      const lift = planLift(s.board, drag.route, w, px(LAND_PX))
+      if (!a.final) {
+        set({ drag: { ...drag, lift, finger: a.to } })
+        return
+      }
+      const done = commitLift(s.board, drag.route, lift, newTraceId(s.board))
+      commit(done.board, { drag: null, route: done.route, selTrace: null })
+      return
+    }
+    if (drag.kind === 'move') {
+      const centre = { x: w.x - drag.grab.x, y: w.y - drag.grab.y }
+      if (!a.final) {
+        set({ drag: { ...drag, centre } })
+        return
+      }
+      commit(placeCentred(s.board, drag.ref, centre), { drag: null, selPart: drag.ref })
+    }
+  }
+
+  function startDrag(from: Pt): Drag | null {
+    const s = st.current
+    const w0 = toWorld(from)
+    if (s.mode === 'place') {
+      const ref = partAt(s.board, w0, px(START_PX) / 2)
+      const pl = ref ? s.board.placements.find(p => p.ref === ref) : undefined
+      const fp = ref ? footprintOf(s.board, ref) : undefined
+      if (ref && pl && fp) {
+        const b = partBox(fp, pl.at, pl.rot)
+        const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
+        set({ selPart: ref, armed: null })
+        return { kind: 'move', ref, grab: { x: w0.x - c.x, y: w0.y - c.y }, centre: c }
+      }
+    } else if (s.mode === 'route') {
+      const route = beginRoute(s.board, w0, px(START_PX), s.route)
+      if (route) return { kind: 'route', route, lift: { points: [], ends: null }, finger: from }
+    }
+    return { kind: 'pan', last: from }
+  }
+
+  function tap(w: Pt) {
+    const s = st.current
+    if (s.mode === 'place') {
+      if (s.armed) {
+        const ref = s.armed
+        commit(placeCentred(s.board, ref, w), { armed: null, selPart: ref })
+        return
+      }
+      set({ selPart: partAt(s.board, w, px(START_PX) / 2) })
+      return
+    }
+    if (s.mode === 'route') {
+      // A tap selects the trace under it. Anywhere else it puts the route down.
+      const hit = nearestCopper(s.board, w, px(START_PX) / 2)
+      const t = hit?.kind === 'trace' ? hit.id : null
+      set({ selTrace: t, route: t ? s.route : null })
+    }
+  }
+
+  // ---- dragging out of the tray ----------------------------------------------
+
+  function trayPoint(client: Pt): Pt | null {
+    const el = svgRef.current
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    if (client.x < r.left || client.x > r.right || client.y < r.top || client.y > r.bottom) return null
+    return toWorld({ x: client.x - r.left, y: client.y - r.top })
+  }
+
+  function onTrayDrag(ref: string, client: Pt) {
+    set({ drag: { kind: 'tray', ref, centre: trayPoint(client) }, armed: null })
+  }
+
+  function onTrayDrop(ref: string, client: Pt) {
+    const centre = trayPoint(client)
+    if (!centre) {
+      set({ drag: null })
+      return
+    }
+    commit(placeCentred(st.current.board, ref, centre), { drag: null, selPart: ref })
+  }
+
+  // ---- buttons ---------------------------------------------------------------
+
+  function rotate() {
+    const s = st.current
+    if (s.selPart) commit(rotateInPlace(s.board, s.selPart))
+  }
+  function removePart() {
+    const s = st.current
+    if (s.selPart) commit(applyEdit(s.board, { kind: 'unplace', ref: s.selPart }), { selPart: null })
+  }
+  function deleteTrace() {
+    const s = st.current
+    if (!s.selTrace) return
+    const id = s.selTrace
+    commit(applyEdit(s.board, { kind: 'deleteTrace', id }), { selTrace: null, route: s.route?.traceId === id ? null : s.route })
+  }
+
+  function runCheck() {
+    flush()
+    const s = st.current
+    const b = s.board
+    const result = checkBoard(b)
+    // Every record so far, unfiltered, so a retake or a Start over never restarts the count.
+    const attempt = nextAttempt(loadState().sims, b.circuit)
+    const evidence = pcbEvidence(b.circuit, result, attempt)
+    const score = result.passed ? 1 : 0
+    recordSim({ simId: 'pcb', moduleId: 'labs', score, at: new Date().toISOString(), evidence })
+    onEvent?.({ type: 'complete', score, evidence })
+    const board = result.passed ? { ...b, passed: true } : b
+    set({ board, checked: { result, board }, focusErr: null, route: null, drag: null, note: null })
+    if (board !== b) {
+      save.current.dirty = true
+      flush()
+    }
+  }
+
+  function focusError(i: number, at: Pt) {
+    const s = st.current
+    if (!s.view || !s.size) return
+    const base = fit(s.id, s.size.w, s.size.h)
+    // Close enough to see the spot on a phone; on a wide screen the whole board is already legible.
+    const sc = Math.max(s.view.s, Math.min(base.s * 2, 24))
+    set({ focusErr: i, view: clampView({ s: sc, tx: s.size.w / 2 - at.x * sc, ty: s.size.h / 2 - at.y * sc }) })
+  }
+
+  function startOver() {
+    const s = st.current
+    clearBoard(s.id)
+    save.current.dirty = false
+    gesture.current = initialGesture()
+    set({ board: emptyBoard(s.id), history: [], checked: null, focusErr: null, route: null, drag: null, armed: null, selPart: null, selTrace: null, confirmClear: false, saveFailed: false, note: null })
+  }
+
+  // ---- drawing ---------------------------------------------------------------
+
+  const s = st.current
+  const circuit = CIRCUITS[s.id]
+  const board = s.board
+  const rats = useMemo(() => ratLines(board), [board])
+  const left = useMemo(() => remaining(board), [board])
+  const unplaced = circuit.parts.filter(p => !board.placements.some(pl => pl.ref === p.ref))
+  const drag = s.drag
+
+  let ghost: Placement | null = null
+  if (drag && (drag.kind === 'move' || drag.kind === 'tray') && drag.centre) {
+    const fp = footprintOf(board, drag.ref)
+    const rot = board.placements.find(p => p.ref === drag.ref)?.rot ?? 0
+    if (fp) ghost = { ref: drag.ref, rot, at: originFor(fp, rot, drag.centre) }
+  }
+  const preview = drag?.kind === 'route'
+    ? { points: [drag.route.anchor, ...drag.lift.points], width: drag.route.width, lands: drag.lift.ends !== null }
+    : null
+  const magnifier = drag?.kind === 'route'
+    ? { finger: drag.finger, point: drag.lift.points[drag.lift.points.length - 1] ?? drag.route.anchor }
+    : null
+
+  const checked = s.checked
+  const stale = !!checked && checked.board !== board
+  // A part still in the tray has no place on the board to mark.
+  const trayMessages = new Set(circuit.parts.map(p => `${p.ref} is not on the board yet.`))
+  const errors = checked?.result.errors ?? []
+  const markers: Marker[] = errors.flatMap((e, i) => (trayMessages.has(e.message) ? [] : [{ n: i + 1, at: e.at, warning: !!e.warning, focus: s.focusErr === i }]))
+  const problems = errors.filter(e => !e.warning).length
+  const warnings = errors.length - problems
+  const selTraceExists = !!s.selTrace && board.traces.some(t => t.id === s.selTrace)
+
+  return (
+    <section aria-label="PCB layout" className="pcb">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 220px', maxWidth: 420 }}>
+          <span className="label">Circuit</span>
+          <select
+            value={s.id}
+            onChange={e => switchCircuit(e.target.value as CircuitId)}
+            style={{ flex: 1, minHeight: 44, padding: '0 10px', font: 'inherit', color: 'var(--ink)', background: 'var(--surface)', border: '2px solid var(--line)', borderRadius: 3 }}
+          >
+            {CIRCUIT_ORDER.map(id => <option key={id} value={id}>{CIRCUITS[id].title}</option>)}
+          </select>
+        </label>
+        <div className="wb-chips" role="group" aria-label="Mode">
+          {MODES.map(m => (
+            <button key={m.id} type="button" className="wb-chip" aria-pressed={m.id === s.mode} onClick={() => switchMode(m.id)}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="pcb-layout">
+        <div className="pcb-main">
+          <div className="pcb-top">
+            <div className="pcb-left">
+              <span className="label" style={{ color: 'var(--ink)', fontSize: '1.1rem' }}>{circuit.title}</span>
+              <span aria-live="polite"><b>{left}</b> left{unplaced.length > 0 ? `, ${unplaced.length} ${unplaced.length === 1 ? 'part' : 'parts'} to place` : ''}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {board.passed && (
+                <PlateButton onClick={() => set({ note: 'Saving the print file is coming in the next version of this lab.' })}>Print</PlateButton>
+              )}
+              <PlateButton variant="primary" onClick={runCheck}>Check</PlateButton>
+            </div>
+          </div>
+
+          {s.mode === 'schematic' ? (
+            <div className="sign" style={{ display: 'grid', gap: 10 }}>
+              <p style={{ margin: 0 }}>The circuit diagram for this board will be drawn here. Until then, these are the parts the board needs.</p>
+              <ul style={{ margin: 0, paddingLeft: '1.2em' }}>
+                {circuit.parts.map(p => (
+                  <li key={p.ref}><strong>{p.ref}</strong>, {p.value}. {p.describe}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <>
+              <BoardView
+                board={board}
+                circuit={circuit}
+                view={s.view ?? { s: 1, tx: 0, ty: 0 }}
+                mode={s.mode}
+                ghost={ghost}
+                selectedPart={s.selPart}
+                selectedTrace={s.selTrace}
+                preview={preview}
+                anchor={s.route?.traceId ? s.route.anchor : null}
+                rats={rats}
+                markers={markers}
+                stale={stale}
+                magnifier={magnifier}
+                svgRef={svgRef}
+                onPointer={onPointer}
+                onWheel={onWheel}
+                onSize={onSize}
+              />
+              <div className="pcb-tools">
+                <div>
+                  <button type="button" className="wb-chip pcb-icon" onClick={undo} disabled={s.history.length === 0}>
+                    <ArrowCounterClockwise weight="bold" aria-hidden />Undo
+                  </button>
+                  {s.mode === 'place' && (
+                    <>
+                      <button type="button" className="wb-chip pcb-icon" onClick={rotate} disabled={!s.selPart}>
+                        <ArrowClockwise weight="bold" aria-hidden />Rotate
+                      </button>
+                      <button type="button" className="wb-chip pcb-icon" onClick={removePart} disabled={!s.selPart}>
+                        <X weight="bold" aria-hidden />Remove
+                      </button>
+                    </>
+                  )}
+                  {s.mode === 'route' && (
+                    <button type="button" className="wb-chip pcb-icon" onClick={deleteTrace} disabled={!selTraceExists}>
+                      <Trash weight="bold" aria-hidden />Delete
+                    </button>
+                  )}
+                </div>
+                <div>
+                  <button type="button" className="wb-chip pcb-icon" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.5)}><MagnifyingGlassMinus weight="bold" aria-hidden /></button>
+                  <button type="button" className="wb-chip pcb-icon" aria-label="Zoom in" onClick={() => zoomBy(1.5)}><MagnifyingGlassPlus weight="bold" aria-hidden /></button>
+                  <button type="button" className="wb-chip pcb-icon" aria-label="Whole board" onClick={() => s.size && set({ view: fit(s.id, s.size.w, s.size.h) })}><ArrowsIn weight="bold" aria-hidden /></button>
+                </div>
+              </div>
+            </>
+          )}
+          {s.saveFailed && (
+            <p role="status" style={{ margin: 0, color: 'var(--caution)', fontWeight: 700 }}>Not saved on this phone. The storage may be full.</p>
+          )}
+          {s.note && <p role="status" style={{ margin: 0, color: 'var(--ink-2)' }}>{s.note}</p>}
+        </div>
+
+        <div className="pcb-panel">
+          {s.mode === 'place' && (
+            <div className="sign" style={{ display: 'grid', gap: 10 }}>
+              <p style={{ margin: 0 }}>
+                {s.armed
+                  ? `Tap the board where ${s.armed} goes.`
+                  : 'Drag each part onto the board, or tap a part and then tap the board. Tap a part on the board to pick it, then rotate or remove it.'}
+              </p>
+              <PartTray
+                parts={unplaced}
+                armed={s.armed}
+                dragging={drag?.kind === 'tray' ? drag.ref : null}
+                onArm={ref => set({ armed: ref, selPart: null })}
+                onDrag={onTrayDrag}
+                onDrop={onTrayDrop}
+                onCancel={() => set({ drag: null })}
+              />
+              {s.selPart && (() => {
+                const def = circuit.parts.find(p => p.ref === s.selPart)
+                return def ? <p style={{ margin: 0 }}><strong>{def.ref}</strong>, {def.value}. {def.describe}</p> : null
+              })()}
+            </div>
+          )}
+          {s.mode === 'route' && (
+            <div className="sign">
+              <p style={{ margin: 0 }}>
+                {s.route?.traceId
+                  ? 'Drag on from the ringed corner, or lift on copper to finish. Tap empty board to stop here.'
+                  : 'Press on a pad and drag. Lift to set a corner, then drag on from it. Lift on copper to finish the trace. A trace can also start from any trace. Dashed lines show what still needs joining.'}
+              </p>
+            </div>
+          )}
+
+          <div className="sign" style={{ display: 'grid', gap: 8 }}>
+            <h3 className="label" style={{ margin: 0, color: 'var(--ink)', fontSize: '1.1rem' }}>Board check</h3>
+            <div aria-live="polite" style={{ display: 'grid', gap: 8 }}>
+              {!checked ? (
+                <p style={{ margin: 0, color: 'var(--ink-2)' }}>Press Check when you think the board is ready. Every check is recorded.</p>
+              ) : (
+                <>
+                  {checked.result.passed ? (
+                    <p style={{ margin: 0, color: 'var(--pass)', fontWeight: 700 }}>The board passed the check.{board.passed ? ' It can be printed.' : ''}</p>
+                  ) : (
+                    <p style={{ margin: 0, color: 'var(--caution)', fontWeight: 700 }}>{problems === 1 ? '1 problem to fix.' : `${problems} problems to fix.`}</p>
+                  )}
+                  {warnings > 0 && <p style={{ margin: 0, color: 'var(--ink-2)' }}>{warnings === 1 ? '1 warning.' : `${warnings} warnings.`} A warning does not stop the board passing.</p>}
+                  {stale && <p style={{ margin: 0, color: 'var(--ink-2)' }}>You have changed the board since this check.</p>}
+                  {errors.length > 0 && (
+                    <ol className="pcb-errors">
+                      {errors.map((e, i) => {
+                        const onBoard = !trayMessages.has(e.message)
+                        return (
+                          <li key={i} className={e.warning ? 'warn' : undefined}>
+                            <button
+                              type="button"
+                              aria-current={s.focusErr === i}
+                              disabled={!onBoard || s.mode === 'schematic'}
+                              onClick={() => focusError(i, e.at)}
+                            >
+                              <span className="n" aria-hidden>{i + 1}</span>
+                              <span>{e.warning ? 'Warning. ' : ''}{e.message}</span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ol>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          <p style={{ margin: 0, color: 'var(--ink-2)', fontSize: '0.95rem' }}>
+            Placing and routing need a touch screen or a mouse. Two fingers move and zoom the board. With a mouse, drag empty board to move it and scroll to zoom.
+          </p>
+
+          <div>
+            {s.confirmClear ? (
+              <div className="sign" role="alertdialog" aria-label="Start over" style={{ display: 'grid', gap: 8 }}>
+                <p style={{ margin: 0 }}>Clear this board and start it again? Your earlier checks stay recorded.</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <PlateButton onClick={startOver}>Yes, start over</PlateButton>
+                  <PlateButton onClick={() => set({ confirmClear: false })}>Keep this board</PlateButton>
+                </div>
+              </div>
+            ) : (
+              <button type="button" className="wb-link" onClick={() => set({ confirmClear: true })}>Start over</button>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
