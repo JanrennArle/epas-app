@@ -279,8 +279,11 @@ describe('copper islands', () => {
     // Two parallel traces 1.5 wide, centres 2.0 apart: 0.5 clear, no contact.
     const apart = build('starter', trace('a', 1.5, [0, 0], [10, 0]), trace('b', 1.5, [0, 2], [10, 2]))
     expect(islands(apart)).toHaveLength(2)
-    // Centres 1.4 apart: the copper overlaps.
-    const near = build('starter', trace('a', 1.5, [0, 0], [10, 0]), trace('b', 1.5, [0, 1.4], [10, 1.4]))
+    // Centres 1.4 apart: the copper overlaps by only 0.1, a graze, not a joint.
+    const graze = build('starter', trace('a', 1.5, [0, 0], [10, 0]), trace('b', 1.5, [0, 1.4], [10, 1.4]))
+    expect(islands(graze)).toHaveLength(2)
+    // Centres 1.0 apart: 0.5 of overlap, JOIN_DEPTH, joins them.
+    const near = build('starter', trace('a', 1.5, [0, 0], [10, 0]), trace('b', 1.5, [0, 1.0], [10, 1.0]))
     expect(islands(near)).toHaveLength(1)
     // Two traces that cross with no shared point.
     const cross = build('starter', trace('a', 1.5, [0, 5], [10, 5]), trace('b', 1.5, [5, 0], [5, 10]))
@@ -289,30 +292,37 @@ describe('copper islands', () => {
 
   it('an oval pad touches along its long axis, not as a disc', () => {
     // LED pads are 1.7 wide along the row and 2.4 across it. At rotation 0 the
-    // long axis is vertical, so a 1.0 mm trace reaches the tip at 1.2 + 0.5.
+    // long axis is vertical, its tip 1.2 from the centre. A 1.0 mm trace joins
+    // once it overlaps by JOIN_DEPTH: 1.2 + 0.5 - 0.5 = 1.2 from the centre.
     const b0 = build('starter', place('LED1', 10.16, 10.16))
     const c = padAt(b0, 'LED1', 'A')
     const miss = applyEdit(b0, trace('t', 1.0, [c.x, c.y + 1.75], [c.x, c.y + 6]))
-    const hit = applyEdit(b0, trace('t', 1.0, [c.x, c.y + 1.65], [c.x, c.y + 6]))
+    const graze = applyEdit(b0, trace('t', 1.0, [c.x, c.y + 1.3], [c.x, c.y + 6]))
+    const hit = applyEdit(b0, trace('t', 1.0, [c.x, c.y + 1.15], [c.x, c.y + 6]))
     expect(islands(miss).find(i => i.pads.includes('LED1.A'))?.traces).toEqual([])
+    expect(islands(graze).find(i => i.pads.includes('LED1.A'))?.traces).toEqual([])
     expect(islands(hit).find(i => i.pads.includes('LED1.A'))?.traces).toEqual(['t'])
-    // Sideways the pad is only 0.85 wide each side: 0.85 + 0.5 = 1.35.
-    const side = applyEdit(b0, trace('t', 1.0, [c.x + 1.45, c.y], [c.x + 6, c.y]))
+    // Sideways the pad is only 0.85 wide each side, so 1.15 off is not joined.
+    const side = applyEdit(b0, trace('t', 1.0, [c.x + 1.15, c.y], [c.x + 6, c.y]))
     expect(islands(side).find(i => i.pads.includes('LED1.A'))?.traces).toEqual([])
     // Turned a quarter, the long axis lies along x.
     const b1 = applyEdit(b0, rotate('LED1'))
     const c1 = padAt(b1, 'LED1', 'A')
-    const turned = applyEdit(b1, trace('t', 1.0, [c1.x + 1.65, c1.y], [c1.x + 6, c1.y]))
+    const turned = applyEdit(b1, trace('t', 1.0, [c1.x + 1.15, c1.y], [c1.x + 6, c1.y]))
     expect(islands(turned).find(i => i.pads.includes('LED1.A'))?.traces).toEqual(['t'])
   })
 
   it('a round pad is a disc', () => {
     const b0 = build('starter', place('R1', 10.16, 10.16))
     const c = padAt(b0, 'R1', '1')
-    // Radius 1.1 plus half a 1.0 trace is 1.6.
-    const near = applyEdit(b0, trace('t', 1.0, [c.x + 1.55, c.y], [c.x + 6, c.y]))
+    // Radius 1.1 plus half a 1.0 trace, less JOIN_DEPTH, is 1.1 in every direction.
+    const near = applyEdit(b0, trace('t', 1.0, [c.x + 1.05, c.y], [c.x + 6, c.y]))
+    const diag = applyEdit(b0, trace('t', 1.0, [c.x + 0.74, c.y + 0.74], [c.x + 6, c.y + 6]))
+    const graze = applyEdit(b0, trace('t', 1.0, [c.x + 1.55, c.y], [c.x + 6, c.y]))
     const far = applyEdit(b0, trace('t', 1.0, [c.x + 1.65, c.y], [c.x + 6, c.y]))
     expect(islands(near).find(i => i.pads.includes('R1.1'))?.traces).toEqual(['t'])
+    expect(islands(diag).find(i => i.pads.includes('R1.1'))?.traces).toEqual(['t'])
+    expect(islands(graze).find(i => i.pads.includes('R1.1'))?.traces).toEqual([])
     expect(islands(far).find(i => i.pads.includes('R1.1'))?.traces).toEqual([])
   })
 })

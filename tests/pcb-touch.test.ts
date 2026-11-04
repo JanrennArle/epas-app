@@ -8,6 +8,7 @@ import {
 import type { Route } from '../src/lib/pcbTouch'
 import { FOOTPRINTS } from '../src/content/pcb/footprints'
 import { starterBoard } from './fixtures/pcb/starter'
+import { psuBoard } from './fixtures/pcb/psu'
 
 /** Every segment of every trace, at 0, 45 or 90 degrees. */
 function allLegal(b: Board): boolean {
@@ -205,6 +206,79 @@ describe('routing the starter by finger alone', () => {
     const r = checkBoard(b)
     expect(r.errors.filter(e => !e.warning)).toEqual([])
     expect(r.passed).toBe(true)
+  })
+})
+
+describe('every ending the editor lays is a joint, never a graze', () => {
+  // A finger lifted anywhere round the target, from a route that starts at a
+  // pad, on every path snapCorner allows. Whatever copper planLift says the
+  // route ends on, the committed trace must be in that copper's island.
+  const fingers = (x0: number, x1: number, y0: number, y1: number): Pt[] => {
+    const out: Pt[] = []
+    for (let x = x0; x <= x1 + 1e-9; x += 0.13) for (let y = y0; y <= y1 + 1e-9; y += 0.13) out.push({ x, y })
+    return out
+  }
+
+  const lastPoint = (b: Board, id: string): Pt => {
+    const t = b.traces.find(x => x.id === id)
+    const end = t?.points[t.points.length - 1]
+    if (!end) throw new Error(id)
+    return end
+  }
+
+  it('ending on a pad, at its centre or at a snapped point inside it', () => {
+    // The power supply's parts as the fixture places them, with no copper.
+    // C1's 5.0 mm pitch puts one of its pads off the 2.54 grid, and the 7805's
+    // long pads hold a snapped point 1.27 mm from their centre.
+    let b = emptyBoard('psu')
+    for (const pl of psuBoard.placements) b = { ...b, placements: [...b.placements, pl] }
+    let ended = 0
+    let offCentre = 0
+    for (const start of ['C1.+', 'C1.-', 'R1.1', 'D2.K']) {
+      const u = pad(b, 'U1.GND')
+      for (const f of fingers(u.x - 5, u.x + 5, u.y - 3, u.y + 3)) {
+        const r = beginRoute(b, pad(b, start), 1, null)
+        if (!r) throw new Error('no route')
+        const lift = planLift(b, r, f, 1)
+        if (lift.ends?.kind !== 'pad') continue
+        const key = `${lift.ends.ref}.${lift.ends.pad}`
+        if (key === start) continue
+        ended++
+        const done = commitLift(b, r, lift, 'n').board
+        const end = lastPoint(done, 'n')
+        const c = pad(b, key)
+        if (Math.hypot(end.x - c.x, end.y - c.y) > 1e-6) offCentre++
+        expect(islands(done).some(i => i.pads.includes(start) && i.pads.includes(key)), `${start} to ${key} at ${f.x},${f.y}`).toBe(true)
+      }
+    }
+    expect(ended).toBeGreaterThan(1000)
+    expect(offCentre).toBeGreaterThan(0)
+  })
+
+  it('ending on a trace, on its centreline or at a snapped point beside it', () => {
+    let ended = 0
+    let offCentre = 0
+    for (const width of [1.0, 1.5, 2.0]) {
+      // The target trace sits off the routing grid by `off`, so some snapped
+      // ends land inside its copper but off its centreline.
+      for (const off of [0, 0.4, 0.6, 0.9]) {
+        const y = 5.08 + off
+        let b = place(emptyBoard('starter'), 'R1', 5.08, 17.78)
+        b = { ...b, traces: [{ id: 'a', width, points: [{ x: 12.7, y }, { x: 30.48, y }] }] }
+        for (const f of fingers(13, 30, 2.5, 8)) {
+          const r = beginRoute(b, pad(b, 'R1.2'), 1, null)
+          if (!r) throw new Error('no route')
+          const lift = planLift(b, r, f, 1)
+          if (lift.ends?.kind !== 'trace' || lift.ends.id !== 'a') continue
+          ended++
+          const done = commitLift(b, r, lift, 'n').board
+          if (Math.abs(lastPoint(done, 'n').y - y) > 1e-6) offCentre++
+          expect(islands(done).some(i => i.traces.includes('a') && i.pads.includes('R1.2')), `${width} ${off} at ${f.x},${f.y}`).toBe(true)
+        }
+      }
+    }
+    expect(ended).toBeGreaterThan(5000)
+    expect(offCentre).toBeGreaterThan(100)
   })
 })
 

@@ -381,8 +381,19 @@ export interface PadItem {
   shape: Capsule
 }
 
-/** Two pieces of copper touch when their capsules overlap or just meet. */
+/** Rounding allowance on "is this point on the copper". */
 const TOUCH_EPS = 1e-9
+
+/**
+ * How far two pieces of copper must overlap, edge into edge, to count as
+ * joined: half the narrowest trace the check allows (`MIN_WIDTH / 2` in
+ * pcbCheck.ts). A shallower touch would etch as a hairline neck or not at
+ * all, so it is not a joint; the check reports it as a clearance error
+ * between the two pieces instead. Every ending the editor lays (a pad centre,
+ * a point on a trace's centreline, or a snapped point inside the copper)
+ * overlaps by at least the new trace's half width, 0.75 mm at the default.
+ */
+export const JOIN_DEPTH = 0.5
 
 function padCapsule(center: Pt, w: number, h: number): Capsule {
   if (w >= h) {
@@ -456,8 +467,14 @@ export function segmentsCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
 }
 
-export function capsulesTouch(p: Capsule, q: Capsule): boolean {
-  const reach = p.r + q.r + TOUCH_EPS
+/**
+ * Whether two pieces of copper are joined: their capsules overlap by at least
+ * `JOIN_DEPTH`, that is, their centrelines come within the sum of their radii
+ * less `JOIN_DEPTH`. Copper that only grazes or just meets is not joined.
+ */
+export function capsulesJoin(p: Capsule, q: Capsule): boolean {
+  const reach = p.r + q.r - JOIN_DEPTH + TOUCH_EPS
+  if (reach < 0) return false
   // Quick reject on the bounding boxes.
   if (Math.min(p.a.x, p.b.x) - reach > Math.max(q.a.x, q.b.x)) return false
   if (Math.max(p.a.x, p.b.x) + reach < Math.min(q.a.x, q.b.x)) return false
@@ -538,7 +555,7 @@ function buildIslands(b: Board, pads: PadItem[]): Island[] {
       if (find(i) === find(j)) continue
       const p = items[i]
       const q = items[j]
-      if (p && q && capsulesTouch(p, q)) parent[find(i)] = find(j)
+      if (p && q && capsulesJoin(p, q)) parent[find(i)] = find(j)
     }
   }
   const byRoot = new Map<number, Island>()

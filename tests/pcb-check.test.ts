@@ -3,11 +3,12 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CIRCUITS, CIRCUIT_ORDER } from '../src/content/pcb/circuits'
 import { FOOTPRINTS } from '../src/content/pcb/footprints'
-import { applyEdit, emptyBoard, islands, netOf } from '../src/lib/pcb'
+import { JOIN_DEPTH, applyEdit, connectionsToMake, emptyBoard, islands, netOf, ratLines } from '../src/lib/pcb'
 import type { Board, CircuitId, Edit } from '../src/lib/pcb'
 import {
   CHECK_KINDS,
   CODE_TEXT,
+  MIN_WIDTH,
   TEXT_ZONE,
   checkBoard,
   nextAttempt,
@@ -102,6 +103,50 @@ describe('board check rules', () => {
     ])
     const clear = checkBoard(build(starterBoard, trace('stub', 1.5, [10.16, 6.18 + 0.55 + 0.75], [10.16, 9])))
     expect(kinds(clear)).not.toContain('clearance')
+  })
+
+  describe('a graze is not a joint', () => {
+    // LED1 pin A is an oval pad at (22.86, 12.7), 0.85 mm from its centreline
+    // to its side. The N1 trace (1.5 mm, half width 0.75) runs in from R1 pin 2.
+    // Ending it 0.85 + 0.75 - g short of the pad centre overlaps the pad by g.
+    const A = 22.86
+    const endAt = (overlap: number): number => A - (0.85 + 0.75 - overlap)
+    const grazed = (overlap: number): Board => withTrace('n1', 1.5, [15.24, 12.7], [endAt(overlap), 12.7])
+
+    it.each([0.05, 0.01, 0.000001])('a %s mm overlap fails the check with a clearance error, not a short', g => {
+      const b = grazed(g)
+      const r = checkBoard(b)
+      expect(r.passed).toBe(false)
+      expect(kinds(r)).toContain('clearance')
+      expect(kinds(r)).not.toContain('short')
+      // Not joined: N1 still needs its connection, on the rat lines and the top bar.
+      expect(hard(r)).toContain('unrouted')
+      expect(r.unrouted).toBe(1)
+      expect(ratLines(b).filter(l => l.net === 'N1')).toHaveLength(1)
+      expect(connectionsToMake(b)).toBe(1)
+      expect(islands(b).find(i => i.pads.includes('LED1.A'))?.traces).toEqual([])
+    })
+
+    it('a graze of a pad on another net is a clearance error too, never a short', () => {
+      // N1 run on through pin A to graze the cathode, LED1 pin K at 25.4, by 0.05 mm.
+      const r = checkBoard(withTrace('n1', 1.5, [15.24, 12.7], [25.4 - (0.85 + 0.75 - 0.05), 12.7]))
+      expect(r.passed).toBe(false)
+      expect(kinds(r)).toContain('clearance')
+      expect(kinds(r)).not.toContain('short')
+    })
+
+    it.each([JOIN_DEPTH, 0.75, 1.6])('a real overlap of %s mm joins and the board passes', g => {
+      const b = grazed(g)
+      const r = checkBoard(b)
+      expect(r.errors).toEqual([])
+      expect(r.passed).toBe(true)
+      expect(ratLines(b)).toEqual([])
+      expect(connectionsToMake(b)).toBe(0)
+    })
+
+    it('the join depth is half the narrowest trace the check allows', () => {
+      expect(JOIN_DEPTH).toBe(MIN_WIDTH / 2)
+    })
   })
 
   it('width: 0.9 mm fails and 1.0 mm passes', () => {

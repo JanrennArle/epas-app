@@ -10,7 +10,7 @@ import { CIRCUITS } from '../content/pcb/circuits'
 import { FOOTPRINTS } from '../content/pcb/footprints'
 import {
   boardPads,
-  capsulesTouch,
+  capsulesJoin,
   islands,
   pointSegDist2,
   ratLines,
@@ -401,6 +401,8 @@ export function checkBoard(b: Board): CheckResult {
   errors.push(...shorts(groups.length, items, pads, label))
 
   // Clearance: the closest approach of copper from two different islands.
+  // Copper that overlaps by less than JOIN_DEPTH is not joined (`capsulesJoin`),
+  // so a graze lands here as a clearance error rather than passing or a short.
   const tight = new Map<string, { d: number; at: Pt }>()
   for (let i = 0; i < items.length; i++) {
     for (let j = i + 1; j < items.length; j++) {
@@ -445,7 +447,7 @@ export function checkBoard(b: Board): CheckResult {
     for (const end of ends) {
       if (!end) continue
       const disc: Capsule = { a: end, b: end, r: t.width / 2 }
-      const joined = items.some(it => it.trace !== t.id && capsulesTouch(disc, it.cap))
+      const joined = items.some(it => it.trace !== t.id && capsulesJoin(disc, it.cap))
       if (!joined) {
         errors.push({
           kind: 'dangling',
@@ -547,7 +549,7 @@ function shorts(
         const iu = items[u]
         if (!iu) continue
         for (const x of members) {
-          if (x.i === u || !capsulesTouch(iu.cap, x.it.cap)) continue
+          if (x.i === u || !capsulesJoin(iu.cap, x.it.cap)) continue
           if (owner.has(x.i)) meet(u, x.i)
           else {
             const o = owner.get(u)
