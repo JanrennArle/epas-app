@@ -455,3 +455,39 @@ describe('student-facing text', () => {
     expect(CIRCUITS.psu.offBoard).toContain('mains lead')
   })
 })
+
+describe('the netlists carry the electronics', () => {
+  /** Every pin must sit on the named net, and the named nets must be distinct. */
+  function expectOn(c: Circuit, net: string, members: string[]): void {
+    for (const m of members) {
+      const [ref, padId] = splitMember(m)
+      expect(netOf(c, ref, padId), `${c.id} ${m}`).toBe(net)
+    }
+  }
+
+  it('pins the bridge, the 7805 and the flasher cross-coupling', () => {
+    // Bridge rectifier: each diode's anode and cathode go the right way round.
+    const psu = CIRCUITS.psu
+    expectOn(psu, 'AC1', ['D1.A', 'D3.K'])
+    expectOn(psu, 'AC2', ['D2.A', 'D4.K'])
+    expectOn(psu, 'VRAW', ['D1.K', 'D2.K'])
+    expectOn(psu, 'GND', ['D3.A', 'D4.A'])
+    // Regulator: IN on the raw supply, GND on ground, OUT on 5 V.
+    expectOn(psu, 'VRAW', ['U1.IN'])
+    expectOn(psu, 'GND', ['U1.GND'])
+    expectOn(psu, 'V5', ['U1.OUT'])
+
+    // Astable flasher: each capacitor couples one collector to the other
+    // transistor's base, + on the collector side.
+    const fl = CIRCUITS.flasher
+    const q1c = netOf(fl, 'Q1', 'C')
+    const q1b = netOf(fl, 'Q1', 'B')
+    const q2c = netOf(fl, 'Q2', 'C')
+    const q2b = netOf(fl, 'Q2', 'B')
+    expect(new Set([q1c, q1b, q2c, q2b]).size).toBe(4)
+    expect(netOf(fl, 'C1', '+')).toBe(q1c)
+    expect(netOf(fl, 'C1', '-')).toBe(q2b)
+    expect(netOf(fl, 'C2', '+')).toBe(q2c)
+    expect(netOf(fl, 'C2', '-')).toBe(q1b)
+  })
+})
