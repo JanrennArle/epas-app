@@ -11,10 +11,14 @@ import {
   padWorld,
   ratLines,
   remaining,
+  connectionsToMake,
   snapCorner,
   snapPart,
 } from '../src/lib/pcb'
 import type { Board, CircuitId, Edit, Pt, Trace } from '../src/lib/pcb'
+import { starterBoard } from './fixtures/pcb/starter'
+import { psuBoard } from './fixtures/pcb/psu'
+import { flasherBoard } from './fixtures/pcb/flasher'
 
 /** Applies a list of edits in order. */
 function build(id: CircuitId, ...edits: Edit[]): Board {
@@ -420,5 +424,41 @@ describe('defaultWidth', () => {
     }
     const f = build('flasher', place('J1', 2.54, 2.54))
     expect(defaultWidth(f, padAt(f, 'J1', '+'))).toBe(1.5)
+  })
+})
+
+describe('connections still to make (the top bar count)', () => {
+  // Spec 4: "the count of connections still to make". A part still in the
+  // tray has every one of its connections still to make, so an empty board
+  // must never read as finished.
+  const total = (id: CircuitId): number => Object.values(CIRCUITS[id].nets).reduce((n, m) => n + m.length - 1, 0)
+
+  it('an empty board counts every connection of its circuit', () => {
+    expect(connectionsToMake(emptyBoard('starter'))).toBe(3)
+    expect(connectionsToMake(emptyBoard('psu'))).toBe(total('psu'))
+    expect(connectionsToMake(emptyBoard('flasher'))).toBe(total('flasher'))
+    expect(total('psu')).toBe(21)
+  })
+
+  it('placing a part without routing it leaves the count where it was', () => {
+    expect(connectionsToMake(build('starter', place('R1', 2.54, 2.54)))).toBe(3)
+    expect(connectionsToMake(starterAll())).toBe(3)
+  })
+
+  it('once every part is placed it is the rat line count, and a routed board has none left', () => {
+    for (const b of [starterBoard, psuBoard, flasherBoard]) {
+      expect(connectionsToMake(b), b.circuit).toBe(0)
+      for (const t of b.traces) {
+        const cut = { ...b, traces: b.traces.filter(x => x.id !== t.id) }
+        expect(connectionsToMake(cut), `${b.circuit} without ${t.id}`).toBe(remaining(cut))
+        expect(connectionsToMake(cut), `${b.circuit} without ${t.id}`).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('taking a routed part back to the tray brings its connections back', () => {
+    const b = { ...starterBoard, placements: starterBoard.placements.filter(p => p.ref !== 'R1') }
+    // R1 sits on VBAT and N1; both are now still to make.
+    expect(connectionsToMake(b)).toBe(2)
   })
 })

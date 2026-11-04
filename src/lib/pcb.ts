@@ -609,7 +609,30 @@ export function ratLines(b: Board): { from: Pt; to: Pt; net: string }[] {
   return lines
 }
 
-/** How many joins are still missing. */
+/** How many joins are still missing between parts on the board: one per rat line. */
 export function remaining(b: Board): number {
   return ratLines(b).length
+}
+
+/**
+ * How many connections are still to make, counting the pins of parts still in
+ * the tray: the count the top bar shows (spec 4). Each net needs one join
+ * fewer than the pieces it is in, where a piece is a copper island holding
+ * its placed pads or one pin not yet on the board. An empty board therefore
+ * shows every connection of the circuit, never "0 left"; once every part is
+ * placed this equals `remaining`.
+ */
+export function connectionsToMake(b: Board): number {
+  const circuit = CIRCUITS[b.circuit]
+  if (!circuit) return 0
+  const pads = boardPads(b)
+  const all = buildIslands(b, pads)
+  const onBoard = new Set(b.placements.map(p => p.ref))
+  let n = 0
+  for (const [net, members] of Object.entries(circuit.nets)) {
+    const islandsOnNet = all.filter(i => i.padIdx.some(k => pads[k]?.net === net)).length
+    const inTray = members.filter(m => !onBoard.has(m.slice(0, m.lastIndexOf('.')))).length
+    n += Math.max(0, islandsOnNet + inTray - 1)
+  }
+  return n
 }

@@ -3,7 +3,7 @@ import {
   ArrowCounterClockwise, ArrowsIn, ArrowClockwise, MagnifyingGlassMinus, MagnifyingGlassPlus, Trash, X,
 } from '@phosphor-icons/react'
 import { CIRCUITS, CIRCUIT_ORDER } from '../../content/pcb/circuits'
-import { applyEdit, emptyBoard, ratLines, remaining } from '../../lib/pcb'
+import { applyEdit, connectionsToMake, emptyBoard, ratLines } from '../../lib/pcb'
 import type { Board, CircuitId, Placement, Pt } from '../../lib/pcb'
 import { checkBoard, nextAttempt, pcbEvidence } from '../../lib/pcbCheck'
 import { boardPdf } from '../../lib/pcbPdf'
@@ -483,11 +483,19 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     const b = st.current.board
     const code = loadState().participant.code
     const tail = code.replace(/[^A-Za-z0-9]/g, '').slice(-6)
+    // Only a board that fails its check needs a new one. Anything else that
+    // stops the file is a fault in the app, not in the student's board, so the
+    // pass stays and the teacher is told.
+    if (!b.passed || !checkBoard(b).passed) {
+      set({ board: { ...b, passed: false }, note: 'This board needs to pass a new check before it can be saved for printing.' })
+      return
+    }
     let pdf: string
     try {
       pdf = boardPdf(b, { code, date: today() })
-    } catch {
-      set({ board: { ...b, passed: false }, note: 'This board needs to pass a new check before it can be saved for printing.' })
+    } catch (error) {
+      console.error('The PCB print file could not be made.', error)
+      set({ note: "This board's print file could not be made. Tell your teacher." })
       return
     }
     downloadPdf(`epas-pcb-${b.circuit}-${tail}.pdf`, pdf)
@@ -517,7 +525,8 @@ export function PcbLab({ onEvent }: InteractiveProps) {
   const circuit = CIRCUITS[s.id]
   const board = s.board
   const rats = useMemo(() => ratLines(board), [board])
-  const left = useMemo(() => remaining(board), [board])
+  // Connections still to make, a part still in the tray included, so an empty board never reads "0 left".
+  const left = useMemo(() => connectionsToMake(board), [board])
   const unplaced = circuit.parts.filter(p => !board.placements.some(pl => pl.ref === p.ref))
   const drag = s.drag
 

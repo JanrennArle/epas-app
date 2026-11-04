@@ -3,7 +3,8 @@ import { CIRCUITS, CIRCUIT_ORDER } from '../src/content/pcb/circuits'
 import { applyEdit } from '../src/lib/pcb'
 import type { Board, CircuitId } from '../src/lib/pcb'
 import { CODE_TEXT, TEXT_ZONE } from '../src/lib/pcbCheck'
-import { boardPdf, copperText, textWidth } from '../src/lib/pcbPdf'
+import { boardPdf, copperText, placementLabels, textWidth } from '../src/lib/pcbPdf'
+import type { PlacedLabel } from '../src/lib/pcbPdf'
 import { SCREEN_LABEL, schematicLayout, strokeHitsBox } from '../src/lib/schematic'
 import { FONT_CHARS, GLYPH, textStrokes } from '../src/lib/strokeFont'
 import { starterBoard } from './fixtures/pcb/starter'
@@ -652,5 +653,81 @@ describe('the page count', () => {
       c.offBoard = before
     }
     expect(pages(pdfOf('starter')).length).toBe(1)
+  })
+})
+
+describe('placement labels on a crowded board', () => {
+  // The placement sheet is drawn from the student's own board, not only from
+  // the fixtures, and a real board can crowd its labels. These drive
+  // `placementLabels` directly with boards no fixture has.
+  const labelsMeet = (ls: PlacedLabel[], clear: number): string[] => {
+    const out: string[] = []
+    const boxed = ls.filter((l): l is PlacedLabel & { box: NonNullable<PlacedLabel['box']> } => l.box !== null)
+    boxed.forEach((l, i) =>
+      boxed.forEach((o, j) => {
+        if (j > i && meet(growBox(l.box, clear), o.box)) out.push(`${l.ref} meets ${o.ref}`)
+      }),
+    )
+    return out
+  }
+  const board = (circuit: CircuitId, placements: Board['placements']): Board => ({ circuit, placements, traces: [], passed: false })
+
+  it('two parts whose best spots coincide get two separate labels', () => {
+    // D1 hugs the top edge, so its own best spot is the gap below it. D2 is
+    // one gap lower, with D3 tight under it, so its own best spot is that
+    // same gap above it. Each part's first choice is the one spot.
+    const b = board('psu', [
+      { ref: 'D1', at: { x: 5, y: 2 }, rot: 0 },
+      { ref: 'D2', at: { x: 5, y: 7.62 }, rot: 0 },
+      { ref: 'D3', at: { x: 5, y: 10.16 }, rot: 0 },
+    ])
+    const ls = placementLabels(b)
+    expect(ls.map(l => l.ref)).toEqual(['D1', 'D2', 'D3'])
+    for (const l of ls) expect(l.at, l.ref).not.toBeNull()
+    // Both labels would sit between the two bodies if each took its own best spot.
+    const gap = (l: PlacedLabel): boolean => !!l.at && l.at.y > 3.2 && l.at.y < 6.42 && Math.abs(l.at.x - 10.08) < 3
+    expect(ls.filter(gap).length).toBeGreaterThanOrEqual(1)
+    expect(labelsMeet(ls, 0.25)).toEqual([])
+  })
+
+  it('no two labels meet on 300 random crowded boards, at the print size and larger', () => {
+    let seed = 7
+    const rnd = (): number => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
+    const rots = [0, 90, 180, 270] as const
+    for (let n = 0; n < 300; n++) {
+      const id = (['starter', 'psu', 'flasher'] as const)[n % 3] ?? 'psu'
+      const c = CIRCUITS[id]
+      const placements = c.parts.map(p => ({
+        ref: p.ref,
+        at: { x: Math.round(rnd() * c.board.w * 2) / 2, y: Math.round(rnd() * c.board.h * 2) / 2 },
+        rot: rots[Math.floor(rnd() * 4)] ?? 0,
+      }))
+      const size = n % 5 === 0 ? 12 : 5
+      const ls = placementLabels(board(id, placements), size)
+      expect(ls.length).toBe(placements.length)
+      expect(labelsMeet(ls, 0.25), `${id} board ${n} at ${size} pt`).toEqual([])
+    }
+  })
+
+  it('with no room anywhere a label is left off the drawing, never set on another', () => {
+    // Labels far too big for the board: the first that fits takes the room,
+    // the rest have none.
+    const ls = placementLabels(FIXTURES.flasher, 40)
+    expect(ls.some(l => l.at === null)).toBe(true)
+    for (const l of ls) expect(l.at === null, l.ref).toBe(l.box === null)
+    expect(labelsMeet(ls, 0.25)).toEqual([])
+    // Somewhat too big: some labels must fall back to sitting over a line,
+    // and still never meet. That fallback looks anywhere on the board, and
+    // there is still room on the board, so every label stays on the drawing.
+    const mid = placementLabels(FIXTURES.psu, 16)
+    expect(labelsMeet(mid, 0.25)).toEqual([])
+    expect(mid.filter(l => l.at === null).map(l => l.ref)).toEqual([])
+  })
+
+  it('every fixture prints every label on the drawing, so the legend fallback is not in use', () => {
+    for (const id of CIRCUIT_ORDER) {
+      for (const l of placementLabels(FIXTURES[id])) expect(l.at, `${id} ${l.ref}`).not.toBeNull()
+      expect(allText(sheet(id, 'Placement'))).not.toContain('No room to label')
+    }
   })
 })

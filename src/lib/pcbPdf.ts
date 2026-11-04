@@ -340,15 +340,51 @@ function polarityStrokes(fp: Footprint): Array<{ pts: Pt[]; width: number }> {
 const PLACE_CLEAR = 0.3
 const PLACE_MARK_CLEAR = 1.0
 
+/** A part's label on the placement sheet: the point it is centred on and its ink box, or null when it had no room. */
+export interface PlacedLabel {
+  ref: string
+  at: Pt | null
+  box: Box | null
+}
+
+/** The placement sheet's label size, points. */
+const PLACE_LABEL = 5
+
+/** The parts of a board as the placement sheet draws them. */
+function placedParts(b: Board, c: Circuit): Placed[] {
+  return b.placements.flatMap(pl => {
+    const part = c.parts.find(p => p.ref === pl.ref)
+    const fp = part ? FOOTPRINTS[part.footprint] : undefined
+    if (!fp) return []
+    const world = (p: Pt): Pt => {
+      const r = rotPt(p, pl.rot)
+      return { x: pl.at.x + r.x, y: pl.at.y + r.y }
+    }
+    return [{ ref: pl.ref, fp, world }]
+  })
+}
+
 /**
- * Where each part's label goes, in board millimetres: the point the label is
- * centred on. A label goes in the spot nearest the middle of its pins that is
- * inside the board and clear of every pad, outline, other label and, by a
- * wider gap, every polarity mark, so a "+" never reads as part of a name. A
- * spot outside every other part's outline is preferred; only if there is none
- * may a label sit inside another part's body, still clear of its lines.
+ * Where each part's label goes on the placement sheet, in board millimetres.
+ * The sheet is drawn from the student's own board, so a crowded board must
+ * still never print one label over another. In order of preference:
+ *
+ * 1. the spot nearest the middle of its pins, inside the board and clear of
+ *    every pad, outline, other label and, by a wider gap, every polarity mark
+ *    (so a "+" never reads as part of a name), and outside every other part's
+ *    outline;
+ * 2. the same, but allowed inside another part's body, still clear of its lines;
+ * 3. anywhere on the board clear of every other label, even over a line;
+ * 4. no room at all: `at` is null, the label is left off the drawing, and the
+ *    sheet's legend names the part and where its first pin is instead.
+ *
+ * No rule ever lets a label meet another label.
  */
-function labelSpots(parts: Placed[], pads: ReturnType<typeof boardPads>, c: Circuit, size: number): Map<string, Pt> {
+export function placementLabels(b: Board, size = PLACE_LABEL): PlacedLabel[] {
+  const c = CIRCUITS[b.circuit]
+  if (!c) return []
+  const parts = placedParts(b, c)
+  const pads = boardPads(b)
   const ink: Stroke[] = []
   const marks: Stroke[] = []
   const bodies: Array<{ ref: string; box: Box }> = []
@@ -363,46 +399,52 @@ function labelSpots(parts: Placed[], pads: ReturnType<typeof boardPads>, c: Circ
     })
   }
   const padBoxes: Box[] = pads.map(p => {
-    const { a, b, r } = p.shape
-    return { x0: Math.min(a.x, b.x) - r, x1: Math.max(a.x, b.x) + r, y0: Math.min(a.y, b.y) - r, y1: Math.max(a.y, b.y) + r }
+    const { a, b: e, r } = p.shape
+    return { x0: Math.min(a.x, e.x) - r, x1: Math.max(a.x, e.x) + r, y0: Math.min(a.y, e.y) - r, y1: Math.max(a.y, e.y) + r }
   })
   const taken: Box[] = []
-  const out = new Map<string, Pt>()
+  const out: PlacedLabel[] = []
   const cap = (size * CAP) / PT
   const desc = (size * DESCENT) / PT
-  const tries: Pt[] = []
-  for (let dy = -12; dy <= 12; dy += 0.5) for (let dx = -12; dx <= 12; dx += 0.5) tries.push({ x: dx, y: dy })
-  tries.sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))
+  const near: Pt[] = []
+  for (let dy = -12; dy <= 12; dy += 0.5) for (let dx = -12; dx <= 12; dx += 0.5) near.push({ x: dx, y: dy })
+  near.sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))
   for (const p of parts) {
     const w = textWidth(p.ref, size) / PT
     const n = p.fp.pads.length
     const centre = p.world({ x: p.fp.pads.reduce((t, q) => t + q.x, 0) / n, y: p.fp.pads.reduce((t, q) => t + q.y, 0) / n })
     // The ink of the label: the baseline sits cap / 2 below the spot.
     const boxAt = (q: Pt): Box => ({ x0: q.x - w / 2, x1: q.x + w / 2, y0: q.y - cap / 2, y1: q.y + cap / 2 + desc })
-    const fits = (box: Box, outsideBodies: boolean): boolean => {
-      const near = grow(box, PLACE_CLEAR)
-      return near.x0 >= 0.5 && near.y0 >= 0.5 && near.x1 <= c.board.w - 0.5 && near.y1 <= c.board.h - 0.5 &&
-        !padBoxes.some(q => boxesMeet(near, q)) && !taken.some(q => boxesMeet(near, q)) &&
+    const fits = (box: Box, level: 1 | 2 | 3): boolean => {
+      const around = grow(box, PLACE_CLEAR)
+      if (around.x0 < 0.5 || around.y0 < 0.5 || around.x1 > c.board.w - 0.5 || around.y1 > c.board.h - 0.5) return false
+      if (taken.some(q => boxesMeet(around, q))) return false
+      if (level === 3) return true
+      return !padBoxes.some(q => boxesMeet(around, q)) &&
         !ink.some(s => strokeHitsBox(s, box, PLACE_CLEAR)) &&
         !marks.some(s => strokeHitsBox(s, box, PLACE_MARK_CLEAR)) &&
-        (!outsideBodies || !bodies.some(o => o.ref !== p.ref && boxesMeet(box, o.box)))
+        (level === 2 || !bodies.some(o => o.ref !== p.ref && boxesMeet(box, o.box)))
+    }
+    // Level 3 may look anywhere on the board, nearest first.
+    const anywhere = (): Pt[] => {
+      const pts: Pt[] = []
+      for (let y = 0; y <= c.board.h; y += 0.5) for (let x = 0; x <= c.board.w; x += 0.5) pts.push({ x: x - centre.x, y: y - centre.y })
+      return pts.sort((q, r) => Math.hypot(q.x, q.y) - Math.hypot(r.x, r.y))
     }
     let spot: Pt | null = null
-    for (const outsideBodies of [true, false]) {
-      for (const t of tries) {
+    for (const level of [1, 2, 3] as const) {
+      for (const t of level === 3 ? anywhere() : near) {
         const q = { x: centre.x + t.x, y: centre.y + t.y }
-        if (fits(boxAt(q), outsideBodies)) {
+        if (fits(boxAt(q), level)) {
           spot = q
           break
         }
       }
       if (spot) break
     }
-    // No clear spot anywhere near: the label still prints, over the part, and
-    // the label test in tests/pcb-pdf.test.ts fails for that circuit.
-    const at = spot ?? centre
-    taken.push(boxAt(at))
-    out.set(p.ref, at)
+    const box = spot ? boxAt(spot) : null
+    if (box) taken.push(box)
+    out.push({ ref: p.ref, at: spot, box })
   }
   return out
 }
@@ -411,16 +453,8 @@ function placementBlock(b: Board, c: Circuit): Block {
   const { w: W, h: H } = c.board
   const legendX = W + BLOCK_GAP
   const legendW = AREA_W - legendX
-  const placed: Placed[] = b.placements.flatMap(pl => {
-    const part = c.parts.find(p => p.ref === pl.ref)
-    const fp = part ? FOOTPRINTS[part.footprint] : undefined
-    if (!fp) return []
-    const world = (p: Pt): Pt => {
-      const r = rotPt(p, pl.rot)
-      return { x: pl.at.x + r.x, y: pl.at.y + r.y }
-    }
-    return [{ ref: pl.ref, fp, world }]
-  })
+  const placed = placedParts(b, c)
+  const labels = placementLabels(b, PLACE_LABEL)
   const kinds = new Set(placed.flatMap(p => (p.fp.polarity ? [`${p.fp.polarity.kind}:${p.fp.id}`] : [])))
   const notes: string[] = [
     'Seen from the component side, actual size. Every black dot is a hole to drill.',
@@ -431,12 +465,20 @@ function placementBlock(b: Board, c: Circuit): Block {
   if (kinds.has('flat:led-5mm')) notes.push("The thick line on the flat side marks an LED's cathode (K).")
   if (kinds.has('flat:to92-ebc')) notes.push("The thick line marks the transistor's flat face.")
   if ([...kinds].some(k => k.startsWith('tab:'))) notes.push("The thick line marks the 7805's metal tab.")
+  // A label with no room anywhere is named here instead of being printed over another.
+  for (const l of labels) {
+    if (l.at) continue
+    const p = placed.find(q => q.ref === l.ref)
+    const pin = p?.fp.pads[0]
+    const at = p && pin ? p.world({ x: pin.x, y: pin.y }) : null
+    notes.push(at && pin
+      ? `No room to label ${l.ref} on the drawing: its pin ${pin.id} is ${at.x.toFixed(1)} mm from the left edge and ${at.y.toFixed(1)} mm from the top.`
+      : `No room to label ${l.ref} on the drawing.`)
+  }
   notes.push('Wear eye protection when drilling.')
   const lines = notes.flatMap(n => wrap(n, BODY, legendW))
   const top = 7
   const legendH = lines.length * lead(BODY)
-  const LABEL = 5
-  const spots = labelSpots(placed, boardPads(b), c, LABEL)
   return {
     height: top + Math.max(H, legendH),
     draw: (s, y) => {
@@ -458,10 +500,11 @@ function placementBlock(b: Board, c: Circuit): Block {
         for (const pad of p.fp.pads) s.disc(onSheet({ x: pad.x, y: pad.y }), pad.drill / 2)
       }
       // One /Label section per part, so a reader can tell one label's lines from another's.
-      for (const p of placed) {
-        const spot = map(spots.get(p.ref) ?? p.world({ x: 0, y: 0 }))
+      for (const l of labels) {
+        if (!l.at) continue
+        const spot = map(l.at)
         s.begin('Label')
-        s.text(spot.x, spot.y + (LABEL * CAP) / PT / 2, LABEL, p.ref, 'centre')
+        s.text(spot.x, spot.y + (PLACE_LABEL * CAP) / PT / 2, PLACE_LABEL, l.ref, 'centre')
         s.end()
       }
       s.para(legendX, y + top + 2.8, BODY, lines)
