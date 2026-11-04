@@ -42,6 +42,7 @@ export interface BoardViewProps {
   svgRef: RefObject<SVGSVGElement | null>
   /** Every pointer on the board, in viewport pixels, as the tray sends them. */
   onPointer: (e: GestureEvent) => void
+  /** A wheel turn, at the cursor in viewport pixels. */
   onWheel: (p: Pt, deltaY: number) => void
   onSize: (w: number, h: number) => void
 }
@@ -162,8 +163,8 @@ export function BoardView(props: BoardViewProps) {
     if (!el) return
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
-      const r = el.getBoundingClientRect()
-      onWheelRef.current({ x: e.clientX - r.left, y: e.clientY - r.top }, e.deltaY * (e.deltaMode === 1 ? 16 : 1))
+      // Viewport pixels, like the pointers: the lab converts them once.
+      onWheelRef.current({ x: e.clientX, y: e.clientY }, e.deltaY * (e.deltaMode === 1 ? 16 : 1))
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
