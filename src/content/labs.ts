@@ -50,6 +50,12 @@ export const STANDALONE: Lab[] = [
     title: '3D workbench',
     blurb: 'Turn, zoom and take apart appliances, then find each part by what it does.',
   },
+  {
+    id: 'pcb',
+    simId: 'pcb',
+    title: 'PCB layout',
+    blurb: 'Lay out a circuit board on your phone, check it and print it to etch.',
+  },
 ]
 
 /**

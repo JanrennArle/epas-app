@@ -1,3 +1,6 @@
+import { restoreBoard } from './pcb'
+import type { Board, CircuitId } from './pcb'
+
 export const STORAGE_KEY = 'epas.v1'
 export const SCHEMA_VERSION = 1
 
@@ -52,6 +55,13 @@ export interface StoreV1 {
   sims: SimRecord[]
   survey?: Record<string, number | string>
   tasks?: Record<string, TaskProgress>
+  /**
+   * The board a student was laying out, one per circuit, so closing the tab
+   * does not lose it. Work in progress rather than a record: the teacher's
+   * export leaves it out, and a check's outcome lives in `sims` instead.
+   * Optional, so a store written before the PCB lab loads unchanged.
+   */
+  pcb?: Partial<Record<CircuitId, Board>>
 }
 
 function newCode(): string {
@@ -300,5 +310,41 @@ export function setTaskProgress(taskId: string, progress: TaskProgress): void {
     }
     if (notes) kept.notes = notes
     s.tasks = { ...(s.tasks ?? {}), [taskId]: kept }
+  })
+}
+
+/** The `pcb` map as stored, or an empty one when it is missing or not a map. */
+function pcbMap(s: StoreV1): Partial<Record<CircuitId, Board>> {
+  const m: unknown = s.pcb
+  return typeof m === 'object' && m !== null && !Array.isArray(m) ? m : {}
+}
+
+/**
+ * The board saved for one circuit, or null when none is. Whatever is stored
+ * goes through `restoreBoard`, so a damaged entry costs the student the damaged
+ * part and never the lab, and a restored board has not passed a check.
+ */
+export function loadBoard(id: CircuitId): Board | null {
+  const stored: unknown = pcbMap(loadState())[id]
+  return stored === undefined ? null : restoreBoard(stored, id)
+}
+
+/** Replaces the saved board for its circuit. Other circuits are left alone. */
+export function saveBoard(b: Board): void {
+  update(s => {
+    s.pcb = { ...pcbMap(s), [b.circuit]: JSON.parse(JSON.stringify(b)) as Board }
+  })
+}
+
+/**
+ * Forgets one circuit's saved board. Attempt numbers and records live in
+ * `sims` and are untouched, so starting over does not hide earlier checks.
+ */
+export function clearBoard(id: CircuitId): void {
+  update(s => {
+    const rest = { ...pcbMap(s) }
+    delete rest[id]
+    if (Object.keys(rest).length > 0) s.pcb = rest
+    else delete s.pcb
   })
 }

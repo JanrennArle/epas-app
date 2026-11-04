@@ -6,6 +6,7 @@ import { PowerSupplySim } from './PowerSupplySim'
 import { SequenceActivity } from './SequenceActivity'
 import { SystemTroubleshooter } from './SystemTroubleshooter'
 import { MeterLab } from './meter/MeterLab'
+import { PcbLab } from './pcb/PcbLab'
 import { Workbench } from './workbench/Workbench'
 
 /**
@@ -16,6 +17,7 @@ export const SIMS: Record<string, ComponentType<InteractiveProps>> = {
   hotspot: HotspotActivity,
   match: MatchActivity,
   multimeter: MeterLab,
+  pcb: PcbLab,
   psu: PowerSupplySim,
   sequence: SequenceActivity,
   troubleshoot: SystemTroubleshooter,

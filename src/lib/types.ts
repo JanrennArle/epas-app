@@ -102,4 +102,6 @@ export interface PerformanceTask {
   safety: string[]
   steps: string[]
   rubric: RubricRow[]
+  /** A lab the sheet links to, by its id in `src/content/labs.ts`: 'pcb' for the PCB layout lab. */
+  lab?: string
 }

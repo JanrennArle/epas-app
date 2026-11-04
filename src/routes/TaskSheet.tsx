@@ -4,6 +4,7 @@ import { Warning } from '@phosphor-icons/react'
 import { getTask } from '../content/tasks'
 import { setTaskProgress, taskProgress } from '../lib/store'
 import type { PerformanceTask } from '../lib/types'
+import { PlateLink } from '../ui/board/Plate'
 import { Tape } from '../ui/board/Tape'
 
 /**
@@ -97,6 +98,12 @@ function Sheet({ task }: { task: PerformanceTask }) {
           {task.safety.map(s => <li key={s} style={{ marginBottom: 5 }}>{s}</li>)}
         </ul>
       </div>
+
+      {task.lab && (
+        <p style={{ margin: '0 0 22px' }}>
+          <PlateLink to={`/labs/${task.lab}`}>Lay out the board on your phone</PlateLink>
+        </p>
+      )}
 
       <Tape as="h2" size="section">How you are marked</Tape>
       <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--ink-3)', margin: '10px 0 10px' }}>

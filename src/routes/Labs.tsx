@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router'
 import type { Icon } from '@phosphor-icons/react'
 import {
-  ArrowLeft, ArrowsLeftRight, Crosshair, Cube, Gauge, Lightning, ListNumbers, Toolbox, Wrench,
+  ArrowLeft, ArrowsLeftRight, Circuitry, Crosshair, Cube, Gauge, Lightning, ListNumbers, Toolbox, Wrench,
 } from '@phosphor-icons/react'
 import { getSim } from '../interactives/registry'
 import { LABS, getLab } from '../content/labs'
@@ -20,6 +20,7 @@ const LAB_TOOLS: Record<string, Icon> = {
   match: ArrowsLeftRight,
   hotspot: Crosshair,
   workbench: Cube,
+  pcb: Circuitry,
 }
 
 function toolFor(simId: string): Icon {
@@ -87,7 +88,7 @@ export function LabFullScreen() {
   }
 
   return (
-    <div style={{ maxWidth: lab.simId === 'troubleshoot' || lab.simId === 'workbench' || lab.simId === 'multimeter' ? 'none' : '62ch' }}>
+    <div style={{ maxWidth: lab.simId === 'troubleshoot' || lab.simId === 'workbench' || lab.simId === 'multimeter' || lab.simId === 'pcb' ? 'none' : '62ch' }}>
       <Link to="/labs" className="back"><ArrowLeft weight="bold" aria-hidden />Back to Labs</Link>
       <div style={{ margin: '10px 0 20px' }}>
         <Tape as="h1">{lab.title}</Tape>

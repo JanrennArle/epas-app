@@ -168,3 +168,55 @@ The old five-part multimeter trainer is retired; `MultimeterTrainer.tsx`, `src/l
 **Measured single-file size.** `npm run build:file` produced `release/EPAS-Grade-12.html` at 1,776,932 bytes, against 1,671,787 bytes before this plan, an increase of 105,145 bytes (about 103 KB) for the 3D multimeter's engines, content, models and its own Scene3D chunk (which the file build inlines alongside the Workbench's).
 
 **The old trainer's own CARRY-FORWARD entries now describe version-less records only.** Two lines under "From Plan 1" above, "`multimeter` writes one row when all five components have been judged" and "`multimeter` means success by `score === 1`", were true of every multimeter record until this plan. They still describe any record with no `evidence.version`, the retired trainer's shape, but a version 2 record (`mode: 'test'` or `mode: 'analog'`) is written on a different trigger and means success by `evidence.wrong.length === 0` instead, per `docs/RESEARCH-CONTEXT.md` section 6.3. Never pool the two shapes in one analysis.
+
+## Plan 13 (the PCB layout lab)
+
+A practice lab at `/labs/pcb` (branch `feat/pcb-layout`, not yet merged): three circuits (starter board, regulated power supply, LED flasher), place and route by finger, a board check, and a true scale ASCII print file for etching. Linked from the Task 1 and Task 2 sheets. It records `simId: 'pcb'` and never feeds the gain. See `docs/RESEARCH-CONTEXT.md` for how its records read.
+
+**Open for the teacher, not for code** (spec section 13):
+
+- **Circuit values.** The parts and values in the three circuits are the plan's call from standard teaching circuits, not the teacher's: R1 470 ohm and a red LED on the starter; the power supply's bridge of four 1N4007, 1000 uF, 0.33 uF, 0.1 uF and 100 uF capacitors and a 7805; and the flasher's values in `src/content/pcb/circuits.ts`. Confirm each against what the class will actually solder.
+- **Rule values against a real etch.** Clearance 0.5 mm, minimum trace 1.0 mm, edge 1.0 mm, annular ring 0.4 mm and copper text strokes of 0.6 mm are chosen for a hand etch. They have not been checked against a real etched board. Etch one board from each circuit and loosen or tighten the values in `src/lib/pcbCheck.ts` if the copper comes out wrong.
+- **The etching safety wording.** The etching note printed on the power supply's PDF, and the mains hazard sentence in its off-board note, are drafted words. Read them before any student etches or handles mains parts.
+- **A first real print.** Print one PDF on the class's printer at 100 percent and measure the 50 mm bar on every page. A printer that scales the page makes every board the wrong size, and no test can see that.
+- **The code text on etched copper.** The last six characters of the student's code are drawn in copper, mirrored on the toner sheet. Confirm it reads correctly on the etched board, not backwards.
+- **The 1000 uF 25 V can size.** The power supply's C1 uses the `radial-5.0` footprint, whose outline and courtyard assume a 10 mm diameter can. Many 1000 uF 25 V capacitors are 12.5 mm across, and a bigger can overhangs its outline and can sit on the parts beside it. Measure the class's actual capacitor before students lay out the board.
+- **The APK share-sheet title.** Save PDF in the Android app passes the title "Send your board file to print" to the share sheet (`downloadPdf` in `src/ui/download.ts`). It has not been tried on a device, and neither has saving the PDF through the APK at all.
+
+**A routing fact, a property of the circuit and a possible hint for the task sheet.** The flasher's cross-coupled pair needs one copper crossing between the pads of a wide-pitch part, J1 or an axial resistor (7.96 mm between pads on the resistors). A student who has not met the idea may be stuck. It is not only J1: a student can route it several ways. The check never says where to route, on purpose.
+
+**Every `Ruling:` in this plan's ledger (`.superpowers/sdd/2026-11-04-pcb-layout/progress.md`), by subject:**
+
+1. The 1N4007 gets its own `diode-400` footprint (pads A and K, a band at K), apart from `axial-400` (pads 1 and 2), because one footprint cannot have both names. Spec section 7 is corrected to say so.
+2. A trace's 1.27 mm snap grid is anchored at the segment's start, and the screen ends a segment exactly on the copper it is lifted over, because pads are not all on one absolute 1.27 mm grid.
+3. The check's angle rule stays strict, multiples of 45 degrees. When a lift lands on copper the trace ends at the snapped point if that is on the copper, otherwise at the pad centre through one extra corner, so every trace stays legal.
+4. The Task 6 checkpoint did not stop the run, because the teacher was asleep and asked for the best option to be picked at each question. The captures were sent for the teacher to see. If the screen is disliked, the rework is Task 7's work on top of it.
+5. On load the screen runs the check silently, with no record. Narrowed: it re-passes a reloaded board only when a passed record for that circuit already exists, so a student can never reach Print without a Check on record.
+6. A lift on another net's copper ends the trace and the check reports the short, rather than the screen refusing the lift, which would be a second, hidden check.
+7. Undo history entries carry `passed: false`, so Undo never brings Print back without a new Check.
+8. The pass record is per circuit, not per board: pass, Start over, rebuild and reload reaches Print without the new board's own Check record. Accepted, because the student did pass this circuit once and the print file re-checks the board anyway. A per-board marker would close it.
+9. The power supply's off-board note carries its own mains hazard words (it names the transformer, its primary wiring, the mains lead and the switch as carrying mains voltage, and says never to work on them while the supply is plugged in). It points at the regulated power supply task sheet only for the wiring and insulating, never for the hazard, and no longer names a "Task 1 procedure".
+10. With nothing placed, the top bar counts every connection still to make (`connectionsToMake`), so an empty board never reads as finished.
+11. Save PDF treats only a failed board check as "needs a new check"; any other error is logged and shown as "This board's print file could not be made. Tell your teacher.", otherwise a student loops between Check and Save PDF.
+
+**Fixed in the final review's fix wave:**
+
+- ~~Hairline joints passed the check and would etch open.~~ **Resolved in the plan 13 final-fixes pass.** Copper joined when it overlapped by anything down to 1e-9 mm, so a trace grazing a pad by 0.05 mm left a joint about 0.4 mm wide (0.002 mm at a 0.000001 mm graze) and still passed and printed. `capsulesJoin` in `src/lib/pcb.ts` now joins two pieces only when they overlap by `JOIN_DEPTH`, 0.5 mm, half of `MIN_WIDTH`; islands, rat lines, the top bar count, unrouted, shorts and dangling all rest on it, and a shallower graze is reported as a clearance error, never a short. Every ending the editor lays overlaps by at least the new trace's half width, which `tests/pcb-touch.test.ts` sweeps.
+
+**Open, outside this plan's code:** lesson m2 tells students to "print the layout mirrored for toner transfer". The lab's toner sheet is already the right way round (the editor view, with the code reading backwards and the caption saying so). A student who mirrors it again in the print dialog etches a reversed board. The lesson text, its quiz item and the lab's caption should be reconciled by the teacher; nothing was changed in the lesson here.
+
+**Deferred minors, none a scoring or safety defect:**
+
+- `padWorld` has an unused `fp` parameter. The "Task 1 procedure" wording in the off-board note was reviewed and replaced (ruling 9).
+- `rotPt` lives in `src/lib/pcb.ts` and `circuits.ts` imports it back, a circular import that is safe under a minified Vite build. Move it to a leaf module to retire the cycle.
+- The flasher netlist test pins one of two equivalent namings. `copperAt` and `defaultWidth` rebuild pad capsules on every call; cache them only if the screen lags.
+- The `unrouted` error kind mixes parts still in the tray with missing connections (stated in RESEARCH-CONTEXT), and a passing board can carry `dangling` warnings. Same-net copper pieces under 0.5 mm apart are flagged as clearance, deliberately.
+- `projectOnSeg` and the edge-box geometry are duplicated. The no-import scan under `src/` misses `import.meta.glob` and pasted coordinates.
+- One copper-text test half-derives its expectation from the implementation's formula. `tests/registry.test.tsx` prints jsdom canvas errors to stderr; this predates the plan.
+- `store.ts` imports `restoreBoard`, so the circuit data (about 2 to 3 KB gzipped) sits in the main chunk. ~~A failed board save is silent, with no "not saved" note.~~ **Resolved before the plan 13 final review:** a failed save shows "Not saved on this phone. The storage may be full." in `src/interactives/pcb/PcbLab.tsx`. `restoreBoard` has a redundant width check and does not clamp positions (the check revalidates).
+- Unplaced-part errors are recognised by their message text rather than by a kind or flag. The copper hue is about 19 degrees from `--danger` and no test holds the distance. Several error markers can stack at one point.
+- Rotate or delete pressed by a second finger mid-gesture does not reset the drag, though nothing commits. `local()` returns the viewport point when the SVG ref is null.
+- The page-cap test depends on a band of note lengths; pagination should become a pure function. The guard's source regex is brittle. Labels in the board view can overlap pads. The schematic scrolls sideways on desktop. The label tests' clearances (0.25 mm to a pad, 0.8 mm to a mark) are looser than the code's (0.3 and 1.0).
+- Label crowding is guarded on the fixtures and on random crowded boards, not on boards students have actually made.
+
+**Measured single-file size.** `npm run build:file` produced `release/EPAS-Grade-12.html` at 1,878,095 bytes, against 1,776,932 before this plan, an increase of 101,163 bytes (about 99 KB).

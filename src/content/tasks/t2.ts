@@ -7,6 +7,7 @@ export const t2: PerformanceTask = {
   brief:
     'In groups, learners assemble and test an electronic project (e.g., amplifier circuit, LED flasher, or regulated bench power supply) by interpreting the schematic diagram, properly mounting and soldering components, inspecting connections, and performing functional testing to ensure the circuit operates according to specifications and established standards.',
   modules: ['m1', 'm2'],
+  lab: 'pcb',
   safety: [
     'Find out before you start whether your project takes mains in. A regulated supply does: its transformer primary, its inlet and its switch are at mains potential, and none of that may be probed live or left uncovered. Wire and insulate the primary side completely before the board goes near an outlet, and never work on it while it is plugged in.',
     'The lab bench supply is a mains appliance too. Its lead, its plug and its inlet are at mains potential whatever the board in front of you runs at, so treat them as you would any other mains appliance and never open its case.',
