@@ -298,6 +298,8 @@ export function applyEdit(b: Board, e: Edit): Board {
 // ---------------------------------------------------------------------------
 // Contact geometry and copper islands
 // ---------------------------------------------------------------------------
+// The capsule helpers are exported so the board check (pcbCheck.ts) measures
+// copper with exactly the shapes the islands are built from.
 
 /**
  * Every piece of copper is a capsule: a centre segment swept by a radius. A
@@ -305,13 +307,13 @@ export function applyEdit(b: Board, e: Edit): Board {
  * no length); an oval pad is a capsule along its long axis. No footprint has a
  * rectangular pad, so none is modelled.
  */
-interface Capsule {
+export interface Capsule {
   a: Pt
   b: Pt
   r: number
 }
 
-interface PadItem {
+export interface PadItem {
   key: string
   ref: string
   pad: string
@@ -340,7 +342,7 @@ function padCapsule(center: Pt, w: number, h: number): Capsule {
   }
 }
 
-function boardPads(b: Board): PadItem[] {
+export function boardPads(b: Board): PadItem[] {
   const circuit = CIRCUITS[b.circuit]
   if (!circuit) return []
   const out: PadItem[] = []
@@ -363,7 +365,7 @@ function boardPads(b: Board): PadItem[] {
   return out
 }
 
-function traceCapsules(t: Trace): Capsule[] {
+export function traceCapsules(t: Trace): Capsule[] {
   const out: Capsule[] = []
   for (let i = 0; i + 1 < t.points.length; i++) {
     const a = t.points[i]
@@ -373,7 +375,7 @@ function traceCapsules(t: Trace): Capsule[] {
   return out
 }
 
-function pointSegDist2(p: Pt, a: Pt, b: Pt): number {
+export function pointSegDist2(p: Pt, a: Pt, b: Pt): number {
   const dx = b.x - a.x
   const dy = b.y - a.y
   const len2 = dx * dx + dy * dy
@@ -387,7 +389,7 @@ function cross(o: Pt, a: Pt, c: Pt): number {
   return (a.x - o.x) * (c.y - o.y) - (a.y - o.y) * (c.x - o.x)
 }
 
-function segmentsCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
+export function segmentsCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
   const d1 = cross(c, d, a)
   const d2 = cross(c, d, b)
   const d3 = cross(a, b, c)
@@ -395,7 +397,7 @@ function segmentsCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
 }
 
-function capsulesTouch(p: Capsule, q: Capsule): boolean {
+export function capsulesTouch(p: Capsule, q: Capsule): boolean {
   const reach = p.r + q.r + TOUCH_EPS
   // Quick reject on the bounding boxes.
   if (Math.min(p.a.x, p.b.x) - reach > Math.max(q.a.x, q.b.x)) return false
