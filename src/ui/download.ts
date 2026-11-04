@@ -47,3 +47,13 @@ export function downloadCsv(filename: string, rows: Cell[][]): void {
 export function downloadJson(filename: string, value: unknown): void {
   save(filename, JSON.stringify(value, null, 2), 'application/json')
 }
+
+/**
+ * The PCB print file. `boardPdf` writes only ASCII bytes, so the same string
+ * goes through `save` unchanged: a Blob in the browser, and in the APK the
+ * text-based `saveNative`, whose UTF-8 encoding of ASCII is byte for byte the
+ * file, so the cross-reference offsets inside it stay right.
+ */
+export function downloadPdf(filename: string, pdf: string): void {
+  save(filename, pdf, 'application/pdf')
+}

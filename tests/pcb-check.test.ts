@@ -7,6 +7,7 @@ import { applyEdit, emptyBoard, islands, netOf } from '../src/lib/pcb'
 import type { Board, CircuitId, Edit } from '../src/lib/pcb'
 import {
   CHECK_KINDS,
+  CODE_TEXT,
   TEXT_ZONE,
   checkBoard,
   nextAttempt,
@@ -46,17 +47,9 @@ const hard = (r: CheckResult): CheckKind[] => r.errors.filter(e => !e.warning).m
 /** A hyphen, an en dash or an em dash. */
 const DASHES = new RegExp('[-\\u2013\\u2014]')
 
-/** Every message any test board below produces, for the wording guard. */
-const messages: string[] = []
-function check(b: Board): CheckResult {
-  const r = checkBoard(b)
-  for (const e of r.errors) messages.push(e.message)
-  return r
-}
-
 describe('the starter fixture is the base every rule test starts from', () => {
   it('passes with no errors and no warnings', () => {
-    const r = check(starterBoard)
+    const r = checkBoard(starterBoard)
     expect(r.errors).toEqual([])
     expect(r.passed).toBe(true)
     expect(r.unrouted).toBe(0)
@@ -65,7 +58,7 @@ describe('the starter fixture is the base every rule test starts from', () => {
 
 describe('board check rules', () => {
   it('unrouted: a missing connection fails and is counted', () => {
-    const r = check(build(starterBoard, { kind: 'deleteTrace', id: 'n1' }))
+    const r = checkBoard(build(starterBoard, { kind: 'deleteTrace', id: 'n1' }))
     expect(r.passed).toBe(false)
     expect(r.unrouted).toBe(1)
     expect(hard(r)).toEqual(['unrouted'])
@@ -75,7 +68,7 @@ describe('board check rules', () => {
 
   it('short: one island holding pads of two nets fails, marked where the copper meets', () => {
     // A trace from the N1 trace up onto the GND trace.
-    const r = check(build(starterBoard, trace('bridge', 1.5, [19.05, 12.7], [19.05, 5.08])))
+    const r = checkBoard(build(starterBoard, trace('bridge', 1.5, [19.05, 12.7], [19.05, 5.08])))
     expect(r.passed).toBe(false)
     const shorts = r.errors.filter(e => e.kind === 'short')
     expect(shorts).toHaveLength(1)
@@ -87,52 +80,52 @@ describe('board check rules', () => {
 
   it('clearance: 0.45 mm between islands fails and 0.55 mm passes', () => {
     // A loose stub beside the VBAT trace, whose copper edge is at x = 5.83.
-    const near = check(build(starterBoard, trace('stub', 1.5, [5.83 + 0.45 + 0.75, 8], [5.83 + 0.45 + 0.75, 10])))
+    const near = checkBoard(build(starterBoard, trace('stub', 1.5, [5.83 + 0.45 + 0.75, 8], [5.83 + 0.45 + 0.75, 10])))
     expect(kinds(near)).toContain('clearance')
     expect(near.passed).toBe(false)
-    const clear = check(build(starterBoard, trace('stub', 1.5, [5.83 + 0.55 + 0.75, 8], [5.83 + 0.55 + 0.75, 10])))
+    const clear = checkBoard(build(starterBoard, trace('stub', 1.5, [5.83 + 0.55 + 0.75, 8], [5.83 + 0.55 + 0.75, 10])))
     expect(kinds(clear)).not.toContain('clearance')
     expect(hard(clear)).toEqual([])
     expect(clear.passed).toBe(true)
     // A diagonal stub off R1 pin 2: the two shapes' boxes come within 0.5 mm,
     // but the copper itself stays about 1 mm apart, so it passes.
-    const diagonal = check(build(starterBoard, trace('stub', 1.5, [17.3, 14.8], [19.3, 16.8])))
+    const diagonal = checkBoard(build(starterBoard, trace('stub', 1.5, [17.3, 14.8], [19.3, 16.8])))
     expect(kinds(diagonal)).not.toContain('clearance')
     expect(diagonal.passed).toBe(true)
   })
 
   it('clearance: copper too close to a pad of another island fails as well', () => {
     // A loose stub under J1 minus, whose copper edge is at y = 6.18.
-    const near = check(build(starterBoard, trace('stub', 1.5, [10.16, 6.18 + 0.45 + 0.75], [10.16, 9])))
+    const near = checkBoard(build(starterBoard, trace('stub', 1.5, [10.16, 6.18 + 0.45 + 0.75], [10.16, 9])))
     expect(near.errors.filter(e => e.kind === 'clearance').map(e => e.message)).toEqual([
       'Copper near J1 pin minus is closer than 0.5 mm to other copper.',
     ])
-    const clear = check(build(starterBoard, trace('stub', 1.5, [10.16, 6.18 + 0.55 + 0.75], [10.16, 9])))
+    const clear = checkBoard(build(starterBoard, trace('stub', 1.5, [10.16, 6.18 + 0.55 + 0.75], [10.16, 9])))
     expect(kinds(clear)).not.toContain('clearance')
   })
 
   it('width: 0.9 mm fails and 1.0 mm passes', () => {
-    const thin = check(withTrace('n1', 0.9, [15.24, 12.7], [22.86, 12.7]))
+    const thin = checkBoard(withTrace('n1', 0.9, [15.24, 12.7], [22.86, 12.7]))
     expect(hard(thin)).toEqual(['width'])
-    const ok = check(withTrace('n1', 1.0, [15.24, 12.7], [22.86, 12.7]))
+    const ok = checkBoard(withTrace('n1', 1.0, [15.24, 12.7], [22.86, 12.7]))
     expect(ok.errors).toEqual([])
     expect(ok.passed).toBe(true)
   })
 
   it('edge: copper closer than 1.0 mm to the board edge fails', () => {
-    const r = check(withTrace('vbat', 1.5, [5.08, 5.08], [0.9, 9.26], [0.9, 12.7], [5.08, 12.7]))
+    const r = checkBoard(withTrace('vbat', 1.5, [5.08, 5.08], [0.9, 9.26], [0.9, 12.7], [5.08, 12.7]))
     expect(hard(r)).toContain('edge')
     expect(r.passed).toBe(false)
     // 1.0 mm exactly is allowed.
-    const ok = check(withTrace('vbat', 1.5, [5.08, 5.08], [1.75, 8.41], [1.75, 12.7], [5.08, 12.7]))
+    const ok = checkBoard(withTrace('vbat', 1.5, [5.08, 5.08], [1.75, 8.41], [1.75, 12.7], [5.08, 12.7]))
     expect(kinds(ok)).not.toContain('edge')
   })
 
   it('off-board: rotating a part beside the edge so its pads leave the board is caught', () => {
-    const before = check(build(emptyBoard('starter'), place('R1', 2.54, 20.32)))
+    const before = checkBoard(build(emptyBoard('starter'), place('R1', 2.54, 20.32)))
     expect(kinds(before)).not.toContain('off-board')
     expect(kinds(before)).not.toContain('edge')
-    const after = check(build(emptyBoard('starter'), place('R1', 2.54, 20.32), rotate('R1')))
+    const after = checkBoard(build(emptyBoard('starter'), place('R1', 2.54, 20.32), rotate('R1')))
     expect(kinds(after)).toContain('off-board')
     expect(after.errors.filter(e => e.kind === 'edge').map(e => e.message)).toContain(
       'R1 pin 2 is closer than 1 mm to the board edge.',
@@ -141,23 +134,23 @@ describe('board check rules', () => {
   })
 
   it('overlap: two parts on top of each other fail', () => {
-    const r = check(build(starterBoard, place('LED1', 10.16, 12.7)))
+    const r = checkBoard(build(starterBoard, place('LED1', 10.16, 12.7)))
     expect(r.errors.filter(e => e.kind === 'overlap').map(e => e.message)).toEqual(['R1 and LED1 overlap.'])
     expect(r.passed).toBe(false)
   })
 
   it('angle: a segment that is not at a multiple of 45 degrees fails', () => {
-    const r = check(withTrace('n1', 1.5, [15.24, 12.7], [19.05, 10.5], [22.86, 12.7]))
+    const r = checkBoard(withTrace('n1', 1.5, [15.24, 12.7], [19.05, 10.5], [22.86, 12.7]))
     expect(hard(r)).toEqual(['angle', 'angle'])
     // 0, 45 and 90 degrees in every direction pass.
-    const ok = check(withTrace('n1', 1.5, [15.24, 12.7], [17.78, 10.16], [20.32, 10.16], [22.86, 12.7]))
+    const ok = checkBoard(withTrace('n1', 1.5, [15.24, 12.7], [17.78, 10.16], [20.32, 10.16], [22.86, 12.7]))
     expect(ok.errors).toEqual([])
   })
 
   it('text-zone: copper in the corner kept for the code text fails', () => {
     const z = TEXT_ZONE(CIRCUITS.starter)
     const y = z.y + z.h / 2
-    const r = check(build(starterBoard, trace('stub', 1.5, [z.x + 2, y], [z.x + 8, y])))
+    const r = checkBoard(build(starterBoard, trace('stub', 1.5, [z.x + 2, y], [z.x + 8, y])))
     expect(hard(r)).toEqual(['text-zone'])
     expect(r.passed).toBe(false)
   })
@@ -172,11 +165,22 @@ describe('board check rules', () => {
       expect(z.h).toBeGreaterThanOrEqual(2.5 + 0.6)
       expect(z.w).toBeGreaterThanOrEqual(6 * 1.5)
       expect(z.x).toBeGreaterThan(c.board.w / 2)
+      // Exactly the six letters, their pen and the clear margin round them.
+      const t = CODE_TEXT
+      expect(z.w).toBeCloseTo((t.chars - 1) * t.advance + t.glyphWidth + t.stroke + 2 * t.margin, 9)
     }
   })
 
+  it('neighbouring letters of the code text leave clear board between them', () => {
+    const t = CODE_TEXT
+    expect(t.glyphWidth).toBeCloseTo(1.4, 9)
+    // The letter's outer width is its centreline plus the pen; what is left of
+    // the advance is bare board, which keeps the letters apart after etching.
+    expect(t.advance - (t.glyphWidth + t.stroke)).toBeGreaterThanOrEqual(0.5 - 1e-9)
+  })
+
   it('dangling: a trace end on nothing is a warning only, and the board still passes', () => {
-    const r = check(build(starterBoard, trace('stub', 1.5, [5.08, 12.7], [2.54, 15.24])))
+    const r = checkBoard(build(starterBoard, trace('stub', 1.5, [5.08, 12.7], [2.54, 15.24])))
     expect(r.errors).toHaveLength(1)
     expect(r.errors[0]?.kind).toBe('dangling')
     expect(r.errors[0]?.warning).toBe(true)
@@ -185,7 +189,7 @@ describe('board check rules', () => {
   })
 
   it('a trace lifted in empty space is reported as dangling, never a crash', () => {
-    const r = check(build(starterBoard, trace('loose', 1.5, [15.24, 20.32], [17.78, 17.78])))
+    const r = checkBoard(build(starterBoard, trace('loose', 1.5, [15.24, 20.32], [17.78, 17.78])))
     expect(r.errors.map(e => e.kind)).toEqual(['dangling', 'dangling'])
     expect(r.passed).toBe(true)
   })
@@ -195,7 +199,7 @@ describe('board check rules', () => {
     if (!saved) throw new Error('no led-5mm')
     try {
       FOOTPRINTS['led-5mm'] = { ...saved, pads: saved.pads.map(p => ({ ...p, drill: 1.0 })) }
-      const r = check(starterBoard)
+      const r = checkBoard(starterBoard)
       expect(r.errors.filter(e => e.kind === 'ring').map(e => e.message)).toEqual([
         'LED1 pin A has less than 0.4 mm of copper round its hole.',
         'LED1 pin K has less than 0.4 mm of copper round its hole.',
@@ -204,16 +208,16 @@ describe('board check rules', () => {
     } finally {
       FOOTPRINTS['led-5mm'] = saved
     }
-    expect(check(starterBoard).passed).toBe(true)
+    expect(checkBoard(starterBoard).passed).toBe(true)
   })
 
   it('an unplaced part fails the check', () => {
-    const r = check(build(starterBoard, { kind: 'unplace', ref: 'LED1' }))
+    const r = checkBoard(build(starterBoard, { kind: 'unplace', ref: 'LED1' }))
     expect(r.passed).toBe(false)
     expect(r.errors.map(e => e.message)).toContain('LED1 is not on the board yet.')
     // Both of LED1's connections are still to make.
     expect(r.unrouted).toBe(2)
-    const none = check(emptyBoard('psu'))
+    const none = checkBoard(emptyBoard('psu'))
     expect(none.passed).toBe(false)
     expect(none.errors.filter(e => e.kind === 'unrouted')).toHaveLength(CIRCUITS.psu.parts.length)
   })
@@ -229,9 +233,25 @@ describe('board check rules', () => {
 
 describe('check messages', () => {
   it('messages never contain "route", "go via" or "try" and have no dashes', () => {
-    // Every rule above has run by now; add a board that breaks all of them at once.
+    // The guard builds its own rule-breaking boards, one or more per kind, so
+    // it holds when run on its own as well as after the rule tests above.
     const z = TEXT_ZONE(CIRCUITS.starter)
-    check(
+    const zy = z.y + z.h / 2
+    const boards: Board[] = [
+      build(starterBoard, { kind: 'deleteTrace', id: 'n1' }),
+      build(starterBoard, trace('bridge', 1.5, [19.05, 12.7], [19.05, 5.08])),
+      build(starterBoard, trace('stub', 1.5, [5.83 + 0.45 + 0.75, 8], [5.83 + 0.45 + 0.75, 10])),
+      build(starterBoard, trace('stub', 1.5, [10.16, 6.18 + 0.45 + 0.75], [10.16, 9])),
+      withTrace('n1', 0.9, [15.24, 12.7], [22.86, 12.7]),
+      withTrace('vbat', 1.5, [5.08, 5.08], [0.9, 9.26], [0.9, 12.7], [5.08, 12.7]),
+      build(emptyBoard('starter'), place('R1', 2.54, 20.32), rotate('R1')),
+      build(starterBoard, place('LED1', 10.16, 12.7)),
+      withTrace('n1', 1.5, [15.24, 12.7], [19.05, 10.5], [22.86, 12.7]),
+      build(starterBoard, trace('stub', 1.5, [z.x + 2, zy], [z.x + 8, zy])),
+      build(starterBoard, trace('stub', 1.5, [5.08, 12.7], [2.54, 15.24])),
+      build(starterBoard, { kind: 'unplace', ref: 'LED1' }),
+      emptyBoard('psu'),
+      // One board that breaks most rules at once.
       build(
         emptyBoard('starter'),
         place('J1', 5.08, 5.08),
@@ -241,7 +261,20 @@ describe('check messages', () => {
         trace('b', 1.5, [z.x + 1, z.y + 1], [z.x + 5, z.y + 1]),
         trace('c', 1.5, [5.08, 5.08], [10.16, 5.08]),
       ),
-    )
+    ]
+    const errors = boards.flatMap(b => checkBoard(b).errors)
+    // A pad with too thin a ring, which no real footprint has.
+    const saved = FOOTPRINTS['led-5mm']
+    if (!saved) throw new Error('no led-5mm')
+    try {
+      FOOTPRINTS['led-5mm'] = { ...saved, pads: saved.pads.map(p => ({ ...p, drill: 1.0 })) }
+      errors.push(...checkBoard(starterBoard).errors)
+    } finally {
+      FOOTPRINTS['led-5mm'] = saved
+    }
+    // Every kind of message is looked at, not only the ones some board happened to produce.
+    expect(new Set(errors.map(e => e.kind))).toEqual(new Set(CHECK_KINDS))
+    const messages = errors.map(e => e.message)
     expect(messages.length).toBeGreaterThan(20)
     const seen = new Set(messages)
     for (const m of seen) {

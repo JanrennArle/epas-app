@@ -20,6 +20,7 @@ import {
 } from './pcb'
 import type { Board, Capsule, Circuit, CircuitId, PadItem, Pt } from './pcb'
 import type { SimRecord } from './store'
+import { GLYPH } from './strokeFont'
 
 export type CheckKind =
   | 'unrouted'
@@ -77,16 +78,19 @@ export const MIN_RING = 0.4
 
 /**
  * The copper text that carries the participant code: six characters, 2.5 mm
- * high, drawn with 0.6 mm strokes. Each glyph is at most `glyphWidth` wide and
- * the next starts `advance` along. `margin` is clear copper kept round the text
- * inside the zone, so copper just outside the zone is still a clearance away.
+ * high, drawn with 0.6 mm strokes. Each glyph's centreline is `glyphWidth`
+ * wide and the next starts `advance` along, both taken from the stroke font,
+ * so a 2.0 mm wide letter leaves 0.5 mm of clear board before the next one.
+ * `margin` is clear copper kept round the text inside the zone, so copper just
+ * outside the zone is still a clearance away.
  */
+const TEXT_HEIGHT = 2.5
 export const CODE_TEXT = {
   chars: 6,
-  height: 2.5,
+  height: TEXT_HEIGHT,
   stroke: 0.6,
-  glyphWidth: 1.9,
-  advance: 2.5,
+  glyphWidth: TEXT_HEIGHT * GLYPH.width,
+  advance: TEXT_HEIGHT * GLYPH.advance,
   margin: 0.5,
 } as const
 
@@ -460,7 +464,8 @@ export function checkBoard(b: Board): CheckResult {
     .map(x => x.e)
 
   return {
-    passed: unplaced.length === 0 && sorted.every(e => e.warning === true),
+    // An unplaced part is already an `unrouted` error, so it fails here too.
+    passed: sorted.every(e => e.warning === true),
     errors: sorted,
     unrouted: unroutedCount(circuit, pads, padIsland, placed),
   }

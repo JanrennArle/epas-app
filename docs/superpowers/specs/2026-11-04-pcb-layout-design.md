@@ -105,15 +105,15 @@ Print is disabled until the board passes. **A passing board is the only success 
 
 ### 6.1 What it is
 
-One PDF, true millimetre scale, sized short bond (8.5 x 11 in) with everything inside a 200 x 270 mm safe area, so it prints at true size on A4, short bond and long bond paper alike *(my call: short bond is the usual school paper)*, made inside the app with no internet, saved with a "Save PDF" button:
+One PDF file of one or two pages, true millimetre scale, sized short bond (8.5 x 11 in) with everything inside a 200 x 270 mm safe area, so it prints at true size on A4, short bond and long bond paper alike *(my call: short bond is the usual school paper)*, made inside the app with no internet, saved with a "Save PDF" button. *(Correction, plan 13: the power supply's two copper sheets, placement sheet, parts list, schematic and safety note do not fit one short bond page legibly, so the sheets run in the order below and move onto a second page when the first is full. The header and the 50 mm check bar are on every page.)*
 
 - **Web and the single HTML file:** the PDF downloads.
 - **Android app:** the phone's share menu opens (the app already uses `@capacitor/filesystem` and `@capacitor/share` for its exports), so the student can send it to Messenger, Drive or email for whoever prints.
 
 ### 6.2 What is on it (accepted in the mockup)
 
-- **Header:** "EPAS PCB layout", circuit name, participant code, date, "board check passed".
-- **The 50 mm check bar** with "Print at 100% (actual size). Measure this bar: it must be exactly 50 mm." Phones and print shops often scale to fit the page; if the bar is not 50 mm, the parts will not fit the holes.
+- **Header, on every page:** "EPAS PCB layout", circuit name, participant code, date, "board check passed".
+- **The 50 mm check bar, on every page,** with "Print at 100% (actual size). Measure this bar: it must be exactly 50 mm." Phones and print shops often scale to fit the page; if the bar is not 50 mm, the parts will not fit the holes.
 - **Sheet 1, toner transfer.** The copper layer as the editor shows it (seen from the component side). Ironed face down onto the copper, it comes out correct. Its caption says: "For toner transfer: laser print on glossy paper, iron this side down. The board name reads backwards here; that is correct."
 - **Sheet 2, marker.** The copper layer as seen from the copper side, which is the mirror image of the editor view. Its caption says: "For marker: lay this on the copper side and trace it. The board name reads normally here."
 - **Sheet 3, parts placement and drilling.** The component side: part outlines, reference labels (R1, Q1), polarity marks and every drill hole, with the drill sizes.

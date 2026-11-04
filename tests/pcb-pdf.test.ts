@@ -1,0 +1,446 @@
+import { describe, expect, it } from 'vitest'
+import { CIRCUITS, CIRCUIT_ORDER } from '../src/content/pcb/circuits'
+import { applyEdit } from '../src/lib/pcb'
+import type { Board, CircuitId } from '../src/lib/pcb'
+import { CODE_TEXT, TEXT_ZONE } from '../src/lib/pcbCheck'
+import { boardPdf, copperText, textWidth } from '../src/lib/pcbPdf'
+import { FONT_CHARS, GLYPH, textStrokes } from '../src/lib/strokeFont'
+import { starterBoard } from './fixtures/pcb/starter'
+import { psuBoard } from './fixtures/pcb/psu'
+import { flasherBoard } from './fixtures/pcb/flasher'
+
+/**
+ * The print file is etched for real: a sheet at the wrong scale or the wrong
+ * way round wastes a copper board and its etchant. These tests read the PDF
+ * back the way a viewer would, from its own bytes, and use their own
+ * millimetre to point factor rather than the writer's.
+ */
+
+const PT_PER_MM = 72 / 25.4
+const CODE = 'EPAS-ABC234'
+const DATE = '2026-11-04'
+
+const FIXTURES: Record<CircuitId, Board> = {
+  starter: { ...starterBoard, passed: true },
+  psu: { ...psuBoard, passed: true },
+  flasher: { ...flasherBoard, passed: true },
+}
+
+const pdfOf = (id: CircuitId): string => boardPdf(FIXTURES[id], { code: CODE, date: DATE })
+
+// ---------------------------------------------------------------------------
+// A small reader: objects, pages, and the operators of each content stream.
+// ---------------------------------------------------------------------------
+
+interface Op {
+  op: string
+  args: Array<number | string>
+}
+
+interface Page {
+  box: number[]
+  ops: Op[]
+}
+
+function objects(pdf: string): Map<number, string> {
+  const out = new Map<number, string>()
+  const re = /(\d+) 0 obj\s*([\s\S]*?)endobj/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(pdf)) !== null) out.set(Number(m[1]), m[2] ?? '')
+  return out
+}
+
+function unescape(s: string): string {
+  return s.slice(1, -1).replace(/\\([()\\])/g, '$1')
+}
+
+function parseOps(stream: string): Op[] {
+  const tokens = stream.match(/\((?:\\.|[^\\)])*\)|\/[A-Za-z0-9]+|-?\d*\.?\d+|[A-Za-z*'"]+/g) ?? []
+  const ops: Op[] = []
+  let args: Array<number | string> = []
+  for (const t of tokens) {
+    if (t.startsWith('(') || t.startsWith('/')) args.push(t)
+    else if (/^-?\d*\.?\d+$/.test(t)) args.push(Number(t))
+    else {
+      ops.push({ op: t, args })
+      args = []
+    }
+  }
+  return ops
+}
+
+function pages(pdf: string): Page[] {
+  const objs = objects(pdf)
+  const root = /\/Root (\d+) 0 R/.exec(pdf)
+  const catalog = objs.get(Number(root?.[1]))
+  const pagesRef = /\/Pages (\d+) 0 R/.exec(catalog ?? '')
+  const tree = objs.get(Number(pagesRef?.[1])) ?? ''
+  const kids = [...(/\/Kids \[([^\]]*)\]/.exec(tree)?.[1] ?? '').matchAll(/(\d+) 0 R/g)].map(k => Number(k[1]))
+  return kids.map(k => {
+    const page = objs.get(k) ?? ''
+    const box = (/\/MediaBox \[([^\]]*)\]/.exec(page)?.[1] ?? '').trim().split(/\s+/).map(Number)
+    const contents = Number(/\/Contents (\d+) 0 R/.exec(page)?.[1])
+    const body = objs.get(contents) ?? ''
+    const stream = /stream\n([\s\S]*?)\nendstream/.exec(body)?.[1] ?? ''
+    return { box, ops: parseOps(stream) }
+  })
+}
+
+/** The operators between `/tag BMC` and its matching EMC. */
+function section(ops: Op[], tag: string): Op[] | null {
+  const start = ops.findIndex(o => o.op === 'BMC' && o.args[0] === `/${tag}`)
+  if (start < 0) return null
+  let depth = 0
+  for (let i = start; i < ops.length; i++) {
+    const o = ops[i]
+    if (!o) continue
+    if (o.op === 'BMC') depth++
+    if (o.op === 'EMC') depth--
+    if (depth === 0) return ops.slice(start + 1, i)
+  }
+  return null
+}
+
+/** Every path coordinate, in order, with the line width in force. */
+function points(ops: Op[]): Array<{ x: number; y: number; w: number }> {
+  const out: Array<{ x: number; y: number; w: number }> = []
+  let w = 1
+  for (const o of ops) {
+    const n = o.args.filter((a): a is number => typeof a === 'number')
+    if (o.op === 'w') w = n[0] ?? w
+    if (o.op === 'm' || o.op === 'l' || o.op === 'c') {
+      for (let i = 0; i + 1 < n.length; i += 2) out.push({ x: n[i] ?? NaN, y: n[i + 1] ?? NaN, w })
+    }
+    if (o.op === 're') {
+      const [x = NaN, y = NaN, rw = NaN, rh = NaN] = n
+      out.push({ x, y, w }, { x: x + rw, y: y + rh, w })
+    }
+  }
+  return out
+}
+
+interface Text {
+  s: string
+  x: number
+  y: number
+  size: number
+}
+
+function texts(ops: Op[]): Text[] {
+  const out: Text[] = []
+  let size = 0
+  let x = 0
+  let y = 0
+  for (const o of ops) {
+    if (o.op === 'Tf') size = Number(o.args[1])
+    if (o.op === 'Tm') {
+      x = Number(o.args[4])
+      y = Number(o.args[5])
+    }
+    if (o.op === 'Tj') out.push({ s: unescape(String(o.args[0])), x, y, size })
+  }
+  return out
+}
+
+const allText = (ops: Op[]): string => texts(ops).map(t => t.s).join(' ').replace(/\s+/g, ' ')
+
+function bounds(ps: Array<{ x: number; y: number }>): { x0: number; x1: number; y0: number; y1: number } {
+  return {
+    x0: Math.min(...ps.map(p => p.x)),
+    x1: Math.max(...ps.map(p => p.x)),
+    y0: Math.min(...ps.map(p => p.y)),
+    y1: Math.max(...ps.map(p => p.y)),
+  }
+}
+
+function sheet(id: CircuitId, tag: string): Op[] {
+  for (const p of pages(pdfOf(id))) {
+    const s = section(p.ops, tag)
+    if (s) return s
+  }
+  throw new Error(`${id} has no ${tag} section`)
+}
+
+// ---------------------------------------------------------------------------
+
+describe('the stroke font', () => {
+  it('draws every letter and digit, each inside its own box', () => {
+    const want = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789']
+    expect([...FONT_CHARS].sort()).toEqual(want.sort())
+    const h = 2.5
+    for (const ch of want) {
+      const strokes = textStrokes(ch, { x: 0, y: 0 }, h)
+      expect(strokes.length, ch).toBeGreaterThan(0)
+      for (const s of strokes) {
+        expect(s.length, ch).toBeGreaterThanOrEqual(2)
+        for (const p of s) {
+          expect(p.x, ch).toBeGreaterThanOrEqual(-1e-9)
+          expect(p.x, ch).toBeLessThanOrEqual(h * GLYPH.width + 1e-9)
+          expect(p.y, ch).toBeGreaterThanOrEqual(-1e-9)
+          expect(p.y, ch).toBeLessThanOrEqual(h + 1e-9)
+        }
+      }
+    }
+    // No two characters share a drawing.
+    const drawings = want.map(ch => JSON.stringify(textStrokes(ch, { x: 0, y: 0 }, 1)))
+    expect(new Set(drawings).size).toBe(want.length)
+  })
+
+  it('steps one advance per glyph and skips unknown characters without a gap', () => {
+    const at = { x: 3, y: 4 }
+    const two = textStrokes('AB', at, 2.5)
+    const b = textStrokes('B', { x: 3 + 2.5 * GLYPH.advance, y: 4 }, 2.5)
+    expect(two.slice(textStrokes('A', at, 2.5).length)).toEqual(b)
+    expect(textStrokes('A-?b B', at, 2.5)).toEqual(two)
+    expect(textStrokes('', at, 2.5)).toEqual([])
+  })
+
+  it('uses the board check metrics for the code text', () => {
+    expect(CODE_TEXT.glyphWidth).toBeCloseTo(CODE_TEXT.height * GLYPH.width, 9)
+    expect(CODE_TEXT.advance).toBeCloseTo(CODE_TEXT.height * GLYPH.advance, 9)
+  })
+})
+
+describe('copper text', () => {
+  it('copper text is the last six characters of the code and is mirrored on the toner sheet', () => {
+    for (const id of CIRCUIT_ORDER) {
+      const b = FIXTURES[id]
+      const z = TEXT_ZONE(CIRCUITS[id])
+      const t = CODE_TEXT
+      const inset = t.margin + t.stroke / 2
+      const plain = textStrokes('ABC234', { x: z.x + inset, y: z.y + inset }, t.height)
+      const cx = z.x + z.w / 2
+      const mirrored = plain.map(s => s.map(p => ({ x: 2 * cx - p.x, y: p.y })))
+      const got = copperText(b, CODE)
+      expect(got.length).toBe(mirrored.length)
+      got.forEach((s, i) =>
+        s.forEach((p, j) => {
+          expect(p.x).toBeCloseTo(mirrored[i]?.[j]?.x ?? NaN, 9)
+          expect(p.y).toBeCloseTo(mirrored[i]?.[j]?.y ?? NaN, 9)
+        }),
+      )
+      // The first letter sits at the right: it reads backwards from the component side.
+      const first = textStrokes('A', { x: 0, y: 0 }, t.height).length
+      const firstXs = got.slice(0, first).flat().map(p => p.x)
+      const lastXs = got.slice(-1).flat().map(p => p.x)
+      expect(Math.min(...firstXs)).toBeGreaterThan(Math.max(...lastXs))
+      // The pen stays inside the zone, a margin in from its edges.
+      for (const p of got.flat()) {
+        expect(p.x - t.stroke / 2).toBeGreaterThanOrEqual(z.x + t.margin - 1e-9)
+        expect(p.x + t.stroke / 2).toBeLessThanOrEqual(z.x + z.w - t.margin + 1e-9)
+        expect(p.y - t.stroke / 2).toBeGreaterThanOrEqual(z.y + t.margin - 1e-9)
+        expect(p.y + t.stroke / 2).toBeLessThanOrEqual(z.y + z.h - t.margin + 1e-9)
+      }
+    }
+  })
+
+  it('the code text in the PDF is the copper text, backwards on the toner sheet and readable on the marker sheet', () => {
+    for (const id of CIRCUIT_ORDER) {
+      const toner = sheet(id, 'Toner')
+      const marker = sheet(id, 'Marker')
+      const tb = bounds(points(toner))
+      const mb = bounds(points(marker))
+      // Toner: the editor view, so board (x, y) sits at (left + x, top - y) in points.
+      const tText = points(section(toner, 'CodeText') ?? [])
+      const want = copperText(FIXTURES[id], CODE).flat()
+      expect(tText.length).toBe(want.length)
+      tText.forEach((p, i) => {
+        expect(p.x).toBeCloseTo(tb.x0 + (want[i]?.x ?? NaN) * PT_PER_MM, 2)
+        expect(p.y).toBeCloseTo(tb.y1 - (want[i]?.y ?? NaN) * PT_PER_MM, 2)
+      })
+      // Marker: the mirror, so the first letter is now at the left.
+      const mText = points(section(marker, 'CodeText') ?? [])
+      const firstN = textStrokes('A', { x: 0, y: 0 }, 1).flat().length
+      const lastN = textStrokes('4', { x: 0, y: 0 }, 1).flat().length
+      const mFirst = mText.slice(0, firstN).map(p => p.x - mb.x0)
+      const mLast = mText.slice(-lastN).map(p => p.x - mb.x0)
+      expect(Math.max(...mFirst)).toBeLessThan(Math.min(...mLast))
+    }
+  })
+})
+
+describe('the PDF', () => {
+  it('the PDF is pure ASCII and starts with %PDF-1.4', () => {
+    for (const id of CIRCUIT_ORDER) {
+      const pdf = pdfOf(id)
+      expect(pdf.startsWith('%PDF-1.4\n')).toBe(true)
+      expect(/^[\x09\x0a\x0d\x20-\x7e]*$/.test(pdf)).toBe(true)
+      expect(pdf.trimEnd().endsWith('%%EOF')).toBe(true)
+      // The cross reference table points at each object's first byte.
+      const start = Number(/startxref\s+(\d+)/.exec(pdf)?.[1])
+      expect(pdf.slice(start, start + 4)).toBe('xref')
+      const head = /xref\n0 (\d+)\n/.exec(pdf.slice(start))
+      const count = Number(head?.[1])
+      const rows = pdf.slice(start + (head?.[0].length ?? 0)).split('\n').slice(0, count)
+      expect(rows[0]).toBe('0000000000 65535 f ')
+      for (let n = 1; n < count; n++) {
+        const off = Number(rows[n]?.slice(0, 10))
+        expect(rows[n]).toMatch(/^\d{10} 00000 n $/)
+        expect(pdf.slice(off, off + `${n} 0 obj`.length)).toBe(`${n} 0 obj`)
+      }
+      // Each stream's /Length is its byte count.
+      for (const body of objects(pdf).values()) {
+        const m = /\/Length (\d+) >>\nstream\n([\s\S]*?)\nendstream/.exec(body)
+        if (m) expect(m[2]?.length).toBe(Number(m[1]))
+      }
+      expect(pdf).toContain('/BaseFont /Helvetica')
+      expect(pdf).toContain('/Encoding /WinAnsiEncoding')
+    }
+  })
+
+  it('every page is 612 by 792 points and all drawing stays inside the 200 x 270 mm safe area', () => {
+    const left = ((215.9 - 200) / 2) * PT_PER_MM
+    const right = left + 200 * PT_PER_MM
+    const bottom = ((279.4 - 270) / 2) * PT_PER_MM
+    const top = bottom + 270 * PT_PER_MM
+    const counts: Record<string, number> = {}
+    for (const id of CIRCUIT_ORDER) {
+      const ps = pages(pdfOf(id))
+      counts[id] = ps.length
+      expect(ps.length).toBeGreaterThanOrEqual(1)
+      expect(ps.length).toBeLessThanOrEqual(2)
+      for (const p of ps) {
+        expect(p.box).toEqual([0, 0, 612, 792])
+        const pts = points(p.ops)
+        expect(pts.length).toBeGreaterThan(50)
+        for (const q of pts) {
+          expect(q.x - q.w / 2, id).toBeGreaterThanOrEqual(left)
+          expect(q.x + q.w / 2, id).toBeLessThanOrEqual(right)
+          expect(q.y - q.w / 2, id).toBeGreaterThanOrEqual(bottom)
+          expect(q.y + q.w / 2, id).toBeLessThanOrEqual(top)
+        }
+        for (const t of texts(p.ops)) {
+          expect(t.x, t.s).toBeGreaterThanOrEqual(left)
+          expect(t.x + textWidth(t.s, t.size), t.s).toBeLessThanOrEqual(right)
+          expect(t.y - 0.25 * t.size, t.s).toBeGreaterThanOrEqual(bottom)
+          expect(t.y + 0.75 * t.size, t.s).toBeLessThanOrEqual(top)
+        }
+      }
+    }
+    // The page count per circuit, so a layout change that spills is seen.
+    expect(counts).toEqual({ starter: 1, psu: 2, flasher: 2 })
+  })
+
+  it('the 50 mm bar is exactly 141.73 points long, on every page with its caption', () => {
+    for (const id of CIRCUIT_ORDER) {
+      for (const p of pages(pdfOf(id))) {
+        const bar = section(p.ops, 'Bar')
+        expect(bar, id).not.toBeNull()
+        const rects = (bar ?? []).filter(o => o.op === 're')
+        expect(rects.length).toBe(1)
+        expect(Number(rects[0]?.args[2])).toBeCloseTo(141.73, 2)
+        expect(Math.abs(Number(rects[0]?.args[2]) - (50 / 25.4) * 72)).toBeLessThan(0.01)
+        expect(allText(p.ops)).toContain(
+          'Print at 100% (actual size). Measure this bar: it must be exactly 50 mm.',
+        )
+      }
+    }
+  })
+
+  it('the header names the circuit, the code and "board check passed"', () => {
+    for (const id of CIRCUIT_ORDER) {
+      for (const p of pages(pdfOf(id))) {
+        const head = allText(section(p.ops, 'Header') ?? [])
+        expect(head).toContain('EPAS PCB layout')
+        expect(head).toContain(CIRCUITS[id].title)
+        expect(head).toContain(CODE)
+        expect(head).toContain(DATE)
+        expect(head).toContain('board check passed')
+      }
+    }
+  })
+
+  it('the sheets come in the order of the spec', () => {
+    const order = ['Toner', 'Marker', 'Placement', 'Parts', 'Schematic', 'Safety']
+    for (const id of CIRCUIT_ORDER) {
+      const seen = pages(pdfOf(id)).flatMap(p =>
+        p.ops.filter(o => o.op === 'BMC').map(o => String(o.args[0]).slice(1)).filter(t => order.includes(t)),
+      )
+      expect(seen).toEqual(order)
+    }
+  })
+
+  it('the marker copper is the mirror of the toner copper, and the toner copper is the editor view', () => {
+    for (const id of CIRCUIT_ORDER) {
+      const toner = points(sheet(id, 'Toner'))
+      const marker = points(sheet(id, 'Marker'))
+      expect(marker.length).toBe(toner.length)
+      const tb = bounds(toner)
+      const mb = bounds(marker)
+      const tc = (tb.x0 + tb.x1) / 2
+      const mc = (mb.x0 + mb.x1) / 2
+      // The sheets' outlines are the board, at true size.
+      const c = CIRCUITS[id]
+      expect(tb.x1 - tb.x0).toBeCloseTo(c.board.w * PT_PER_MM, 2)
+      expect(tb.y1 - tb.y0).toBeCloseTo(c.board.h * PT_PER_MM, 2)
+      toner.forEach((p, i) => {
+        const q = marker[i]
+        expect(q?.x ?? NaN).toBeCloseTo(mc - (p.x - tc), 2)
+        expect(q?.y ?? NaN).toBeCloseTo(p.y, 2)
+        expect(q?.w).toBe(p.w)
+      })
+      // Toner copper is the board as the editor holds it: every trace corner
+      // appears at (left + x, top - y).
+      const b = FIXTURES[id]
+      for (const t of b.traces) {
+        for (const v of t.points) {
+          const x = tb.x0 + v.x * PT_PER_MM
+          const y = tb.y1 - v.y * PT_PER_MM
+          const hit = toner.some(p => Math.abs(p.x - x) < 0.01 && Math.abs(p.y - y) < 0.01)
+          expect(hit, `${id} ${t.id} ${v.x},${v.y}`).toBe(true)
+        }
+      }
+      const all = allText(pages(pdfOf(id)).flatMap(p => p.ops))
+      expect(all).toContain(
+        'For toner transfer: laser print on glossy paper, iron this side down. The board name reads backwards here; that is correct.',
+      )
+      expect(all).toContain('For marker: lay this on the copper side and trace it. The board name reads normally here.')
+    }
+  })
+
+  it('text uses "ohm" and contains no character above 127 and no dash', () => {
+    const texts3 = CIRCUIT_ORDER.map(id => allText(pages(pdfOf(id)).flatMap(p => p.ops)))
+    const [starter = '', psu = '', flasher = ''] = texts3
+    expect(starter).toContain('470 ohm')
+    expect(starter).toContain('yellow, violet, brown, gold')
+    expect(psu).toContain('1 kohm')
+    expect(psu).toContain('brown, black, red, gold')
+    expect(psu).toContain('1000 uF 25 V')
+    expect(flasher).toContain('47 kohm')
+    expect(flasher).toContain('yellow, violet, orange, gold')
+    for (const id of CIRCUIT_ORDER) {
+      const pdf = pdfOf(id)
+      expect([...pdf].every(ch => ch.charCodeAt(0) <= 127)).toBe(true)
+      // No en or em dash, whether typed or escaped into a WinAnsi string.
+      expect(new RegExp('[\\u2013\\u2014]').test(pdf)).toBe(false)
+      expect(/\\(226|227|x96|x97)/.test(pdf)).toBe(false)
+      const t = allText(pages(pdf).flatMap(p => p.ops))
+      // Nor a hyphen standing in for one.
+      expect(/ - |--/.test(t), t).toBe(false)
+      expect(t).toContain('Drill')
+      expect(t).toContain(`Board size: ${CIRCUITS[id].board.w} x ${CIRCUITS[id].board.h} mm`)
+    }
+  })
+
+  it('the psu PDF carries the off-board mains note and the etching safety note', () => {
+    const safety =
+      'Wear gloves and eye protection and work where the air moves. Ferric chloride stains and corrodes. The iron for toner transfer is hot enough to burn. Give the used etchant back to your teacher; never pour it down the drain.'
+    for (const id of CIRCUIT_ORDER) {
+      const t = allText(pages(pdfOf(id)).flatMap(p => p.ops))
+      expect(t).toContain(safety)
+      expect(allText(sheet(id, 'Safety'))).toContain(safety)
+      expect(allText(sheet(id, 'Placement'))).toContain('Wear eye protection when drilling.')
+    }
+    const note = CIRCUITS.psu.offBoard ?? ''
+    expect(note.length).toBeGreaterThan(20)
+    expect(allText(sheet('psu', 'Schematic'))).toContain(note)
+  })
+
+  it('a board that has not passed cannot be turned into a PDF', () => {
+    expect(() => boardPdf(psuBoard, { code: CODE, date: DATE })).toThrow()
+    // A pass flag left on a board that no longer passes is not enough either.
+    const broken = { ...applyEdit(FIXTURES.starter, { kind: 'deleteTrace', id: 'n1' }), passed: true }
+    expect(() => boardPdf(broken, { code: CODE, date: DATE })).toThrow()
+    expect(() => boardPdf(FIXTURES.starter, { code: CODE, date: DATE })).not.toThrow()
+  })
+})
