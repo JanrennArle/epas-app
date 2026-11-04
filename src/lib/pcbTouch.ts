@@ -15,6 +15,7 @@ import { CIRCUITS } from '../content/pcb/circuits'
 import { FOOTPRINTS } from '../content/pcb/footprints'
 import { applyEdit, boardPads, defaultWidth, pointSegDist2, rotPt, snapCorner, snapPart, traceCapsules } from './pcb'
 import type { Board, Footprint, Pt, Rot } from './pcb'
+import { checkBoard } from './pcbCheck'
 
 export type CopperHit =
   | { kind: 'pad'; ref: string; pad: string; at: Pt }
@@ -262,4 +263,20 @@ export function rotateInPlace(b: Board, ref: string): Board {
   const now = turned.placements.find(p => p.ref === ref)
   if (!now) return turned
   return applyEdit(turned, { kind: 'place', ref, at: originFor(fp, now.rot, before) })
+}
+
+/**
+ * A board just loaded from the phone, with its pass worked out again. A
+ * restored board never carries a pass (`restoreBoard`), so a student who
+ * passed and came back would otherwise have to press Check again, adding a
+ * record for a board already checked. This runs the same check silently: it
+ * records nothing, and passes exactly the boards a Check would pass.
+ */
+export function settleLoaded(b: Board): Board {
+  return checkBoard(b).passed ? { ...b, passed: true } : { ...b, passed: false }
+}
+
+/** A board as Undo keeps it: never passed, so Undo cannot bring Print back without a new Check. */
+export function forHistory(b: Board): Board {
+  return b.passed ? { ...b, passed: false } : b
 }

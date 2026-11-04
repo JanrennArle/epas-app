@@ -135,3 +135,35 @@ export function step(s: GestureState, e: GestureEvent): { state: GestureState; a
     }
   }
 }
+
+/**
+ * One gesture shared by every surface of the lab: the board and each chip in
+ * the parts tray. Every pointer, wherever it lands, feeds the same machine, so
+ * a second finger anywhere (another chip, the board during a tray drag) is a
+ * second pointer and turns the gesture into pan and zoom, never a second drag.
+ * `source` is where the first pointer of the gesture went down; it says what
+ * the gesture's segment or tap belongs to, and clears when every pointer is
+ * up. Events must all be in one coordinate frame (the viewport's).
+ */
+export interface SharedGesture<S> {
+  g: GestureState
+  source: S | null
+}
+
+export function initialShared<S>(): SharedGesture<S> {
+  return { g: IDLE, source: null }
+}
+
+export function sharedStep<S>(
+  s: SharedGesture<S>,
+  e: GestureEvent,
+  from: S,
+): { state: SharedGesture<S>; action: GestureAction; source: S | null } {
+  const source = s.g.kind === 'idle' && e.type === 'down' ? from : s.source
+  const r = step(s.g, e)
+  return {
+    state: { g: r.state, source: r.state.kind === 'idle' ? null : source },
+    action: r.action,
+    source,
+  }
+}

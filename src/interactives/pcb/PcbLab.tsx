@@ -7,10 +7,11 @@ import { applyEdit, emptyBoard, ratLines, remaining } from '../../lib/pcb'
 import type { Board, CircuitId, Placement, Pt } from '../../lib/pcb'
 import { checkBoard, nextAttempt, pcbEvidence } from '../../lib/pcbCheck'
 import type { CheckResult } from '../../lib/pcbCheck'
-import { initialGesture, step } from '../../lib/pcbGesture'
-import type { GestureAction, GestureEvent, GestureState } from '../../lib/pcbGesture'
+import { initialShared, sharedStep } from '../../lib/pcbGesture'
+import type { GestureAction, GestureEvent, SharedGesture } from '../../lib/pcbGesture'
 import {
-  beginRoute, commitLift, footprintOf, nearestCopper, originFor, partAt, partBox, placeCentred, planLift, rotateInPlace,
+  beginRoute, commitLift, footprintOf, forHistory, nearestCopper, originFor, partAt, partBox, placeCentred, planLift, rotateInPlace,
+  settleLoaded,
 } from '../../lib/pcbTouch'
 import type { Lift, Route } from '../../lib/pcbTouch'
 import { clearBoard, loadBoard, loadState, recordSim, saveBoard } from '../../lib/store'
@@ -44,6 +45,10 @@ const START_PX = 22
 const LAND_PX = 8
 /** Undo keeps this many earlier boards. */
 const UNDO = 100
+/** Where a pointer went down: the board, or one chip of the tray. */
+type Source = { kind: 'board' } | { kind: 'tray'; ref: string }
+const BOARD: Source = { kind: 'board' }
+
 /** Saves are at most this often, in ms. */
 const SAVE_MS = 1000
 
@@ -65,6 +70,8 @@ interface LabState {
   history: Board[]
   mode: Mode
   view: View | null
+  /** True once the student has panned or zoomed, so a resize keeps their view. */
+  moved: boolean
   size: { w: number; h: number } | null
   drag: Drag | null
   route: Route | null
@@ -78,13 +85,19 @@ interface LabState {
   note: string | null
 }
 
+/**
+ * The saved board, or an empty one. A saved board that passes is passed
+ * again here, silently and with no record, so coming back to a passed board
+ * does not mean pressing Check (and adding an attempt) to print it.
+ */
 function boardFor(id: CircuitId): Board {
-  return loadBoard(id) ?? emptyBoard(id)
+  const saved = loadBoard(id)
+  return saved ? settleLoaded(saved) : emptyBoard(id)
 }
 
 function fresh(id: CircuitId): LabState {
   return {
-    id, board: boardFor(id), history: [], mode: 'place', view: null, size: null, drag: null, route: null,
+    id, board: boardFor(id), history: [], mode: 'place', view: null, moved: false, size: null, drag: null, route: null,
     armed: null, selPart: null, selTrace: null, checked: null, focusErr: null, saveFailed: false, confirmClear: false, note: null,
   }
 }
@@ -123,7 +136,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
   const [initial] = useState(() => fresh('starter'))
   const st = useRef<LabState>(initial)
   const [, render] = useReducer((n: number) => n + 1, 0)
-  const gesture = useRef<GestureState>(initialGesture())
+  const gesture = useRef<SharedGesture<Source>>(initialShared())
   const svgRef = useRef<SVGSVGElement | null>(null)
   const save = useRef<{ timer: number | null; last: number; dirty: boolean }>({ timer: null, last: 0, dirty: false })
 
@@ -175,7 +188,8 @@ export function PcbLab({ onEvent }: InteractiveProps) {
       set(patch)
       return
     }
-    set({ board: next, history: [...s.history, s.board].slice(-UNDO), note: null, ...patch })
+    // A pass belongs to the board it was checked on: Undo never brings one back.
+    set({ board: next, history: [...s.history, forHistory(s.board)].slice(-UNDO), note: null, ...patch })
     scheduleSave()
   }
 
@@ -183,6 +197,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     const s = st.current
     const prev = s.history[s.history.length - 1]
     if (!prev) return
+    gesture.current = initialShared()
     // A route in progress carries on from its trace's last corner, if that trace survived.
     let route: Route | null = null
     if (s.route?.traceId) {
@@ -203,13 +218,13 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     flush()
     const size = st.current.size
     const next = fresh(id)
-    gesture.current = initialGesture()
-    st.current = { ...next, mode: st.current.mode, size, view: size ? fit(id, size.w, size.h) : null }
+    gesture.current = initialShared()
+    st.current = { ...next, mode: st.current.mode, size, view: size ? fit(id, size.w, size.h) : null, moved: false }
     render()
   }
 
   function switchMode(mode: Mode) {
-    gesture.current = initialGesture()
+    gesture.current = initialShared()
     set({ mode, drag: null, route: null, armed: null, selPart: null, selTrace: null })
   }
 
@@ -240,19 +255,29 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     const s = st.current
     if (w <= 0 || h <= 0) return
     if (s.size && Math.abs(s.size.w - w) < 1 && Math.abs(s.size.h - h) < 1) return
-    set({ size: { w, h }, view: fit(s.id, w, h) })
+    // Untouched, the whole board stays in view. Once the student has panned
+    // or zoomed (a phone turned on its side mid-route), keep their zoom and
+    // keep the board point at the middle of the view in the middle.
+    if (!s.moved || !s.view || !s.size) {
+      set({ size: { w, h }, view: fit(s.id, w, h) })
+      return
+    }
+    const v = s.view
+    const next = { s: v.s, tx: v.tx + (w - s.size.w) / 2, ty: v.ty + (h - s.size.h) / 2 }
+    st.current = { ...s, size: { w, h } }
+    set({ view: clampView(next) })
   }
 
   function onWheel(p: Pt, deltaY: number) {
     const v = st.current.view
     if (!v) return
-    set({ view: zoomAbout(v, Math.exp(-deltaY * 0.0015), p) })
+    set({ view: zoomAbout(v, Math.exp(-deltaY * 0.0015), local(p)), moved: true })
   }
 
   function zoomBy(k: number) {
     const s = st.current
     if (!s.view || !s.size) return
-    set({ view: zoomAbout(s.view, k, { x: s.size.w / 2, y: s.size.h / 2 }) })
+    set({ view: zoomAbout(s.view, k, { x: s.size.w / 2, y: s.size.h / 2 }), moved: true })
   }
 
   function toWorld(p: Pt): Pt {
@@ -260,32 +285,47 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     return { x: (p.x - v.tx) / v.s, y: (p.y - v.ty) / v.s }
   }
   const px = (n: number): number => n / (st.current.view?.s ?? 1)
-
-  // ---- pointers on the board -------------------------------------------------
-
-  function onPointer(e: GestureEvent) {
-    const r = step(gesture.current, e)
-    gesture.current = r.state
-    act(r.action)
-    // Anything that stops a single-finger drag (a second finger, a cancel)
-    // throws its preview away. The route keeps the corners already laid.
-    const drag = st.current.drag
-    if (drag && drag.kind !== 'tray' && r.state.kind !== 'drag') set({ drag: null })
+  /** A viewport point in the board view's own pixels. */
+  function local(p: Pt): Pt {
+    const r = svgRef.current?.getBoundingClientRect()
+    return r ? { x: p.x - r.left, y: p.y - r.top } : p
   }
 
-  function act(a: GestureAction) {
+  // ---- pointers ----------------------------------------------------------------
+  // The board and every tray chip feed one gesture, in viewport pixels. A
+  // second pointer anywhere is pan and zoom, so a second chip or a finger on
+  // the board during a tray drag never becomes a second drag.
+
+  function onPointer(e: GestureEvent, from: Source) {
+    const r = sharedStep(gesture.current, e, from)
+    gesture.current = r.state
+    if (r.source) act(r.action, r.source)
+    // Anything that stops a single-finger drag (a second finger, a cancel)
+    // throws its preview away, a tray part included. A route keeps the
+    // corners already laid.
+    if (st.current.drag && r.state.g.kind !== 'drag') set({ drag: null })
+  }
+
+  function act(a: GestureAction, src: Source) {
     const s = st.current
     if (a.kind === 'none') return
     if (a.kind === 'panzoom') {
       if (!s.view) return
       const panned = { ...s.view, tx: s.view.tx + a.dx, ty: s.view.ty + a.dy }
-      set({ view: zoomAbout(panned, a.scale, a.about), drag: null })
+      set({ view: zoomAbout(panned, a.scale, local(a.about)), drag: null, moved: true })
+      return
+    }
+    if (src.kind === 'tray') {
+      if (a.kind === 'tap') set({ armed: s.armed === src.ref ? null : src.ref, selPart: null })
+      else if (a.final) onTrayDrop(src.ref, a.to)
+      else onTrayDrag(src.ref, a.to)
       return
     }
     if (a.kind === 'tap') {
-      tap(toWorld(a.p))
+      tap(toWorld(local(a.p)))
       return
     }
+    a = { ...a, from: local(a.from), to: local(a.to) }
     // A segment: the first one decides what the drag is.
     let drag = s.drag
     if (!drag) {
@@ -295,7 +335,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     const w = toWorld(a.to)
     if (drag.kind === 'pan') {
       if (!s.view) return
-      set({ view: clampView({ ...s.view, tx: s.view.tx + a.to.x - drag.last.x, ty: s.view.ty + a.to.y - drag.last.y }), drag: a.final ? null : { kind: 'pan', last: a.to } })
+      set({ view: clampView({ ...s.view, tx: s.view.tx + a.to.x - drag.last.x, ty: s.view.ty + a.to.y - drag.last.y }), drag: a.final ? null : { kind: 'pan', last: a.to }, moved: true })
       return
     }
     if (drag.kind === 'route') {
@@ -399,6 +439,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
 
   function runCheck() {
     flush()
+    gesture.current = initialShared()
     const s = st.current
     const b = s.board
     const result = checkBoard(b)
@@ -422,14 +463,14 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     const base = fit(s.id, s.size.w, s.size.h)
     // Close enough to see the spot on a phone; on a wide screen the whole board is already legible.
     const sc = Math.max(s.view.s, Math.min(base.s * 2, 24))
-    set({ focusErr: i, view: clampView({ s: sc, tx: s.size.w / 2 - at.x * sc, ty: s.size.h / 2 - at.y * sc }) })
+    set({ focusErr: i, moved: true, view: clampView({ s: sc, tx: s.size.w / 2 - at.x * sc, ty: s.size.h / 2 - at.y * sc }) })
   }
 
   function startOver() {
     const s = st.current
     clearBoard(s.id)
     save.current.dirty = false
-    gesture.current = initialGesture()
+    gesture.current = initialShared()
     set({ board: emptyBoard(s.id), history: [], checked: null, focusErr: null, route: null, drag: null, armed: null, selPart: null, selTrace: null, confirmClear: false, saveFailed: false, note: null })
   }
 
@@ -529,7 +570,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
                 stale={stale}
                 magnifier={magnifier}
                 svgRef={svgRef}
-                onPointer={onPointer}
+                onPointer={e => onPointer(e, BOARD)}
                 onWheel={onWheel}
                 onSize={onSize}
               />
@@ -557,7 +598,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
                 <div>
                   <button type="button" className="wb-chip pcb-icon" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.5)}><MagnifyingGlassMinus weight="bold" aria-hidden /></button>
                   <button type="button" className="wb-chip pcb-icon" aria-label="Zoom in" onClick={() => zoomBy(1.5)}><MagnifyingGlassPlus weight="bold" aria-hidden /></button>
-                  <button type="button" className="wb-chip pcb-icon" aria-label="Whole board" onClick={() => s.size && set({ view: fit(s.id, s.size.w, s.size.h) })}><ArrowsIn weight="bold" aria-hidden /></button>
+                  <button type="button" className="wb-chip pcb-icon" aria-label="Whole board" onClick={() => s.size && set({ view: fit(s.id, s.size.w, s.size.h), moved: false })}><ArrowsIn weight="bold" aria-hidden /></button>
                 </div>
               </div>
             </>
@@ -581,9 +622,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
                 armed={s.armed}
                 dragging={drag?.kind === 'tray' ? drag.ref : null}
                 onArm={ref => set({ armed: ref, selPart: null })}
-                onDrag={onTrayDrag}
-                onDrop={onTrayDrop}
-                onCancel={() => set({ drag: null })}
+                onPointer={(ref, e) => onPointer(e, { kind: 'tray', ref })}
               />
               {s.selPart && (() => {
                 const def = circuit.parts.find(p => p.ref === s.selPart)
@@ -605,7 +644,12 @@ export function PcbLab({ onEvent }: InteractiveProps) {
             <h3 className="label" style={{ margin: 0, color: 'var(--ink)', fontSize: '1.1rem' }}>Board check</h3>
             <div aria-live="polite" style={{ display: 'grid', gap: 8 }}>
               {!checked ? (
-                <p style={{ margin: 0, color: 'var(--ink-2)' }}>Press Check when you think the board is ready. Every check is recorded.</p>
+                board.passed ? (
+                  // A saved board that passed, passed again on loading: nothing was recorded for it.
+                  <p style={{ margin: 0, color: 'var(--pass)', fontWeight: 700 }}>This board passed its check. It can be printed.</p>
+                ) : (
+                  <p style={{ margin: 0, color: 'var(--ink-2)' }}>Press Check when you think the board is ready. Every check is recorded.</p>
+                )
               ) : (
                 <>
                   {checked.result.passed ? (

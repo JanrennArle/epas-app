@@ -40,6 +40,7 @@ export interface BoardViewProps {
   /** Where the finger is on screen, and the board point the magnifier shows. */
   magnifier: { finger: Pt; point: Pt } | null
   svgRef: RefObject<SVGSVGElement | null>
+  /** Every pointer on the board, in viewport pixels, as the tray sends them. */
   onPointer: (e: GestureEvent) => void
   onWheel: (p: Pt, deltaY: number) => void
   onSize: (w: number, h: number) => void
@@ -130,8 +131,8 @@ function Part({ pl, circuit, ghost, s }: { pl: Placement; circuit: Circuit; ghos
 
 /**
  * The board, drawn from the component side, in board millimetres under one
- * pan and zoom transform. Pointer events are passed up as screen pixels
- * relative to the drawing; the lab decides what they mean.
+ * pan and zoom transform. Pointer events are passed up in viewport pixels;
+ * the lab decides what they mean.
  */
 export function BoardView(props: BoardViewProps) {
   const { board, circuit, view, mode, ghost, selectedPart, selectedTrace, preview, anchor, rats, markers, stale, magnifier, svgRef, onPointer, onWheel, onSize } = props
@@ -180,11 +181,10 @@ export function BoardView(props: BoardViewProps) {
     : board.placements
 
   function send(type: GestureEvent['type'], e: ReactPointerEvent<SVGSVGElement>) {
-    const r = e.currentTarget.getBoundingClientRect()
     if (type === 'down') {
       try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* a synthetic pointer cannot be captured */ }
     }
-    onPointer({ type, id: e.pointerId, p: { x: e.clientX - r.left, y: e.clientY - r.top } })
+    onPointer({ type, id: e.pointerId, p: { x: e.clientX, y: e.clientY } })
   }
 
   const aspect = `${W + 6} / ${H + 6}`

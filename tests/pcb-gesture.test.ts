@@ -1,4 +1,4 @@
-import { initialGesture, step } from '../src/lib/pcbGesture'
+import { initialGesture, initialShared, sharedStep, step } from '../src/lib/pcbGesture'
 import type { GestureAction, GestureState } from '../src/lib/pcbGesture'
 
 type Ev = Parameters<typeof step>[1]
@@ -126,5 +126,66 @@ describe('the PCB gesture machine', () => {
   it('ignores a pointer it is not tracking', () => {
     const { actions } = run([down(1, 0, 0), move(9, 80, 80), up(9, 80, 80), up(1, 0, 0)])
     expect(kinds(actions)).toEqual(['none', 'none', 'none', 'tap'])
+  })
+})
+
+describe('one gesture across the board and the tray', () => {
+  type Src = 'board' | 'chip:R1' | 'chip:J1'
+  function feed(events: Array<[Src, Ev]>) {
+    let state = initialShared<Src>()
+    const out: Array<{ action: GestureAction; source: Src | null }> = []
+    for (const [src, e] of events) {
+      const r = sharedStep(state, e, src)
+      state = r.state
+      out.push({ action: r.action, source: r.source })
+    }
+    return { state, out }
+  }
+
+  it('a press on a second chip while one is dragged cancels the drag and pans', () => {
+    const { state, out } = feed([
+      ['chip:R1', down(1, 100, 700)],
+      ['chip:R1', move(1, 100, 600)], // R1 is being dragged towards the board
+      ['chip:J1', down(2, 200, 700)], // a second chip pressed
+      ['chip:J1', move(2, 220, 690)],
+      ['chip:R1', up(1, 100, 400)], // the first chip's lift drops nothing
+      ['chip:J1', up(2, 220, 690)],
+    ])
+    expect(out[1]?.action.kind).toBe('segment')
+    expect(out[2]?.action.kind).toBe('panzoom')
+    const after = out.slice(2)
+    expect(after.some(x => x.action.kind === 'segment' || x.action.kind === 'tap')).toBe(false)
+    // Everything belongs to the gesture R1 started; J1 never owns a drag.
+    expect(after.every(x => x.source === 'chip:R1')).toBe(true)
+    expect(state).toEqual(initialShared())
+  })
+
+  it('a finger on the board during a tray drag never starts a second drag', () => {
+    const { out } = feed([
+      ['chip:R1', down(1, 100, 700)],
+      ['chip:R1', move(1, 120, 500)],
+      ['board', down(2, 150, 200)], // a finger lands on the board
+      ['board', move(2, 190, 240)], // and moves, as if dragging a placed part
+      ['board', move(2, 230, 280)],
+      ['board', up(2, 230, 280)],
+      ['chip:R1', move(1, 140, 300)],
+      ['chip:R1', up(1, 140, 300)],
+    ])
+    const after = out.slice(2)
+    expect(after.some(x => x.action.kind === 'segment' || x.action.kind === 'tap')).toBe(false)
+    expect(after.some(x => x.source === 'board')).toBe(false)
+  })
+
+  it('the next gesture belongs to wherever its first pointer lands', () => {
+    const { out } = feed([
+      ['chip:R1', down(1, 0, 0)],
+      ['chip:R1', up(1, 0, 0)],
+      ['board', down(1, 50, 50)],
+      ['board', move(1, 90, 50)],
+      ['board', up(1, 90, 50)],
+    ])
+    expect(out[1]).toEqual({ action: { kind: 'tap', p: { x: 0, y: 0 } }, source: 'chip:R1' })
+    expect(out[4]?.source).toBe('board')
+    expect(out[4]?.action).toMatchObject({ kind: 'segment', final: true })
   })
 })

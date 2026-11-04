@@ -2,7 +2,7 @@ import { applyEdit, boardPads, emptyBoard, islands } from '../src/lib/pcb'
 import type { Board, Pt } from '../src/lib/pcb'
 import { checkBoard } from '../src/lib/pcbCheck'
 import {
-  beginRoute, commitLift, legalAngle, legalPath, nearestCopper, partAt, partBox, planLift, rotateInPlace,
+  beginRoute, commitLift, forHistory, legalAngle, legalPath, nearestCopper, partAt, partBox, planLift, rotateInPlace, settleLoaded,
 } from '../src/lib/pcbTouch'
 import type { Route } from '../src/lib/pcbTouch'
 import { FOOTPRINTS } from '../src/content/pcb/footprints'
@@ -228,5 +228,24 @@ describe('parts', () => {
     expect(partAt(b, { x: 12, y: 12.7 }, 0)).toBe('R1')
     expect(partAt(b, { x: 12, y: 20 }, 0)).toBeNull()
     expect(partAt(b, { x: 12, y: 15.5 }, 1.5)).toBe('R1')
+  })
+})
+
+describe('passes on load and in the undo history', () => {
+  it('a loaded board that would pass is passed again, with nothing recorded', () => {
+    expect(settleLoaded({ ...starterBoard, passed: false }).passed).toBe(true)
+    expect(JSON.parse(localStorage.getItem('epas.v1') ?? '{"sims":[]}').sims).toEqual([])
+  })
+
+  it('a loaded board that would fail is not passed, whatever it claimed', () => {
+    const broken = applyEdit(starterBoard, { kind: 'deleteTrace', id: 'n1' })
+    expect(settleLoaded({ ...broken, passed: true }).passed).toBe(false)
+    expect(settleLoaded(emptyBoard('psu')).passed).toBe(false)
+  })
+
+  it('undo history never holds a pass', () => {
+    expect(forHistory({ ...starterBoard, passed: true }).passed).toBe(false)
+    const plain = { ...starterBoard, passed: false }
+    expect(forHistory(plain)).toBe(plain)
   })
 })
