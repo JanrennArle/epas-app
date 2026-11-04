@@ -364,6 +364,13 @@ function placedParts(b: Board, c: Circuit): Placed[] {
   })
 }
 
+/** Every polarity mark on the placement sheet, on the board, with its pen width. */
+export function polarityMarks(b: Board): Stroke[] {
+  const c = CIRCUITS[b.circuit]
+  if (!c) return []
+  return placedParts(b, c).flatMap(p => polarityStrokes(p.fp).map(m => ({ pts: m.pts.map(p.world), closed: false, width: m.width })))
+}
+
 /**
  * Where each part's label goes on the placement sheet, in board millimetres.
  * The sheet is drawn from the student's own board, so a crowded board must
@@ -374,11 +381,12 @@ function placedParts(b: Board, c: Circuit): Placed[] {
  *    (so a "+" never reads as part of a name), and outside every other part's
  *    outline;
  * 2. the same, but allowed inside another part's body, still clear of its lines;
- * 3. anywhere on the board clear of every other label, even over a line;
+ * 3. anywhere on the board clear of every other label, pad and polarity
+ *    mark, even over an outline;
  * 4. no room at all: `at` is null, the label is left off the drawing, and the
  *    sheet's legend names the part and where its first pin is instead.
  *
- * No rule ever lets a label meet another label.
+ * No rule ever lets a label meet another label, a pad or a polarity mark.
  */
 export function placementLabels(b: Board, size = PLACE_LABEL): PlacedLabel[] {
   const c = CIRCUITS[b.circuit]
@@ -419,10 +427,12 @@ export function placementLabels(b: Board, size = PLACE_LABEL): PlacedLabel[] {
       const around = grow(box, PLACE_CLEAR)
       if (around.x0 < 0.5 || around.y0 < 0.5 || around.x1 > c.board.w - 0.5 || around.y1 > c.board.h - 0.5) return false
       if (taken.some(q => boxesMeet(around, q))) return false
+      // Never on a drill dot or a polarity mark, at any level: students drill
+      // and solder from this sheet, and a label there hides what they need.
+      if (padBoxes.some(q => boxesMeet(around, q))) return false
+      if (marks.some(s => strokeHitsBox(s, box, PLACE_MARK_CLEAR))) return false
       if (level === 3) return true
-      return !padBoxes.some(q => boxesMeet(around, q)) &&
-        !ink.some(s => strokeHitsBox(s, box, PLACE_CLEAR)) &&
-        !marks.some(s => strokeHitsBox(s, box, PLACE_MARK_CLEAR)) &&
+      return !ink.some(s => strokeHitsBox(s, box, PLACE_CLEAR)) &&
         (level === 2 || !bodies.some(o => o.ref !== p.ref && boxesMeet(box, o.box)))
     }
     // Level 3 may look anywhere on the board, nearest first.

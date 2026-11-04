@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { CIRCUITS, CIRCUIT_ORDER } from '../src/content/pcb/circuits'
-import { applyEdit } from '../src/lib/pcb'
+import { applyEdit, boardPads } from '../src/lib/pcb'
 import type { Board, CircuitId } from '../src/lib/pcb'
 import { CODE_TEXT, TEXT_ZONE } from '../src/lib/pcbCheck'
-import { boardPdf, copperText, placementLabels, textWidth } from '../src/lib/pcbPdf'
+import { boardPdf, copperText, placementLabels, polarityMarks, textWidth } from '../src/lib/pcbPdf'
 import type { PlacedLabel } from '../src/lib/pcbPdf'
 import { SCREEN_LABEL, schematicLayout, strokeHitsBox } from '../src/lib/schematic'
 import { FONT_CHARS, GLYPH, textStrokes } from '../src/lib/strokeFont'
@@ -728,6 +728,71 @@ describe('placement labels on a crowded board', () => {
     for (const id of CIRCUIT_ORDER) {
       for (const l of placementLabels(FIXTURES[id])) expect(l.at, `${id} ${l.ref}`).not.toBeNull()
       expect(allText(sheet(id, 'Placement'))).not.toContain('No room to label')
+    }
+  })
+})
+
+describe('placement labels stay off what the student drills and reads', () => {
+  // Students drill and solder from the placement sheet. A label on a drill
+  // dot or on a "+" or band hides the very thing they need, which is worse
+  // than leaving the label off, so no fallback may put one there.
+  const PAD_GAP = 0.25
+  const MARK_LABEL_GAP = 0.8
+
+  function onPadsOrMarks(b: Board, ls: PlacedLabel[]): string[] {
+    const pads = boardPads(b).map(p => {
+      const { a, b: e, r } = p.shape
+      return { id: p.key, box: { x0: Math.min(a.x, e.x) - r, x1: Math.max(a.x, e.x) + r, y0: Math.min(a.y, e.y) - r, y1: Math.max(a.y, e.y) + r } }
+    })
+    const marks = polarityMarks(b)
+    const out: string[] = []
+    for (const l of ls) {
+      if (!l.box) continue
+      for (const p of pads) if (meet(growBox(l.box, PAD_GAP), p.box)) out.push(`${l.ref} on pad ${p.id}`)
+      for (const m of marks) if (strokeHitsBox(m, l.box, MARK_LABEL_GAP)) out.push(`${l.ref} on a polarity mark`)
+    }
+    return out
+  }
+
+  it('the reader sees a label set on a pad and on a mark', () => {
+    const b = FIXTURES.starter
+    const pad = boardPads(b)[0]
+    const mark = polarityMarks(b)[0]
+    expect(pad && mark).toBeTruthy()
+    if (!pad || !mark?.pts[0]) return
+    const at = (c: { x: number; y: number }): PlacedLabel => ({ ref: 'X', at: c, box: { x0: c.x - 1, x1: c.x + 1, y0: c.y - 0.6, y1: c.y + 0.6 } })
+    expect(onPadsOrMarks(b, [at(pad.center)])).not.toEqual([])
+    expect(onPadsOrMarks(b, [at(mark.pts[0])])).not.toEqual([])
+    expect(polarityMarks(FIXTURES.psu).length).toBeGreaterThan(5)
+  })
+
+  it('no label box meets a pad or a polarity mark, on the fixtures at the print size and larger', () => {
+    for (const id of CIRCUIT_ORDER) {
+      for (const size of [5, 12, 16, 24, 40]) {
+        expect(onPadsOrMarks(FIXTURES[id], placementLabels(FIXTURES[id], size)), `${id} at ${size} pt`).toEqual([])
+      }
+    }
+  })
+
+  it('no label box meets a pad or a polarity mark on 300 random crowded boards', () => {
+    let seed = 11
+    const rnd = (): number => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
+    const rots = [0, 90, 180, 270] as const
+    for (let n = 0; n < 300; n++) {
+      const id = (['starter', 'psu', 'flasher'] as const)[n % 3] ?? 'psu'
+      const c = CIRCUITS[id]
+      const b: Board = {
+        circuit: id,
+        traces: [],
+        passed: false,
+        placements: c.parts.map(p => ({
+          ref: p.ref,
+          at: { x: Math.round(rnd() * c.board.w * 2) / 2, y: Math.round(rnd() * c.board.h * 2) / 2 },
+          rot: rots[Math.floor(rnd() * 4)] ?? 0,
+        })),
+      }
+      const size = n % 5 === 0 ? 12 : 5
+      expect(onPadsOrMarks(b, placementLabels(b, size)), `${id} board ${n} at ${size} pt`).toEqual([])
     }
   })
 })
