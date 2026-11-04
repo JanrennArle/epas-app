@@ -394,9 +394,9 @@ describe('the PDF', () => {
       }
       const all = allText(pages(pdfOf(id)).flatMap(p => p.ops))
       expect(all).toContain(
-        'For toner transfer: laser print on glossy paper, iron this side down. The board name reads backwards here; that is correct.',
+        'For toner transfer: laser print on glossy paper, iron this side down. The code in the corner reads backwards here; that is correct.',
       )
-      expect(all).toContain('For marker: lay this on the copper side and trace it. The board name reads normally here.')
+      expect(all).toContain('For marker: lay this on the copper side and trace it. The code in the corner reads normally here.')
     }
   })
 

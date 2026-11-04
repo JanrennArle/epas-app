@@ -13,14 +13,14 @@ import { Share } from '@capacitor/share'
  *
  * Then Android's share sheet opens, because on a phone with no internet,
  * handing a file to the teacher means Bluetooth, Xender or a cable, and all
- * of those appear there. `dialogTitle` names who the file is for: the
- * results go to the teacher, a PCB print file to whoever prints it.
+ * of those appear there. `dialogTitle` names who the file is for: with none
+ * given the file is the student's results and goes to the teacher; a PCB
+ * print file passes its own title and goes to whoever prints it. The
+ * fallback message follows the same choice, so only the results tell the
+ * student that their teacher can copy the file.
  */
-export async function saveNative(
-  filename: string,
-  text: string,
-  dialogTitle = 'Send your file to your teacher',
-): Promise<void> {
+export async function saveNative(filename: string, text: string, dialogTitle?: string): Promise<void> {
+  const forTeacher = dialogTitle === undefined
   let saved: Saved
   try {
     saved = await write(filename, text)
@@ -35,7 +35,7 @@ export async function saveNative(
   try {
     await Share.share({
       title: filename,
-      dialogTitle,
+      dialogTitle: dialogTitle ?? 'Send your file to your teacher',
       files: [saved.uri],
     })
   } catch (error) {
@@ -47,7 +47,7 @@ export async function saveNative(
     // private to the app, so pointing them at it would send them looking for
     // a file they cannot reach.
     window.alert(saved.inDocuments
-      ? `Your file was saved on this phone as ${filename} in the Documents/EPAS folder, but it could not be shared. Your teacher can copy it from there.`
+      ? `Your file was saved on this phone as ${filename} in the Documents/EPAS folder, but it could not be shared. ${forTeacher ? 'Your teacher' : 'You'} can copy it from there.`
       : 'Your file was saved inside the app but could not be shared. Please tell your teacher before you close the app.')
   }
 }

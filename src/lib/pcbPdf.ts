@@ -274,10 +274,10 @@ function copperBlock(b: Board, c: Circuit, code: string): Block {
   const { w: W, h: H } = c.board
   const captions = {
     toner: wrap(
-      'For toner transfer: laser print on glossy paper, iron this side down. The board name reads backwards here; that is correct.',
+      'For toner transfer: laser print on glossy paper, iron this side down. The code in the corner reads backwards here; that is correct.',
       BODY, colW,
     ),
-    marker: wrap('For marker: lay this on the copper side and trace it. The board name reads normally here.', BODY, colW),
+    marker: wrap('For marker: lay this on the copper side and trace it. The code in the corner reads normally here.', BODY, colW),
   }
   const capH = Math.max(captions.toner.length, captions.marker.length) * lead(BODY)
   const top = 7

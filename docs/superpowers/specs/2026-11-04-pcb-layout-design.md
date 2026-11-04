@@ -114,8 +114,8 @@ One PDF file of one or two pages, true millimetre scale, sized short bond (8.5 x
 
 - **Header, on every page:** "EPAS PCB layout", circuit name, participant code, date, "board check passed".
 - **The 50 mm check bar, on every page,** with "Print at 100% (actual size). Measure this bar: it must be exactly 50 mm." Phones and print shops often scale to fit the page; if the bar is not 50 mm, the parts will not fit the holes.
-- **Sheet 1, toner transfer.** The copper layer as the editor shows it (seen from the component side). Ironed face down onto the copper, it comes out correct. Its caption says: "For toner transfer: laser print on glossy paper, iron this side down. The board name reads backwards here; that is correct."
-- **Sheet 2, marker.** The copper layer as seen from the copper side, which is the mirror image of the editor view. Its caption says: "For marker: lay this on the copper side and trace it. The board name reads normally here."
+- **Sheet 1, toner transfer.** The copper layer as the editor shows it (seen from the component side). Ironed face down onto the copper, it comes out correct. Its caption says: "For toner transfer: laser print on glossy paper, iron this side down. The code in the corner reads backwards here; that is correct."
+- **Sheet 2, marker.** The copper layer as seen from the copper side, which is the mirror image of the editor view. Its caption says: "For marker: lay this on the copper side and trace it. The code in the corner reads normally here."
 - **Sheet 3, parts placement and drilling.** The component side: part outlines, reference labels (R1, Q1), polarity marks and every drill hole, with the drill sizes.
 - **Sheet 4, parts list.** Reference, value and type, resistor colour codes, drill sizes, board size.
 - **Sheet 5, the schematic.**
