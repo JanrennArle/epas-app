@@ -4,6 +4,7 @@ import { applyEdit } from '../src/lib/pcb'
 import type { Board, CircuitId } from '../src/lib/pcb'
 import { CODE_TEXT, TEXT_ZONE } from '../src/lib/pcbCheck'
 import { boardPdf, copperText, textWidth } from '../src/lib/pcbPdf'
+import { SCREEN_LABEL, schematicLayout, strokeHitsBox } from '../src/lib/schematic'
 import { FONT_CHARS, GLYPH, textStrokes } from '../src/lib/strokeFont'
 import { starterBoard } from './fixtures/pcb/starter'
 import { psuBoard } from './fixtures/pcb/psu'
@@ -442,5 +443,214 @@ describe('the PDF', () => {
     const broken = { ...applyEdit(FIXTURES.starter, { kind: 'deleteTrace', id: 'n1' }), passed: true }
     expect(() => boardPdf(broken, { code: CODE, date: DATE })).toThrow()
     expect(() => boardPdf(FIXTURES.starter, { code: CODE, date: DATE })).not.toThrow()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Labels. A label touching a polarity mark misreads ("+J1"), and one sitting
+// on an outline or a pad hides which part it names. These read the drawn ink
+// back from the PDF's own operators, sorted by the marked-content tags the
+// writer puts round the polarity marks (/Mark) and the labels (/Label).
+// ---------------------------------------------------------------------------
+
+interface InkPath {
+  pts: Array<{ x: number; y: number }>
+  w: number
+  fill: boolean
+  tags: string[]
+}
+
+interface InkText extends Text {
+  tags: string[]
+  /** Which /Label section the text is in, counted from 1; 0 outside any. */
+  group: number
+}
+
+/** Every painted path and every line of text in `ops`, with the tags open round it. */
+function inked(ops: Op[]): { paths: InkPath[]; texts: InkText[] } {
+  const paths: InkPath[] = []
+  const textsOut: InkText[] = []
+  const tags: string[] = []
+  const groups: number[] = []
+  let opened = 0
+  let w = 1
+  let cur: Array<{ x: number; y: number }> = []
+  let size = 0
+  let tx = 0
+  let ty = 0
+  for (const o of ops) {
+    const n = o.args.filter((a): a is number => typeof a === 'number')
+    if (o.op === 'BMC') {
+      tags.push(String(o.args[0]).slice(1))
+      groups.push(tags[tags.length - 1] === 'Label' ? ++opened : (groups[groups.length - 1] ?? 0))
+    } else if (o.op === 'EMC') {
+      tags.pop()
+      groups.pop()
+    }
+    else if (o.op === 'w') w = n[0] ?? w
+    else if (o.op === 'm' || o.op === 'l' || o.op === 'c') {
+      for (let i = 0; i + 1 < n.length; i += 2) cur.push({ x: n[i] ?? NaN, y: n[i + 1] ?? NaN })
+    } else if (o.op === 're') {
+      const [x = NaN, y = NaN, rw = NaN, rh = NaN] = n
+      cur.push({ x, y }, { x: x + rw, y: y + rh })
+    } else if (o.op === 'S' || o.op === 'f') {
+      paths.push({ pts: cur, w, fill: o.op === 'f', tags: [...tags] })
+      cur = []
+    } else if (o.op === 'Tf') size = Number(o.args[1])
+    else if (o.op === 'Tm') {
+      tx = Number(o.args[4])
+      ty = Number(o.args[5])
+    } else if (o.op === 'Tj') {
+      textsOut.push({ s: unescape(String(o.args[0])), x: tx, y: ty, size, tags: [...tags], group: groups[groups.length - 1] ?? 0 })
+    }
+  }
+  return { paths, texts: textsOut }
+}
+
+interface PBox {
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+}
+
+/** A line of Helvetica's ink, in points: cap height above the baseline, descender below. */
+const textBox = (t: Text): PBox => ({ x0: t.x, x1: t.x + textWidth(t.s, t.size), y0: t.y - 0.21 * t.size, y1: t.y + 0.72 * t.size })
+const growBox = (b: PBox, d: number): PBox => ({ x0: b.x0 - d, x1: b.x1 + d, y0: b.y0 - d, y1: b.y1 + d })
+const meet = (p: PBox, q: PBox): boolean => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1
+const inBox = (p: { x: number; y: number }, b: PBox): boolean => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1
+
+/** True when a stroked path's ink comes within `clear` points of the box, walked in steps of a twentieth of a point. */
+function strokeNear(path: InkPath, b: PBox, clear: number): boolean {
+  const g = growBox(b, clear + path.w / 2)
+  for (let i = 0; i + 1 < path.pts.length; i++) {
+    const a = path.pts[i]
+    const e = path.pts[i + 1]
+    if (!a || !e) continue
+    const steps = Math.max(1, Math.ceil(Math.hypot(e.x - a.x, e.y - a.y) / 0.05))
+    for (let k = 0; k <= steps; k++) {
+      if (inBox({ x: a.x + ((e.x - a.x) * k) / steps, y: a.y + ((e.y - a.y) * k) / steps }, g)) return true
+    }
+  }
+  return path.pts.length === 1 && !!path.pts[0] && inBox(path.pts[0], g)
+}
+
+function pathNear(path: InkPath, b: PBox, clear: number): boolean {
+  if (!path.fill) return strokeNear(path, b, clear)
+  const xs = path.pts.map(p => p.x)
+  const ys = path.pts.map(p => p.y)
+  return meet(growBox(b, clear), { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) })
+}
+
+/**
+ * The gaps the tests insist on, in mm: wide to a polarity mark, narrower to
+ * other ink. Two parts' labels must sit further apart than one label's own
+ * lines (0.37 of the size), or they read as one block: half the size, in points.
+ */
+const MARK_GAP = 0.8
+const INK_GAP = 0.2
+const LABEL_SPACE = 0.5
+
+function labelClashes(ops: Op[]): string[] {
+  const { paths, texts: all } = inked(ops)
+  const labels = all.filter(t => t.tags.includes('Label'))
+  const marks = paths.filter(p => p.tags.includes('Mark'))
+  const ink = paths.filter(p => !p.tags.includes('Mark'))
+  const out: string[] = []
+  labels.forEach((l, i) => {
+    const b = textBox(l)
+    for (const m of marks) if (strokeNear(m, b, MARK_GAP * PT_PER_MM)) out.push(`"${l.s}" touches a polarity mark`)
+    for (const p of ink) if (pathNear(p, b, INK_GAP * PT_PER_MM)) out.push(`"${l.s}" touches a line, a pin or a hole`)
+    labels.forEach((o, j) => {
+      if (j > i && o.group !== l.group && meet(growBox(b, LABEL_SPACE * l.size), textBox(o))) out.push(`"${l.s}" runs into "${o.s}"`)
+    })
+  })
+  return [...new Set(out)]
+}
+
+describe('labels on the placement and schematic sheets', () => {
+  it('no label touches a polarity mark, another label, an outline, a pin or a wire', () => {
+    for (const id of CIRCUIT_ORDER) {
+      for (const tag of ['Placement', 'Schematic']) {
+        const ops = sheet(id, tag)
+        const labelText = inked(ops).texts.filter(t => t.tags.includes('Label')).map(t => t.s)
+        // Every part is labelled, so a label cannot pass by not being drawn.
+        for (const p of CIRCUITS[id].parts) expect(labelText, `${id} ${tag}`).toContain(p.ref)
+        expect(inked(ops).paths.filter(p => p.tags.includes('Mark')).length, `${id} ${tag}`).toBeGreaterThan(0)
+        expect(labelClashes(ops), `${id} ${tag}`).toEqual([])
+      }
+    }
+  })
+
+  it('the clash reader sees a label set on a polarity mark, on an outline and on another label', () => {
+    const ops = sheet('starter', 'Placement')
+    const { paths, texts: all } = inked(ops)
+    const mark = paths.find(p => p.tags.includes('Mark'))
+    const outline = paths.find(p => !p.tags.includes('Mark') && !p.fill && p.w < 1)
+    const [a, b] = all.filter(t => t.tags.includes('Label'))
+    expect(mark && outline && a && b).toBeTruthy()
+    if (!mark?.pts[0] || !outline?.pts[1] || !a || !b) return
+    // Re-set a label onto each, as a defective layout would.
+    const moved = (t: Text, x: number, y: number): Op[] => [
+      { op: 'BMC', args: ['/Label'] }, { op: 'Tf', args: ['/F1', t.size] },
+      { op: 'Tm', args: [1, 0, 0, 1, x, y] }, { op: 'Tj', args: [`(${t.s})`] }, { op: 'EMC', args: [] },
+    ]
+    const labelled = new Set(all.filter(t => t.tags.includes('Label')).map(t => `(${t.s})`))
+    const strip = ops.filter(o => o.op !== 'Tj' || !labelled.has(String(o.args[0])))
+    expect(labelClashes(strip)).toEqual([])
+    expect(labelClashes([...strip, ...moved(a, mark.pts[0].x + 1, mark.pts[0].y - 1)])).not.toEqual([])
+    expect(labelClashes([...strip, ...moved(a, outline.pts[1].x - 1, outline.pts[1].y - 1)])).not.toEqual([])
+    // Two labels a hair apart, nowhere near other ink: the board's own middle.
+    const mid = { x: 300, y: 600 }
+    expect(labelClashes([...strip, ...moved(a, mid.x, mid.y)])).toEqual([])
+    expect(labelClashes([...strip, ...moved(a, mid.x, mid.y), ...moved(b, mid.x + 2, mid.y + 1)])).not.toEqual([])
+  })
+
+  it('on screen too, schematic labels keep clear of marks, ink and each other', () => {
+    for (const id of CIRCUIT_ORDER) {
+      for (const size of [5, SCREEN_LABEL]) {
+        const l = schematicLayout(CIRCUITS[id], { size, maxW: 199, maxH: 95, spill: size !== 5 })
+        expect(l.labels.map(x => x.ref).sort()).toEqual(CIRCUITS[id].parts.map(p => p.ref).sort())
+        const ink = [...l.wires, ...l.symbols.flatMap(s => s.strokes)]
+        const marks = l.symbols.flatMap(s => s.marks)
+        l.labels.forEach((lab, i) => {
+          const where = `${id} at ${size} pt: ${lab.ref}`
+          // In the PDF a label stays in the sheet's room; on screen the view box takes it in.
+          const room = size === 5 ? { x0: 0, x1: 199, y0: 0, y1: l.h } : l.extent
+          expect(lab.box.x0, where).toBeGreaterThanOrEqual(room.x0)
+          expect(lab.box.x1, where).toBeLessThanOrEqual(room.x1)
+          expect(lab.box.y0, where).toBeGreaterThanOrEqual(room.y0)
+          expect(lab.box.y1, where).toBeLessThanOrEqual(room.y1)
+          for (const m of marks) expect(strokeHitsBox(m, lab.box, MARK_GAP), `${where} on a mark`).toBe(false)
+          for (const s of ink) expect(strokeHitsBox(s, lab.box, INK_GAP), `${where} on a line`).toBe(false)
+          for (const d of l.dots) {
+            expect(meet(growBox(lab.box, INK_GAP), { x0: d.c.x - d.r, x1: d.c.x + d.r, y0: d.c.y - d.r, y1: d.c.y + d.r }), `${where} on a dot`).toBe(false)
+          }
+          l.labels.forEach((o, j) => {
+            if (j > i) expect(meet(growBox(lab.box, (LABEL_SPACE * size) / PT_PER_MM), o.box), `${where} on ${o.ref}`).toBe(false)
+          })
+        })
+      }
+    }
+  })
+})
+
+describe('the page count', () => {
+  it('a layout that needs more than two pages is refused, not printed on a third', () => {
+    // A long off-board note makes the schematic sheet tall enough that the
+    // safety note no longer fits on page 2. Each sheet still fits a page, so
+    // the refusal is about the page count and nothing else.
+    const c = CIRCUITS.starter
+    const before = c.offBoard
+    const note = (n: number): string => Array.from({ length: n }, (_, i) => `Line ${i + 1} of a long note about the board.`).join(' ')
+    try {
+      c.offBoard = note(195)
+      expect(() => pdfOf('starter')).toThrow(/more than two pages/)
+      c.offBoard = note(100)
+      expect(pages(pdfOf('starter')).length).toBe(2)
+    } finally {
+      c.offBoard = before
+    }
+    expect(pages(pdfOf('starter')).length).toBe(1)
   })
 })

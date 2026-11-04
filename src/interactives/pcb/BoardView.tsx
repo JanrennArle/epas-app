@@ -30,6 +30,8 @@ export interface BoardViewProps {
   ghost: Placement | null
   selectedPart: string | null
   selectedTrace: string | null
+  /** The part marked from the schematic: ringed where it is, in every mode. */
+  highlight: string | null
   /** The route segment the finger is dragging: the anchor, then what a lift would lay. */
   preview: { points: Pt[]; width: number; lands: boolean } | null
   /** The corner a route in progress carries on from. */
@@ -136,7 +138,7 @@ function Part({ pl, circuit, ghost, s }: { pl: Placement; circuit: Circuit; ghos
  * the lab decides what they mean.
  */
 export function BoardView(props: BoardViewProps) {
-  const { board, circuit, view, mode, ghost, selectedPart, selectedTrace, preview, anchor, rats, markers, stale, magnifier, svgRef, onPointer, onWheel, onSize } = props
+  const { board, circuit, view, mode, ghost, selectedPart, selectedTrace, highlight, preview, anchor, rats, markers, stale, magnifier, svgRef, onPointer, onWheel, onSize } = props
   const sceneId = `pcb-scene-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const boxRef = useRef<HTMLDivElement>(null)
   const onWheelRef = useRef(onWheel)
@@ -255,6 +257,21 @@ export function BoardView(props: BoardViewProps) {
               if (!sel || !fp || mode !== 'place') return null
               const b = partBox(fp, sel.at, sel.rot)
               return <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="none" stroke="var(--chrome)" strokeWidth={2.5 * hair} strokeDasharray={`${5 * hair} ${3 * hair}`} />
+            })()}
+
+            {(() => {
+              const pl = board.placements.find(p => p.ref === highlight)
+              const def = pl ? circuit.parts.find(p => p.ref === pl.ref) : undefined
+              const fp = def ? FOOTPRINTS[def.footprint] : undefined
+              if (!pl || !fp) return null
+              const b = partBox(fp, pl.at, pl.rot)
+              const pad = 4 * hair
+              return (
+                <rect
+                  x={b.x - pad} y={b.y - pad} width={b.w + 2 * pad} height={b.h + 2 * pad} rx={6 * hair}
+                  fill="color-mix(in srgb, var(--chrome) 10%, transparent)" stroke="var(--chrome)" strokeWidth={3 * hair}
+                />
+              )
             })()}
 
             {rats.map((r, i) => (

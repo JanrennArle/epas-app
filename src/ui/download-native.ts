@@ -13,9 +13,14 @@ import { Share } from '@capacitor/share'
  *
  * Then Android's share sheet opens, because on a phone with no internet,
  * handing a file to the teacher means Bluetooth, Xender or a cable, and all
- * of those appear there.
+ * of those appear there. `dialogTitle` names who the file is for: the
+ * results go to the teacher, a PCB print file to whoever prints it.
  */
-export async function saveNative(filename: string, text: string): Promise<void> {
+export async function saveNative(
+  filename: string,
+  text: string,
+  dialogTitle = 'Send your file to your teacher',
+): Promise<void> {
   let saved: Saved
   try {
     saved = await write(filename, text)
@@ -30,7 +35,7 @@ export async function saveNative(filename: string, text: string): Promise<void> 
   try {
     await Share.share({
       title: filename,
-      dialogTitle: 'Send your file to your teacher',
+      dialogTitle,
       files: [saved.uri],
     })
   } catch (error) {

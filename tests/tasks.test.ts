@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TASKS, getTask } from '../src/content/tasks'
 import { allModules } from '../src/content'
+import { getLab } from '../src/content/labs'
 
 const moduleIds = new Set(allModules().map(m => m.id))
 
@@ -79,5 +80,12 @@ describe('the performance tasks', () => {
 
   it('uses only the two kinds the Budget of Work uses', () => {
     for (const t of TASKS) expect(['individual', 'group'], t.id).toContain(t.kind)
+  })
+
+  // Spec 10: the two assembly tasks link to the PCB layout lab, and a link
+  // that names a lab that is not there would open an empty screen.
+  it('links the two assembly tasks to the PCB lab, and every link resolves', () => {
+    expect(TASKS.filter(t => t.lab).map(t => [t.id, t.lab])).toEqual([['t1', 'pcb'], ['t2', 'pcb']])
+    for (const t of TASKS) if (t.lab) expect(getLab(t.lab), t.id).toBeDefined()
   })
 })

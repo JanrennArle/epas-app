@@ -128,7 +128,7 @@ const psu: Circuit = {
   },
   powerNets: ['VRAW', 'V5', 'GND'],
   offBoard:
-    'The transformer, its primary, the mains lead and the switch are off this board. Wire and insulate them by the Task 1 procedure.',
+    'The transformer, its primary wiring, the mains lead and the switch carry mains voltage and are not on this board. Wire and insulate them as the regulated power supply task sheet shows, and never work on them while the supply is plugged in.',
   schematic: schematic(
     [
       // Rectifier: two diodes up the left, two up the right, the transformer secondary between.

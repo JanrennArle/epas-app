@@ -7,6 +7,7 @@ export const t1: PerformanceTask = {
   brief:
     'The learner individually assembles a basic regulated DC power supply (transformer, rectifier, filter capacitor, voltage regulator IC, and output terminals) on a project board or PCB, then tests the output voltage and checks for proper component functionality using a multimeter, following standard electronic assembly and safety procedures.',
   modules: ['m1', 'm2'],
+  lab: 'pcb',
   safety: [
     'The transformer primary is at mains potential. Keep the primary side covered, and never work on it while the supply is plugged in.',
     'The filter capacitor holds its charge after the supply is unplugged. Discharge it through a bleeder resistor and confirm with a meter that it reads close to zero volts before you touch the board.',

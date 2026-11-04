@@ -6,6 +6,7 @@ import { CIRCUITS, CIRCUIT_ORDER } from '../../content/pcb/circuits'
 import { applyEdit, emptyBoard, ratLines, remaining } from '../../lib/pcb'
 import type { Board, CircuitId, Placement, Pt } from '../../lib/pcb'
 import { checkBoard, nextAttempt, pcbEvidence } from '../../lib/pcbCheck'
+import { boardPdf } from '../../lib/pcbPdf'
 import type { CheckResult } from '../../lib/pcbCheck'
 import { initialShared, sharedStep } from '../../lib/pcbGesture'
 import type { GestureAction, GestureEvent, SharedGesture } from '../../lib/pcbGesture'
@@ -16,10 +17,12 @@ import {
 import type { Lift, Route } from '../../lib/pcbTouch'
 import { clearBoard, loadBoard, loadState, recordSim, saveBoard } from '../../lib/store'
 import { PlateButton } from '../../ui/board/Plate'
+import { downloadPdf } from '../../ui/download'
 import type { InteractiveProps } from '../types'
 import { BoardView } from './BoardView'
 import type { Marker, View } from './BoardView'
 import { PartTray } from './PartTray'
+import { SchematicView } from './SchematicView'
 
 type Mode = 'place' | 'route' | 'schematic'
 const MODES: { id: Mode; label: string }[] = [
@@ -83,6 +86,11 @@ interface LabState {
   saveFailed: boolean
   confirmClear: boolean
   note: string | null
+  /**
+   * The part last tapped in the schematic, marked on the board or in the tray.
+   * It only marks: nothing about it moves, places or routes a part.
+   */
+  highlight: string | null
 }
 
 /**
@@ -100,6 +108,7 @@ function fresh(id: CircuitId): LabState {
   return {
     id, board: boardFor(id), history: [], mode: 'place', view: null, moved: false, size: null, drag: null, route: null,
     armed: null, selPart: null, selTrace: null, checked: null, focusErr: null, saveFailed: false, confirmClear: false, note: null,
+    highlight: null,
   }
 }
 
@@ -109,6 +118,13 @@ function fit(id: CircuitId, w: number, h: number): View {
   const margin = 3
   const s = Math.min(w / (c.board.w + 2 * margin), h / (c.board.h + 2 * margin))
   return { s, tx: (w - c.board.w * s) / 2, ty: (h - c.board.h * s) / 2 }
+}
+
+/** Today as YYYY-MM-DD in the phone's own time zone, for the print file's header. */
+function today(): string {
+  const d = new Date()
+  const two = (n: number): string => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 }
 
 let traceCount = 0
@@ -458,6 +474,26 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     }
   }
 
+  /**
+   * Save PDF. Only a passed board shows the button, and `boardPdf` checks the
+   * board again and refuses one that does not pass, so a stale pass can never
+   * print. It records nothing: a print is not an attempt.
+   */
+  function savePdf() {
+    const b = st.current.board
+    const code = loadState().participant.code
+    const tail = code.replace(/[^A-Za-z0-9]/g, '').slice(-6)
+    let pdf: string
+    try {
+      pdf = boardPdf(b, { code, date: today() })
+    } catch {
+      set({ board: { ...b, passed: false }, note: 'This board needs to pass a new check before it can be saved for printing.' })
+      return
+    }
+    downloadPdf(`epas-pcb-${b.circuit}-${tail}.pdf`, pdf)
+    set({ note: 'Saved. Print it at 100% (actual size) and measure the 50 mm bar before you etch.' })
+  }
+
   function focusError(i: number, at: Pt) {
     const s = st.current
     if (!s.view || !s.size) return
@@ -472,7 +508,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     clearBoard(s.id)
     save.current.dirty = false
     gesture.current = initialShared()
-    set({ board: emptyBoard(s.id), history: [], checked: null, focusErr: null, route: null, drag: null, armed: null, selPart: null, selTrace: null, confirmClear: false, saveFailed: false, note: null })
+    set({ board: emptyBoard(s.id), history: [], checked: null, focusErr: null, route: null, drag: null, armed: null, selPart: null, selTrace: null, confirmClear: false, saveFailed: false, note: null, highlight: null })
   }
 
   // ---- drawing ---------------------------------------------------------------
@@ -539,21 +575,19 @@ export function PcbLab({ onEvent }: InteractiveProps) {
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {board.passed && (
-                <PlateButton onClick={() => set({ note: 'Saving the print file is coming in the next version of this lab.' })}>Print</PlateButton>
+                <PlateButton onClick={savePdf}>Save PDF</PlateButton>
               )}
               <PlateButton variant="primary" onClick={runCheck}>Check</PlateButton>
             </div>
           </div>
 
           {s.mode === 'schematic' ? (
-            <div className="sign" style={{ display: 'grid', gap: 10 }}>
-              <p style={{ margin: 0 }}>The circuit diagram for this board will be drawn here. Until then, these are the parts the board needs.</p>
-              <ul style={{ margin: 0, paddingLeft: '1.2em' }}>
-                {circuit.parts.map(p => (
-                  <li key={p.ref}><strong>{p.ref}</strong>, {p.value}. {p.describe}</li>
-                ))}
-              </ul>
-            </div>
+            <SchematicView
+              circuit={circuit}
+              highlight={s.highlight}
+              placed={new Set(board.placements.map(p => p.ref))}
+              onPick={ref => set({ highlight: s.highlight === ref ? null : ref })}
+            />
           ) : (
             <>
               <BoardView
@@ -564,6 +598,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
                 ghost={ghost}
                 selectedPart={s.selPart}
                 selectedTrace={s.selTrace}
+                highlight={s.highlight}
                 preview={preview}
                 anchor={s.route?.traceId ? s.route.anchor : null}
                 rats={rats}
@@ -621,6 +656,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
               <PartTray
                 parts={unplaced}
                 armed={s.armed}
+                highlight={s.highlight}
                 dragging={drag?.kind === 'tray' ? drag.ref : null}
                 onArm={ref => set({ armed: ref, selPart: null })}
                 onPointer={(ref, e) => onPointer(e, { kind: 'tray', ref })}

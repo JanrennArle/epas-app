@@ -20,8 +20,11 @@
 import { CIRCUITS } from '../content/pcb/circuits'
 import { FOOTPRINTS } from '../content/pcb/footprints'
 import { boardPads, rotPt } from './pcb'
-import type { Board, Circuit, Footprint, Pt, SchematicSymbol } from './pcb'
+import type { Board, Circuit, Footprint, Pt } from './pcb'
 import { CODE_TEXT, TEXT_ZONE, checkBoard } from './pcbCheck'
+import { CAP, DESCENT, PT, ascii, lead, textWidth, wrap } from './pdfText'
+import { boxesMeet, grow, schematicLayout, strokeHitsBox } from './schematic'
+import type { Align, Box, Stroke } from './schematic'
 import { resistorBands } from './samples'
 import { textStrokes } from './strokeFont'
 
@@ -29,8 +32,6 @@ import { textStrokes } from './strokeFont'
 // Page geometry
 // ---------------------------------------------------------------------------
 
-/** Points per millimetre. The whole file's scale rests on this one number. */
-const PT = 72 / 25.4
 const PAGE_W = 612
 const PAGE_H = 792
 /** Everything is drawn inside this, in millimetres, centred on the page. */
@@ -45,6 +46,8 @@ const AREA_W = SAFE_W - 2 * INSET
 const AREA_H = SAFE_H - 2 * INSET
 const AREA_X = (PAGE_W / PT - SAFE_W) / 2 + INSET
 const AREA_Y = (PAGE_H / PT - SAFE_H) / 2 + INSET
+/** Spec correction 3: the print file is one page or two, never more. */
+const MAX_PAGES = 2
 
 /** The white centre mark on every copper pad, which guides the drill bit. */
 const DRILL_DOT = 0.6
@@ -52,72 +55,11 @@ const DRILL_DOT = 0.6
 const BODY_TOP = 30
 const BLOCK_GAP = 6
 
-// ---------------------------------------------------------------------------
-// Text: Helvetica widths and ASCII-only strings
-// ---------------------------------------------------------------------------
-
-/** Helvetica advance widths for characters 32 to 126, in thousandths of an em. */
-const HELVETICA = [
-  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
-  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
-  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
-  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
-  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
-  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
-]
-
-/** The width of `s` set in Helvetica at `size` points, in points. */
-export function textWidth(s: string, size: number): number {
-  let w = 0
-  for (const ch of s) w += HELVETICA[ch.charCodeAt(0) - 32] ?? 1000
-  return (w * size) / 1000
-}
-
-/**
- * The part values are written for the screen ("470 Ω", "10 µF"). The PDF's
- * standard font has no Ω, so it says "ohm", and µ becomes "u". Anything else
- * outside printable ASCII is a content mistake, and printing a wrong value is
- * worse than not printing, so it throws.
- */
-function ascii(s: string): string {
-  const out = s.replace(/Ω/g, 'ohm').replace(/[µμ]/g, 'u')
-  if (/[^\x20-\x7e]/.test(out)) throw new Error(`Not printable in the PDF: ${JSON.stringify(s)}`)
-  return out
-}
+export { textWidth }
 
 function pdfString(s: string): string {
   return `(${s.replace(/[\\()]/g, m => `\\${m}`)})`
 }
-
-/**
- * Splits `s` into lines no wider than `width` mm at `size` points, breaking
- * only at spaces and never between a number and its unit ("25 V" stays whole).
- */
-function wrap(s: string, size: number, width: number): string[] {
-  // A no-break space, held only while wrapping and never written to the file.
-  const KEEP = String.fromCharCode(0xa0)
-  const words = s
-    .replace(/(\d) (?=(?:V|mm|uF|ohm|kohm)\b)/g, `$1${KEEP}`)
-    .split(' ')
-    .filter(w => w.length > 0)
-  const plain = (t: string): string => t.split(KEEP).join(' ')
-  const lines: string[] = []
-  let line = ''
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word
-    if (line && textWidth(plain(next), size) / PT > width) {
-      lines.push(line)
-      line = word
-    } else {
-      line = next
-    }
-  }
-  if (line) lines.push(line)
-  return lines.map(plain)
-}
-
-/** Line height in mm for text set at `size` points. */
-const lead = (size: number): number => (size * 1.3) / PT
 
 // ---------------------------------------------------------------------------
 // The content stream of one page. Coordinates are millimetres from the top
@@ -141,8 +83,6 @@ function circlePts(c: Pt, r: number): Pt[] {
     { x: c.x + k, y: c.y - r }, { x: c.x + r, y: c.y - k }, { x: c.x + r, y: c.y },
   ]
 }
-
-type Align = 'left' | 'centre' | 'right'
 
 class Sheet {
   readonly ops: string[] = ['1 J 1 j 0 g 0 G']
@@ -363,42 +303,6 @@ function copperBlock(b: Board, c: Circuit, code: string): Block {
   }
 }
 
-interface Box {
-  x0: number
-  x1: number
-  y0: number
-  y1: number
-}
-
-/** True when segment a-b reaches into the box (Liang and Barsky clipping). */
-function segHitsBox(a: Pt, b: Pt, box: Box): boolean {
-  const dx = b.x - a.x
-  const dy = b.y - a.y
-  const p = [-dx, dx, -dy, dy]
-  const q = [a.x - box.x0, box.x1 - a.x, a.y - box.y0, box.y1 - a.y]
-  let t0 = 0
-  let t1 = 1
-  for (let i = 0; i < 4; i++) {
-    const pi = p[i] ?? 0
-    const qi = q[i] ?? 0
-    if (pi === 0) {
-      if (qi < 0) return false
-    } else {
-      const r = qi / pi
-      if (pi < 0) {
-        if (r > t1) return false
-        if (r > t0) t0 = r
-      } else {
-        if (r < t0) return false
-        if (r < t1) t1 = r
-      }
-    }
-  }
-  return true
-}
-
-const boxesMeet = (p: Box, q: Box): boolean => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1
-
 /** A placed part: where it is and how it turns its own coordinates onto the board. */
 interface Placed {
   ref: string
@@ -432,22 +336,31 @@ function polarityStrokes(fp: Footprint): Array<{ pts: Pt[]; width: number }> {
   return [{ pts: [{ x: at.x - ux, y: at.y - uy }, { x: at.x + ux, y: at.y + uy }], width: 0.6 }]
 }
 
+/** Placement labels' gap to outlines, pads and each other, and the wider gap to a polarity mark, mm. */
+const PLACE_CLEAR = 0.3
+const PLACE_MARK_CLEAR = 1.0
+
 /**
- * Where each part's label goes, in board millimetres: near the middle of its
- * pins, clear of every pad and of the labels already placed, and if it can be
- * found, clear of every outline and polarity mark too, all inside the board.
+ * Where each part's label goes, in board millimetres: the point the label is
+ * centred on. A label goes in the spot nearest the middle of its pins that is
+ * inside the board and clear of every pad, outline, other label and, by a
+ * wider gap, every polarity mark, so a "+" never reads as part of a name. A
+ * spot outside every other part's outline is preferred; only if there is none
+ * may a label sit inside another part's body, still clear of its lines.
  */
 function labelSpots(parts: Placed[], pads: ReturnType<typeof boardPads>, c: Circuit, size: number): Map<string, Pt> {
-  const ink: Array<[Pt, Pt]> = []
+  const ink: Stroke[] = []
+  const marks: Stroke[] = []
+  const bodies: Array<{ ref: string; box: Box }> = []
   for (const p of parts) {
-    const strokes = [...p.fp.outline, ...polarityStrokes(p.fp).map(s => s.pts)]
-    for (const poly of strokes) {
-      for (let i = 0; i + 1 < poly.length; i++) {
-        const a = poly[i]
-        const b = poly[i + 1]
-        if (a && b) ink.push([p.world(a), p.world(b)])
-      }
-    }
+    const outline = p.fp.outline.map(poly => ({ pts: poly.map(p.world), closed: false, width: 0.2 }))
+    ink.push(...outline)
+    for (const m of polarityStrokes(p.fp)) marks.push({ pts: m.pts.map(p.world), closed: false, width: m.width })
+    const ps = outline.flatMap(o => o.pts)
+    bodies.push({
+      ref: p.ref,
+      box: { x0: Math.min(...ps.map(q => q.x)), x1: Math.max(...ps.map(q => q.x)), y0: Math.min(...ps.map(q => q.y)), y1: Math.max(...ps.map(q => q.y)) },
+    })
   }
   const padBoxes: Box[] = pads.map(p => {
     const { a, b, r } = p.shape
@@ -455,31 +368,39 @@ function labelSpots(parts: Placed[], pads: ReturnType<typeof boardPads>, c: Circ
   })
   const taken: Box[] = []
   const out = new Map<string, Pt>()
-  const h = (size * 0.72) / PT
-  const tries: Array<{ d: number; a: number }> = []
-  for (let d = -7; d <= 7; d += 0.5) for (let a = -4; a <= 4; a += 1) tries.push({ d, a })
-  tries.sort((p, q) => Math.hypot(p.d, p.a) - Math.hypot(q.d, q.a))
+  const cap = (size * CAP) / PT
+  const desc = (size * DESCENT) / PT
+  const tries: Pt[] = []
+  for (let dy = -12; dy <= 12; dy += 0.5) for (let dx = -12; dx <= 12; dx += 0.5) tries.push({ x: dx, y: dy })
+  tries.sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))
   for (const p of parts) {
     const w = textWidth(p.ref, size) / PT
     const n = p.fp.pads.length
-    const centre = { x: p.fp.pads.reduce((t, q) => t + q.x, 0) / n, y: p.fp.pads.reduce((t, q) => t + q.y, 0) / n }
-    const boxAt = (q: Pt): Box => ({ x0: q.x - w / 2 - 0.3, x1: q.x + w / 2 + 0.3, y0: q.y - h / 2 - 0.3, y1: q.y + h / 2 + 0.3 })
-    const fits = (box: Box, strict: boolean): boolean =>
-      box.x0 >= 0 && box.y0 >= 0 && box.x1 <= c.board.w && box.y1 <= c.board.h &&
-      !padBoxes.some(q => boxesMeet(box, q)) && !taken.some(q => boxesMeet(box, q)) &&
-      (!strict || !ink.some(([a, b]) => segHitsBox(a, b, box)))
+    const centre = p.world({ x: p.fp.pads.reduce((t, q) => t + q.x, 0) / n, y: p.fp.pads.reduce((t, q) => t + q.y, 0) / n })
+    // The ink of the label: the baseline sits cap / 2 below the spot.
+    const boxAt = (q: Pt): Box => ({ x0: q.x - w / 2, x1: q.x + w / 2, y0: q.y - cap / 2, y1: q.y + cap / 2 + desc })
+    const fits = (box: Box, outsideBodies: boolean): boolean => {
+      const near = grow(box, PLACE_CLEAR)
+      return near.x0 >= 0.5 && near.y0 >= 0.5 && near.x1 <= c.board.w - 0.5 && near.y1 <= c.board.h - 0.5 &&
+        !padBoxes.some(q => boxesMeet(near, q)) && !taken.some(q => boxesMeet(near, q)) &&
+        !ink.some(s => strokeHitsBox(s, box, PLACE_CLEAR)) &&
+        !marks.some(s => strokeHitsBox(s, box, PLACE_MARK_CLEAR)) &&
+        (!outsideBodies || !bodies.some(o => o.ref !== p.ref && boxesMeet(box, o.box)))
+    }
     let spot: Pt | null = null
-    for (const strict of [true, false]) {
+    for (const outsideBodies of [true, false]) {
       for (const t of tries) {
-        const q = p.world({ x: centre.x + t.a, y: centre.y + t.d })
-        if (fits(boxAt(q), strict)) {
+        const q = { x: centre.x + t.x, y: centre.y + t.y }
+        if (fits(boxAt(q), outsideBodies)) {
           spot = q
           break
         }
       }
       if (spot) break
     }
-    const at = spot ?? p.world(centre)
+    // No clear spot anywhere near: the label still prints, over the part, and
+    // the label test in tests/pcb-pdf.test.ts fails for that circuit.
+    const at = spot ?? centre
     taken.push(boxAt(at))
     out.set(p.ref, at)
   }
@@ -528,13 +449,20 @@ function placementBlock(b: Board, c: Circuit): Block {
         const onSheet = (q: Pt): Pt => map(p.world(q))
         s.width(0.2)
         for (const poly of p.fp.outline) s.line(poly.map(onSheet))
+        s.begin('Mark')
         for (const st of polarityStrokes(p.fp)) {
           s.width(st.width)
           s.line(st.pts.map(onSheet))
         }
+        s.end()
         for (const pad of p.fp.pads) s.disc(onSheet({ x: pad.x, y: pad.y }), pad.drill / 2)
+      }
+      // One /Label section per part, so a reader can tell one label's lines from another's.
+      for (const p of placed) {
         const spot = map(spots.get(p.ref) ?? p.world({ x: 0, y: 0 }))
-        s.text(spot.x, spot.y + (LABEL * 0.72) / PT / 2, LABEL, p.ref, 'centre')
+        s.begin('Label')
+        s.text(spot.x, spot.y + (LABEL * CAP) / PT / 2, LABEL, p.ref, 'centre')
+        s.end()
       }
       s.para(legendX, y + top + 2.8, BODY, lines)
       s.end()
@@ -586,162 +514,34 @@ function partsBlock(c: Circuit): Block {
 
 // ----- the schematic ---------------------------------------------------------
 
-/** Each symbol's lines in its own grid units at rotation 0, matching circuits.ts's pins. */
-function symbolLines(kind: SchematicSymbol['kind']): { lines: Pt[][]; closed: Pt[][]; circles: Array<{ c: Pt; r: number }> } {
-  const P = (x: number, y: number): Pt => ({ x, y })
-  const leads = (a: number): Pt[][] => [[P(-2, 0), P(-a, 0)], [P(a, 0), P(2, 0)]]
-  const plus = (x: number, y: number): Pt[][] => [[P(x - 0.3, y), P(x + 0.3, y)], [P(x, y - 0.3), P(x, y + 0.3)]]
-  const arrow = (from: Pt, to: Pt): Pt[][] => {
-    const dx = to.x - from.x
-    const dy = to.y - from.y
-    const l = Math.hypot(dx, dy)
-    const ux = dx / l
-    const uy = dy / l
-    const h = 0.3
-    return [
-      [from, to],
-      [to, P(to.x - h * (ux - uy * 0.6), to.y - h * (uy + ux * 0.6))],
-      [to, P(to.x - h * (ux + uy * 0.6), to.y - h * (uy - ux * 0.6))],
-    ]
-  }
-  const diode = { closed: [[P(-0.6, -0.6), P(-0.6, 0.6), P(0.6, 0)]], lines: [...leads(0.6), [P(0.6, -0.6), P(0.6, 0.6)]] }
-  switch (kind) {
-    case 'resistor':
-      return { lines: leads(1), closed: [[P(-1, -0.4), P(1, -0.4), P(1, 0.4), P(-1, 0.4)]], circles: [] }
-    case 'capacitor':
-      return { lines: [...leads(0.3), [P(-0.3, -0.8), P(-0.3, 0.8)], [P(0.3, -0.8), P(0.3, 0.8)]], closed: [], circles: [] }
-    case 'capacitor-polar':
-      return {
-        lines: [
-          ...leads(0.3),
-          [P(-0.3, -0.8), P(-0.3, 0.8)],
-          [P(0.6, -0.8), P(0.38, -0.4), P(0.3, 0), P(0.38, 0.4), P(0.6, 0.8)],
-          ...plus(-0.9, -0.8),
-        ],
-        closed: [],
-        circles: [],
-      }
-    case 'battery':
-      return {
-        lines: [...leads(0.3), [P(-0.3, -1), P(-0.3, 1)], [P(0.3, -0.5), P(0.3, 0.5)], ...plus(-0.9, -0.9)],
-        closed: [],
-        circles: [],
-      }
-    case 'connector':
-      return {
-        lines: [[P(-2, 0), P(-1.35, 0)], [P(1.35, 0), P(2, 0)]],
-        closed: [[P(-1.7, -0.7), P(1.7, -0.7), P(1.7, 0.7), P(-1.7, 0.7)]],
-        circles: [{ c: P(-1, 0), r: 0.35 }, { c: P(1, 0), r: 0.35 }],
-      }
-    case 'diode':
-      return { ...diode, circles: [] }
-    case 'led':
-      return {
-        lines: [...diode.lines, ...arrow(P(0, -0.8), P(0.6, -1.5)), ...arrow(P(0.6, -0.7), P(1.2, -1.4))],
-        closed: diode.closed,
-        circles: [],
-      }
-    case 'npn':
-      return {
-        lines: [
-          [P(-2, 0), P(-0.3, 0)],
-          [P(-0.3, -0.9), P(-0.3, 0.9)],
-          [P(-0.3, -0.45), P(1.2, -1.4), P(2, -2)],
-          [P(1.2, 1.4), P(2, 2)],
-          ...arrow(P(-0.3, 0.45), P(1.2, 1.4)),
-        ],
-        closed: [],
-        circles: [{ c: P(0.5, 0), r: 1.6 }],
-      }
-    case 'regulator':
-      return {
-        lines: [[P(-3, -1), P(-2, -1)], [P(2, -1), P(3, -1)], [P(0, 1), P(0, 2)]],
-        closed: [[P(-2, -2), P(2, -2), P(2, 1), P(-2, 1)]],
-        circles: [],
-      }
-  }
-}
-
-/** Points shared by three or more wire ends and pins, where a junction dot goes. */
-function junctions(c: Circuit): Pt[] {
-  const degree = new Map<string, { p: Pt; n: number }>()
-  const add = (p: Pt, n: number): void => {
-    const k = `${p.x},${p.y}`
-    const d = degree.get(k) ?? { p, n: 0 }
-    d.n += n
-    degree.set(k, d)
-  }
-  for (const w of c.schematic.wires) {
-    w.points.forEach((p, i) => add(p, i === 0 || i === w.points.length - 1 ? 1 : 2))
-  }
-  for (const s of c.schematic.symbols) for (const p of Object.values(s.pins)) add(p, 1)
-  return [...degree.values()].filter(d => d.n >= 3).map(d => d.p)
-}
-
 function schematicBlock(c: Circuit): Block {
-  const sch = c.schematic
-  const unit = Math.min(2.8, AREA_W / sch.bounds.w, 95 / sch.bounds.h)
+  const LABEL = 5
+  const sch = schematicLayout(c, { size: LABEL, maxW: AREA_W, maxH: 95, text: ascii })
   const note = c.offBoard ? wrap(ascii(c.offBoard), BODY, AREA_W) : []
   const top = 7
-  const drawH = sch.bounds.h * unit
-  const LABEL = 5
   return {
-    height: top + drawH + (note.length ? 2 + note.length * lead(BODY) : 0),
+    height: top + sch.h + (note.length ? 2 + note.length * lead(BODY) : 0),
     draw: (s, y) => {
       s.begin('Schematic')
       title(s, y, 'Sheet 5: schematic')
-      const grid = (p: Pt): Pt => ({ x: (p.x - sch.bounds.x) * unit, y: y + top + (p.y - sch.bounds.y) * unit })
-      s.width(0.3)
-      for (const w of sch.wires) s.line(w.points.map(grid))
-      for (const j of junctions(c)) s.disc(grid(j), 0.5)
-      for (const sym of sch.symbols) {
-        const place = (p: Pt): Pt => {
-          const r = rotPt(p, sym.rot)
-          return grid({ x: sym.at.x + r.x, y: sym.at.y + r.y })
-        }
-        const shape = symbolLines(sym.kind)
-        s.width(0.3)
-        for (const l of shape.lines) s.line(l.map(place))
-        for (const l of shape.closed) s.line(l.map(place), true)
-        for (const ci of shape.circles) {
-          const steps = 24
-          const ring: Pt[] = []
-          for (let i = 0; i < steps; i++) {
-            const a = (2 * Math.PI * i) / steps
-            ring.push(place({ x: ci.c.x + ci.r * Math.cos(a), y: ci.c.y + ci.r * Math.sin(a) }))
-          }
-          s.line(ring, true)
-        }
-        const part = c.parts.find(p => p.ref === sym.ref)
-        const value = part ? ascii(part.value) : ''
-        const at = grid(sym.at)
-        const lh = lead(LABEL)
-        const cap = (LABEL * 0.72) / PT
-        if (sym.kind === 'regulator') {
-          s.text(at.x, at.y - 2.2 * unit - 0.6, LABEL, sym.ref, 'centre')
-          s.text(at.x, at.y - 0.5 * unit + cap / 2, LABEL, value, 'centre')
-        } else if (sym.kind === 'npn') {
-          const lines = [sym.ref, ...wrap(value, LABEL, 3.4 * unit)]
-          const y0 = at.y - 1.3 * unit - (lines.length - 1) * lh
-          lines.forEach((l, i) => s.text(at.x - 0.8 * unit, y0 + i * lh, LABEL, l, 'right'))
-        } else if (sym.rot === 0 || sym.rot === 180) {
-          s.text(at.x, at.y - 1.1 * unit - 0.4, LABEL, sym.ref, 'centre')
-          wrap(value, LABEL, 5 * unit).forEach((l, i) => s.text(at.x, at.y + 1.1 * unit + cap + 0.4 + i * lh, LABEL, l, 'centre'))
-        } else {
-          // Beside the symbol, past an LED's arrows, and on the left when the
-          // right would run off the page. Long values wrap so they stay in the
-          // gap between neighbouring symbols.
-          const lines = [sym.ref, ...wrap(value, LABEL, 3.4 * unit)]
-          const gap = (sym.kind === 'led' ? 1.9 : 1.2) * unit
-          const wide = Math.max(...lines.map(l => textWidth(l, LABEL))) / PT
-          const right = at.x + gap + wide <= AREA_W
-          const x = right ? at.x + gap : at.x - gap
-          const align: Align = right ? 'left' : 'right'
-          const y0 = at.y - ((lines.length - 1) * lh) / 2 + cap / 2
-          lines.forEach((l, i) => s.text(x, y0 + i * lh, LABEL, l, align))
-        }
+      const at = (p: Pt): Pt => ({ x: p.x, y: y + top + p.y })
+      const stroke = (st: Stroke): void => {
+        s.width(st.width)
+        s.line(st.pts.map(at), st.closed)
       }
-      if (note.length) s.para(0, y + top + drawH + 2 + 2.8, BODY, note)
+      sch.wires.forEach(stroke)
+      for (const d of sch.dots) s.disc(at(d.c), d.r)
+      for (const sym of sch.symbols) sym.strokes.forEach(stroke)
+      s.begin('Mark')
+      for (const sym of sch.symbols) sym.marks.forEach(stroke)
+      s.end()
+      for (const l of sch.labels) {
+        const p = at({ x: l.x, y: l.y })
+        s.begin('Label')
+        l.lines.forEach((line, i) => s.text(p.x, p.y + i * sch.lead, LABEL, line, l.align))
+        s.end()
+      }
+      if (note.length) s.para(0, y + top + sch.h + 2 + 2.8, BODY, note)
       s.end()
     },
   }
@@ -821,6 +621,7 @@ export function boardPdf(b: Board, opts: { code: string; date: string }): string
       layout.push([])
       y = BODY_TOP
     }
+    if (layout.length > MAX_PAGES) throw new Error('This board needs more than two pages to print.')
     layout[layout.length - 1]?.push({ block, y })
     y += block.height + BLOCK_GAP
   }

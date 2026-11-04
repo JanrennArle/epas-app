@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { FOOTPRINTS } from '../src/content/pcb/footprints'
 import { CIRCUITS, CIRCUIT_ORDER } from '../src/content/pcb/circuits'
@@ -453,6 +454,10 @@ describe('student-facing text', () => {
     expect(CIRCUITS.starter.offBoard).toBeUndefined()
     expect(CIRCUITS.flasher.offBoard).toBeUndefined()
     expect(CIRCUITS.psu.offBoard).toContain('mains lead')
+    // Spec 9: the note carries its own mains warning, not only a pointer elsewhere.
+    expect(CIRCUITS.psu.offBoard).toContain('carry mains voltage')
+    expect(CIRCUITS.psu.offBoard).toContain('never work on them while the supply is plugged in')
+    expect(CIRCUITS.psu.offBoard).not.toMatch(/Task 1/)
   })
 })
 
@@ -489,5 +494,33 @@ describe('the netlists carry the electronics', () => {
     expect(netOf(fl, 'C1', '-')).toBe(q2b)
     expect(netOf(fl, 'C2', '+')).toBe(q2c)
     expect(netOf(fl, 'C2', '-')).toBe(q1b)
+  })
+})
+
+describe('the schematic never lays out or routes a board', () => {
+  // Exploit family: a surface outside the exercise that carries its answer.
+  // The schematic's drawing positions are a circuit diagram. If its engine or
+  // its view could read a board's placements or traces, or write a board at
+  // all, the diagram could become a layout the student copies or a button
+  // that places parts for them. Tapping a part only marks it.
+  const src = (f: string): string => readFileSync(f, 'utf8')
+  // Whole words, so `circuit.offBoard` (the mains note) is not taken for the Board type.
+  const has = (text: string, word: string): boolean => new RegExp(`\\b${word}\\b`).test(text)
+  it('the guard itself sees a whole word and skips one inside another', () => {
+    expect(has('const b: Board = x', 'Board')).toBe(true)
+    expect(has('circuit.offBoard', 'Board')).toBe(false)
+  })
+  it('the layout engine reads no placement, trace or board', () => {
+    const engine = src('src/lib/schematic.ts')
+    for (const word of ['placements', 'traces', 'Board', 'applyEdit']) expect(has(engine, word), word).toBe(false)
+  })
+  it('the view changes nothing on the board and reads no position from it', () => {
+    const view = src('src/interactives/pcb/SchematicView.tsx')
+    for (const word of ['applyEdit', 'placeCentred', 'rotateInPlace', 'commit', 'traces', 'placements', 'Board']) {
+      expect(has(view, word), word).toBe(false)
+    }
+    // The lab's handler for a tap on the schematic only sets the mark.
+    const lab = src('src/interactives/pcb/PcbLab.tsx')
+    expect(lab).toMatch(/onPick=\{ref => set\(\{ highlight: s\.highlight === ref \? null : ref \}\)\}/)
   })
 })

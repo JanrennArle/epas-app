@@ -542,3 +542,15 @@ ul { list-style: disc; }
 .pcb-errors .warn .n { border-color: var(--ink-3); color: var(--ink-2); border-style: dashed; }
 @media (hover: hover) and (pointer: fine) { .pcb-errors button:hover { background: color-mix(in srgb, var(--chrome) 8%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .pcb-part { transition: none; } }
+.pcb-part[data-highlight="true"] { outline: 3px solid var(--chrome); outline-offset: 2px; }
+.pcb-sch { overflow-x: auto; overscroll-behavior-x: contain; background: var(--surface); border-radius: 3px; }
+.pcb-sch > svg { display: block; width: 100%; height: auto; }
+.pcb-sch-part { cursor: pointer; outline: none; }
+.pcb-sch-part:focus-visible > rect:first-child { stroke: var(--chrome); }
+.pcb-sch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pcb-sch-list button {
+  display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left;
+  font: inherit; color: var(--ink); background: transparent; border: 2px solid transparent; border-radius: 3px; cursor: pointer;
+}
+.pcb-sch-list button[aria-pressed="true"] { border-color: var(--chrome); background: color-mix(in srgb, var(--chrome) 10%, transparent); }
+@media (hover: hover) and (pointer: fine) { .pcb-sch-list button:hover { background: color-mix(in srgb, var(--chrome) 8%, transparent); } }
