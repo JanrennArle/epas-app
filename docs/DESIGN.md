@@ -228,7 +228,7 @@ The app's second WebGL surface (`src/interactives/meter/`, the `/labs/multimeter
 
 The third interactive surface after the two 3D labs, drawn in flat SVG (`src/interactives/pcb/`) with the `.pcb` scope in `src/index.css`, used on `/labs/pcb` alone.
 
-**Copper is a real object colour, not a token.** `--pcb-copper` is a copper orange (`#B4652C`, lightened to `#D98A4A` in dark mode), well away from `--danger` in hue, and the board, edge, silkscreen and hole colours are their own `--pcb-*` values. Red stays reserved for the lab's safety notes. The board is drawn from the component side, with the copper seen through it.
+**Copper is a real object colour, not a token.** `--pcb-copper` is a copper orange (`#B4652C`, lightened to `#D98A4A` in dark mode). It is only about 19 degrees of hue from `--danger` in both themes (25 against 6 degrees in light mode, 27 against 8 in dark), which is close, and no test holds the distance; what keeps the two apart is that copper only ever appears as copper on the board, never on a note or a message. The board, edge, silkscreen and hole colours are their own `--pcb-*` values. Red stays reserved for the lab's safety notes. The board is drawn from the component side, with the copper seen through it.
 
 **Rat lines show what is left, never how to do it.** An unmade connection is a thin dashed line in `--pcb-rat` between the nearest pads of two copper islands. It joins pads that still need joining and draws no route, no corner and no suggestion of where copper should go.
 

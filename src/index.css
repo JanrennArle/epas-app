@@ -469,7 +469,8 @@ ul { list-style: disc; }
 /* ---------- the PCB layout lab ----------
    The board is drawn from the component side: parts on top, the copper
    underneath seen through the board. Copper is a real object colour, a
-   copper orange well away from the safety red in hue, and never --danger.
+   copper orange only about 19 degrees of hue from the safety red, so it
+   is kept to the copper itself, and never --danger.
    Check problems are marked in --caution. Used on /labs/pcb alone. */
 .pcb {
   --pcb-board: #E4D4A9;

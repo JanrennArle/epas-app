@@ -6,7 +6,7 @@ Last updated 2026-11-05, after plan 13 (the PCB layout lab).
 
 `master` is green at plan 11 (the 3D Workbench): `npx tsc -b` clean, 382 tests across 26 files, `npm run verify:offline` and `npm run build:file` clean, not pushed. Branch `feat/3d-multimeter` (plan 12) is also green: `npx tsc -b` clean, 461 tests across 33 files, `npm run verify:offline` and `npm run build:file` clean. It replaces the old five-part multimeter trainer with a 3D lab and is ready to merge locally into `master` per the standing preference; merging, pushing, redeploying and rebuilding the APK all wait for the teacher's say-so on timing.
 
-Branch `feat/pcb-layout` (plan 13, the PCB layout lab) is also green: `npx tsc -b` clean, 655 tests across 40 files, `npm run verify:offline` and `npm run build:file` clean, not merged, not pushed.
+Branch `feat/pcb-layout` (plan 13, the PCB layout lab) is also green: `npx tsc -b` clean, 665 tests across 40 files, `npm run verify:offline` and `npm run build:file` clean, not merged, not pushed.
 
 Every part of the app a student or teacher touches is built, including packaging: the code and configuration section 14 of `docs/superpowers/specs/2026-09-06-epas-learning-app-design.md` asks for is done in full. What is not done is the teacher's own remaining action items, listed below: deploying it, verifying it offline on a real phone, and the two things only a person can decide.
 
@@ -24,7 +24,7 @@ Every part of the app a student or teacher touches is built, including packaging
 | Engagement columns | Class CSV is 141 columns, with `classTable` and a blank marking grid covering the whole class |
 | Visual design | Shadow Board across the app, Service Mode on the eight fault labs (plan 10) |
 | 3D multimeter | One lab at `/labs/multimeter` (plan 12, branch `feat/3d-multimeter`, not yet merged). Replaces the old five-part multimeter trainer. Four modes: Free look, Practice, Test the parts and Read the analog meter. Falls back to a flat, drawn meter where WebGL is missing or fails. New records carry `evidence.version: 2`; a version-less record is the retired trainer. This is Stage 1 of 3 (resistor, capacitor, rectifier, signal diode, LED, fuse). **Stages 2 and 3 are next**: switches and wiring, coils and transducers, then transistors and the 78xx regulator |
-| PCB layout lab | One lab at `/labs/pcb` (plan 13, branch `feat/pcb-layout`, not yet merged). Three circuits (starter board, regulated power supply, LED flasher): place the parts, route by finger corner by corner, Check, and save a true scale print file once the board passes. No autorouter and no route suggestion. Linked from the Task 1 and Task 2 sheets. Records `simId: 'pcb'`; results reach the teacher in the JSON bundle only. 655 tests across 40 files, single file 1,878,095 bytes. The teacher's checks (circuit values, rule values against a real etch, etching wording, a first real print) are in CARRY-FORWARD |
+| PCB layout lab | One lab at `/labs/pcb` (plan 13, branch `feat/pcb-layout`, not yet merged). Three circuits (starter board, regulated power supply, LED flasher): place the parts, route by finger corner by corner, Check, and save a true scale print file once the board passes. No autorouter and no route suggestion. Linked from the Task 1 and Task 2 sheets. Records `simId: 'pcb'`; results reach the teacher in the JSON bundle only. 665 tests across 40 files, single file 1,878,095 bytes. The teacher's checks (circuit values, rule values against a real etch, etching wording, a first real print) are in CARRY-FORWARD |
 
 ## What is left
 
