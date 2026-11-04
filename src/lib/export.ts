@@ -51,11 +51,15 @@ export interface ExportBundle {
  * because the CSV is a summary and cannot be turned back into attempts.
  */
 export function toBundle(state: StoreV1, now = new Date().toISOString()): ExportBundle {
+  const copy = JSON.parse(JSON.stringify(state)) as StoreV1
+  // Saved PCB boards are a student's work in progress on their own phone. The
+  // outcome of every check is in `sims`, which this keeps in full.
+  delete copy.pcb
   return {
     format: 'epas-export',
     formatVersion: 1,
     exportedAt: now,
-    state: JSON.parse(JSON.stringify(state)) as StoreV1,
+    state: copy,
   }
 }
 

@@ -190,6 +190,65 @@ export function emptyBoard(id: CircuitId): Board {
   return { circuit: id, placements: [], traces: [], passed: false }
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+const readPt = (v: unknown): Pt | null => {
+  if (!isRecord(v)) return null
+  const { x, y } = v
+  if (typeof x !== 'number' || typeof y !== 'number') return null
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null
+}
+
+/**
+ * Turns whatever came out of storage back into a board for circuit `id`. Total:
+ * it never throws and never trusts its input. It keeps each placement of a
+ * part the circuit has, once, at a finite position and a quarter turn, and each
+ * trace with a fresh id, a positive width and two or more finite points, and
+ * drops everything else. `passed` is always false, because a pass belongs to a
+ * check run on this exact board, and nothing has been checked since it was
+ * loaded. Anything that is not a board for this circuit comes back empty.
+ */
+export function restoreBoard(raw: unknown, id: CircuitId): Board {
+  try {
+    if (!isRecord(raw) || raw.circuit !== id) return emptyBoard(id)
+    const refs = new Set((CIRCUITS[id]?.parts ?? []).map(p => p.ref))
+    const board = emptyBoard(id)
+
+    if (Array.isArray(raw.placements)) {
+      const seen = new Set<string>()
+      for (const item of raw.placements as unknown[]) {
+        if (!isRecord(item)) continue
+        const { ref, rot } = item
+        if (typeof ref !== 'string' || !refs.has(ref) || seen.has(ref)) continue
+        if (rot !== 0 && rot !== 90 && rot !== 180 && rot !== 270) continue
+        const at = readPt(item.at)
+        if (!at) continue
+        seen.add(ref)
+        board.placements.push({ ref, at, rot })
+      }
+    }
+
+    if (Array.isArray(raw.traces)) {
+      const seen = new Set<string>()
+      for (const item of raw.traces as unknown[]) {
+        if (!isRecord(item)) continue
+        const { id: tid, width, points } = item
+        if (typeof tid !== 'string' || seen.has(tid)) continue
+        if (typeof width !== 'number' || !Number.isFinite(width) || !(width > 0)) continue
+        if (!Array.isArray(points) || points.length < 2) continue
+        const pts = (points as unknown[]).map(readPt)
+        if (!pts.every((p): p is Pt => p !== null)) continue
+        seen.add(tid)
+        board.traces.push({ id: tid, width, points: pts })
+      }
+    }
+    return board
+  } catch {
+    return emptyBoard(id)
+  }
+}
+
 const PART_GRID = 2.54
 const ROUTE_GRID = 1.27
 

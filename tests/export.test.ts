@@ -601,3 +601,22 @@ describe('rubricRows', () => {
     expect(rubricRows([])).toHaveLength(1)
   })
 })
+
+describe('toBundle and saved PCB boards', () => {
+  it('toBundle leaves saved boards out and keeps every pcb sim record', () => {
+    const sims = [1, 2, 3].map(n => ({
+      simId: 'pcb', moduleId: 'labs', score: 0, at: `2026-11-04T00:0${n}:00Z`,
+      evidence: { version: 1, circuit: 'starter', passed: n === 3, attempt: n },
+    }))
+    const s = state({
+      sims,
+      pcb: { starter: { circuit: 'starter', placements: [], traces: [], passed: false } },
+    })
+    const b = toBundle(s, '2026-11-04T00:00:00.000Z')
+    expect('pcb' in b.state).toBe(false)
+    expect(JSON.stringify(b)).not.toContain('placements')
+    expect(b.state.sims).toEqual(sims)
+    // The caller's state still holds the boards.
+    expect(s.pcb?.starter).toBeDefined()
+  })
+})
