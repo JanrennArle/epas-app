@@ -86,13 +86,14 @@ interface LabState {
 }
 
 /**
- * The saved board, or an empty one. A saved board that passes is passed
- * again here, silently and with no record, so coming back to a passed board
- * does not mean pressing Check (and adding an attempt) to print it.
+ * The saved board, or an empty one. A saved board that a recorded Check of
+ * this circuit passed, and that still passes, is passed again silently, so
+ * coming back to it does not mean another Check (and another attempt) to
+ * print it. Every record is read, unfiltered.
  */
 function boardFor(id: CircuitId): Board {
   const saved = loadBoard(id)
-  return saved ? settleLoaded(saved) : emptyBoard(id)
+  return saved ? settleLoaded(saved, loadState().sims) : emptyBoard(id)
 }
 
 function fresh(id: CircuitId): LabState {

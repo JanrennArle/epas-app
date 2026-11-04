@@ -1,6 +1,7 @@
 import { applyEdit, boardPads, emptyBoard, islands } from '../src/lib/pcb'
 import type { Board, Pt } from '../src/lib/pcb'
 import { checkBoard } from '../src/lib/pcbCheck'
+import type { SimRecord } from '../src/lib/store'
 import {
   beginRoute, commitLift, forHistory, legalAngle, legalPath, nearestCopper, partAt, partBox, planLift, rotateInPlace, settleLoaded,
 } from '../src/lib/pcbTouch'
@@ -232,15 +233,28 @@ describe('parts', () => {
 })
 
 describe('passes on load and in the undo history', () => {
-  it('a loaded board that would pass is passed again, with nothing recorded', () => {
-    expect(settleLoaded({ ...starterBoard, passed: false }).passed).toBe(true)
+  const rec = (circuit: string, passed: boolean): SimRecord => ({
+    simId: 'pcb', moduleId: 'labs', score: passed ? 1 : 0, at: '2026-11-05T00:00:00.000Z',
+    evidence: { version: 1, circuit, passed, attempt: 1, errors: [], unrouted: 0 },
+  })
+
+  it('with no passed check on record, a loaded board stays unpassed even if it would pass', () => {
+    const b = { ...starterBoard, passed: false }
+    expect(settleLoaded(b, []).passed).toBe(false)
+    // A failed check, a pass of another circuit, or another lab's success is not a pass of this one.
+    expect(settleLoaded(b, [rec('starter', false), rec('psu', true)]).passed).toBe(false)
+    expect(settleLoaded(b, [{ ...rec('starter', true), simId: 'multimeter' }]).passed).toBe(false)
+  })
+
+  it('with a passed check on record, an unchanged board is passed again, with nothing recorded', () => {
+    expect(settleLoaded({ ...starterBoard, passed: false }, [rec('starter', false), rec('starter', true)]).passed).toBe(true)
     expect(JSON.parse(localStorage.getItem('epas.v1') ?? '{"sims":[]}').sims).toEqual([])
   })
 
-  it('a loaded board that would fail is not passed, whatever it claimed', () => {
+  it('with a passed check on record, a board that no longer passes is not passed', () => {
     const broken = applyEdit(starterBoard, { kind: 'deleteTrace', id: 'n1' })
-    expect(settleLoaded({ ...broken, passed: true }).passed).toBe(false)
-    expect(settleLoaded(emptyBoard('psu')).passed).toBe(false)
+    expect(settleLoaded({ ...broken, passed: true }, [rec('starter', true)]).passed).toBe(false)
+    expect(settleLoaded(emptyBoard('psu'), [rec('psu', true)]).passed).toBe(false)
   })
 
   it('undo history never holds a pass', () => {

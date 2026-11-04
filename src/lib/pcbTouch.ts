@@ -16,6 +16,7 @@ import { FOOTPRINTS } from '../content/pcb/footprints'
 import { applyEdit, boardPads, defaultWidth, pointSegDist2, rotPt, snapCorner, snapPart, traceCapsules } from './pcb'
 import type { Board, Footprint, Pt, Rot } from './pcb'
 import { checkBoard } from './pcbCheck'
+import type { SimRecord } from './store'
 
 export type CopperHit =
   | { kind: 'pad'; ref: string; pad: string; at: Pt }
@@ -269,11 +270,17 @@ export function rotateInPlace(b: Board, ref: string): Board {
  * A board just loaded from the phone, with its pass worked out again. A
  * restored board never carries a pass (`restoreBoard`), so a student who
  * passed and came back would otherwise have to press Check again, adding a
- * record for a board already checked. This runs the same check silently: it
- * records nothing, and passes exactly the boards a Check would pass.
+ * record for a board already checked. The pass comes back only when `sims`
+ * already holds a passed check of this circuit AND the board still passes the
+ * same check, run silently here with nothing recorded. A board that was never
+ * passed by a recorded Check stays unpassed, so Print is never reachable
+ * without a Check on the record.
  */
-export function settleLoaded(b: Board): Board {
-  return checkBoard(b).passed ? { ...b, passed: true } : { ...b, passed: false }
+export function settleLoaded(b: Board, sims: SimRecord[]): Board {
+  const passedBefore = sims.some(
+    s => s.simId === 'pcb' && s.evidence.circuit === b.circuit && s.evidence.passed === true,
+  )
+  return passedBefore && checkBoard(b).passed ? { ...b, passed: true } : { ...b, passed: false }
 }
 
 /** A board as Undo keeps it: never passed, so Undo cannot bring Print back without a new Check. */
