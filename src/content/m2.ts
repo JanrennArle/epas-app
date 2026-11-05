@@ -34,7 +34,7 @@ export const m2: Module = {
           { kind: 'text', md: 'Transfer is the step where a good design becomes a bad board. In toner transfer you print the layout mirrored onto glossy paper, iron it onto cleaned copper, and soak the paper away. In UV exposure you print onto transparent film and expose a photoresist-coated board through it. Both depend on the copper being clean: a fingerprint is enough to lift a track.' },
           { kind: 'safety', md: 'Etchant burns skin and eyes and ruins clothing. Wear gloves and eye protection, work where air moves, and never pour spent etchant down a drain: neutralise and dispose of it the way your school requires. Do not look into a UV exposure source, and treat the transfer iron as a soldering iron, because it is just as hot.' },
           { kind: 'steps', items: [
-            'Print the layout at exactly 100 percent scale, mirrored for toner transfer.',
+            'Print the layout at exactly 100 percent scale, mirrored for toner transfer. The PCB layout lab in this app has already prepared its toner sheet the right way round, so print that sheet as it is and do not mirror it again.',
             'Clean the copper with fine abrasive and then with alcohol, and do not touch it again.',
             'Transfer the artwork by heat or by UV exposure, following the time your materials call for.',
             'Inspect every track under good light and repair breaks with a resist pen.',
