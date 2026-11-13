@@ -62,7 +62,7 @@ Reference CSS: `mockups/_src/shared.css`. Mockups: `mockups/*.html`.
 
 Nothing visible changes. This phase makes every later mistake loud.
 
-### [ ] 0.1 Branch and content freeze · Opus
+### [x] 0.1 Branch and content freeze · Opus
 
 - **Read:** `data.md` section 6.
 - **Before anything:** run `git status`. The planner was told not to commit, so `docs/redesign/` may
@@ -468,3 +468,35 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   `design-system.md` and `mockups/_src/shared.css` were rewritten for that; the Clear Blue and Graphite
   token sets no longer exist. Task 1.3 must check the translucent bars for scroll jank on a low-end
   Android phone and make them solid if there is any (`design-system.md` section 6).
+- 2026-11-13, task 0.1 (Opus 5.5): `redesign/coursera` created from `master` at `e48d8c8`. The first
+  commit holds the untracked `docs/redesign/` files only (`context.md`, `fable-kickoff.md` and the
+  reference image were already on `master`). The two `android/*.gradle` changes, `.impeccable/` and
+  `design-concepts/` are still uncommitted in the checkout; keep them out.
+- 0.1, files: the survey items are `SURVEY` in `src/content/survey.ts`; the bank is `BANK` in
+  `src/content/bank/index.ts`; the tasks are `TASKS` in `src/content/tasks/index.ts`; the modules are
+  `MODULES` in `src/content/index.ts`. All where the plan guessed.
+- 0.1, decisions in `tests/content-freeze.test.ts`, so later tasks know what it will and will not let
+  through:
+  - **Lab group reads both shapes.** It collects `interactive` blocks from `lessons[].blocks` and `lab`
+    items from `items`, reading the modules as untyped data, so it still compiles after 6.10 deletes
+    `Lesson`, `lessons` and the `interactive` kind. A lab moved into the `items` shape with the same
+    `simId` and `config` passes (checked); a changed or dropped one fails.
+  - **Within one outcome the labs are sorted** by canonical JSON before hashing, so a rewrite may put a
+    lab at a different place in its outcome. It may not move a lab to another outcome. `config`
+    absent and `config: undefined` hash the same (as `null`).
+  - **There are 18 embedded labs today** (m1 2, m2 1, m3 1, m4 4, m5 2, m6 1, m7 1, m8 2, m9 4); the
+    test asserts that count. Outcome titles, lesson prose, module titles, `week`, `tint` and
+    `teacherReviewed` are **not** pinned, so 2.1 and Phase 6 pass. The task sheets pin id, kind, title,
+    brief, modules, safety, steps and rubric only; a task's `lab` field is not pinned.
+  - The competencies group pins module ids, outcome ids in order, and `competencies`. The quiz group
+    pins each module's `quiz` arrays whole, in outcome order, so the competency string on each quiz
+    item is pinned there.
+- 0.1, mutation checks done, each failing exactly its own group: a character in an m1 quiz option, an
+  m3 competency, an m5 bank stem, the t4 brief, the `rl1` survey text, the m1 lo3 `config` and its
+  `simId`. Passing as they should: an m1 prose edit, and the m1 lo3 lab moved into an `items` array.
+- 0.1, **a failure that was there before this task:** `tests/analog-face.test.tsx` "prints the same
+  scales for every item" times out at 5000 ms when the whole suite runs in parallel on this machine,
+  and passes alone (`npx vitest run tests/analog-face.test.tsx`). It fails the same way with the freeze
+  test removed, so it is not caused by 0.1. `npm test` therefore shows 1 failure out of 682. Not fixed
+  here (out of scope); a later task may give that test a longer timeout. `npx tsc -b` is clean.
+- 0.1 had no browser check.
