@@ -1,0 +1,470 @@
+# plan.md: building the redesign
+
+Written 2026-11-13 by the planner (Fable 5.2), for Opus 5.5 and Sonnet 5.5 to build after 2026-11-16.
+
+## Kickoff prompt (paste this into every build session, with the task id filled in)
+
+```
+You are building one task of the EPAS redesign. Task: <TASK ID, for example 2.2>
+
+Read, in this order, and nothing else until you have: CLAUDE.md, then docs/redesign/plan.md (the rules
+at the top, your task, and "Handover notes"), then every file your task lists under Read.
+
+Rules:
+1. Work on the branch redesign/coursera. If it does not exist, the task is 0.1. Never commit to master.
+   Never push anything.
+2. One task per session. Do not start the next one.
+3. If your task is marked Opus and you are not Opus, stop and say so.
+4. Write the tests your task lists first and watch them fail. Mutation-check every guard: put the
+   defect in, see the test fail, take it out.
+5. Do the task's browser check with the epas-dev launch config at 390 px and at 1280 px, and write down
+   what you saw. A task with no browser check says so.
+6. Before committing: npm test, npx tsc -b, and the checks your task names. Commit with a message that
+   starts with the task id.
+7. Then tick the task in plan.md and write under "Handover notes" anything the next session must know:
+   a file that was not where the plan said, a decision you had to make, a check you could not do.
+8. Do not edit: src/content/bank/*, any quiz array, any competency string, src/lib/diagnose.ts,
+   src/lib/merge.ts, src/lib/export.ts, src/lib/assess.ts, src/lib/quiz.ts, or anything under
+   src/interactives/ except where your task names the file. tests/content-freeze.test.ts must pass
+   untouched at every commit.
+9. If CLAUDE.md and this plan disagree, CLAUDE.md wins. Stop, and write the conflict into Handover
+   notes. Do not check in for anything else; decide, and record the decision.
+```
+
+## Rules for every task
+
+- **Files marked (find) were not opened by the planner.** The path is believed right from a directory
+  listing or a grep. Open it and read it before changing it; if it is not there, find it and note it.
+- **Models.** Sonnet builds what is contained. Opus builds anything where a mistake spreads: navigation,
+  the consent gate, the store, the content model, anything near scoring or export, lesson content, and
+  the review that ends every phase.
+- **A phase review is a real task.** It reads the phase's whole diff against the specs, runs everything,
+  drives the app in the browser, and fixes what it finds or sends it back with a note.
+- **The exploit family applies to chrome.** Every new string a student can read before answering
+  (outline rows, the Home "Next" box, item titles, section names, lab briefs, button labels) names the
+  subject and never an answer. Every new list is checked for an order that follows an answer.
+- **Three traps that have already cost this project a release each:**
+  1. A route component that seeds state from its param in a `useState` initialiser while the router
+     keeps it mounted. The player is exactly this shape. Key the item body by its id.
+  2. A gate on one screen instead of in `Shell`. The lock on a lesson before the pre-test must be
+     enforced by the player for a deep link, not only by hiding a row.
+  3. A guard that passes against the defect it was written for. Mutation-check.
+- **Theme.** There is one theme, Warm Paper, defined in `design-system.md`. Read its section 1 before
+  styling anything: the look depends on what is left out, and its section 11 lists what must not creep
+  back in (tinted tiles, bordered cards, side stripes, numbered circles, a coloured primary button).
+
+Specs: `product.md`, `lessons.md`, `design-system.md`, `data.md`, `screens/*.md`, `decisions.md`.
+Reference CSS: `mockups/_src/shared.css`. Mockups: `mockups/*.html`.
+
+---
+
+## Phase 0: branch, freeze, inventory
+
+Nothing visible changes. This phase makes every later mistake loud.
+
+### [ ] 0.1 Branch and content freeze · Opus
+
+- **Read:** `data.md` section 6.
+- **Before anything:** run `git status`. The planner was told not to commit, so `docs/redesign/` may
+  still be untracked. If it is, make it the first commit on the new branch, that folder only. Leave the
+  two line-ending-only `android/*.gradle` changes, `.impeccable/` and `design-concepts/` out of every
+  commit. If you are in a worktree and `docs/redesign/plan.md` is missing, stop and tell the teacher:
+  the planning files are sitting uncommitted in the main checkout and no build session can see them.
+- **Do:** create `redesign/coursera` from `master`. Write `tests/content-freeze.test.ts` pinning the six
+  groups of hashes in `data.md` section 6 from the content as it is.
+- **Files:** `tests/content-freeze.test.ts` (new); reads `src/content/m1.ts` .. `m9.ts`,
+  `src/content/bank/index.ts` (find), `src/content/tasks/index.ts` (find), the survey items (find).
+- **Tests first:** this task is the test. Mutation-check each group: one changed character in one
+  option, one competency, one bank stem, one task brief, one survey text, one `interactive` config.
+- **Browser check:** none.
+
+### [ ] 0.2 Characterise the test and quiz flows · Opus
+
+- **Read:** `screens/test-runner.md`, `screens/player.md`.
+- **Do:** write tests that describe today's behaviour and pass on today's code, so the restyle cannot
+  change it silently.
+- **Files:** `tests/test-runner.test.tsx` (new), `tests/quiz-flow.test.tsx` (new); reads
+  `src/routes/Assessment.tsx` (find), `src/ui/Quiz.tsx` (find), `src/lib/store.ts`.
+- **Tests first:** (a) sit a pre-test end to end; assert the recorded attempts (item ids, `context`,
+  one shared `runId`, `correct`) and the score line; assert no "Correct" or "Not quite" text after
+  submit. (b) the retake path, whatever it is today. (c) submit a formative quiz; assert its attempts
+  and that `onFinish` leads to `markOutcomeComplete`. (d) an export built from a fixed store equals a
+  stored snapshot (find whether `tests/export.test.ts` already does this; if so, do not duplicate).
+- **Browser check:** none.
+
+### [ ] 0.3 Inventory of tokens and classes · Sonnet
+
+- **Read:** `design-system.md` section 2.3 and 7.14.
+- **Do:** write `docs/redesign/inventory.md`: every custom property and every class in `src/index.css`
+  (find), and for each, which files under `src/interactives/`, `src/routes/` and `src/ui/` use it; every
+  `prefers-color-scheme` block; every hard-coded colour inside `src/interactives/`. Flag any name that
+  `design-system.md` 2.3 does not list. Record how each lab looks now at 390 px and 1280 px (a
+  screenshot saved under `docs/redesign/baseline/` if the tools allow, otherwise three lines of
+  description per lab).
+- **Files:** `docs/redesign/inventory.md` (new). No code changes.
+- **Tests first:** none.
+- **Browser check:** open all eight kinds of lab on `master`'s look for the baseline.
+
+### [ ] 0.4 Phase 0 review · Opus
+
+Confirm the freeze and characterisation tests fail when they should. Extend `design-system.md` 2.3 with
+any token the inventory found. `npm test`, `npx tsc -b`.
+
+---
+
+## Phase 1: tokens and the base layer
+
+The app turns light. Screens are still the old screens, wearing the new tokens.
+
+### [ ] 1.1 Tokens · Sonnet
+
+- **Read:** `design-system.md` sections 1 to 6, `inventory.md`, `mockups/_src/shared.css`.
+- **Do:** in `src/index.css` (find) set the Warm Paper tokens, the fixed tokens, the type scale,
+  spacing, radii, shadows and motion tokens, and every legacy alias. Delete every
+  `prefers-color-scheme` block outside `.instrument` and `.service`. Set `color-scheme: light`.
+  Delete the pegboard ground from `body`.
+- **Files:** `src/index.css` (find); `tests/tokens.test.ts` (new).
+- **Tests first:** `tests/tokens.test.ts` reads the CSS text: every legacy token in the inventory is
+  defined; `--danger`, `--pass`, `--caution`, `--plate`, `--plate-ink` have the pinned values; no
+  `prefers-color-scheme` outside the two scopes; no `@import` or `url(` that points off the bundle.
+- **Browser check:** every route renders and is legible. The 3D multimeter and the 3D Workbench show
+  their scenes on a white ground with the yellow highlight and red danger outline as before.
+
+### [ ] 1.2 Base components · Sonnet
+
+- **Read:** `design-system.md` section 7, `inventory.md`.
+- **Do:** add `.btn`, `.card`, `.chip`, `.progress`, the callouts and the reading styles from
+  `shared.css`. Restyle the legacy classes in place (7.14) so simulations match with no edit. Add
+  `src/ui/kit/` with `Button`, `ButtonLink`, `Card`, `ProgressBar`, `Chip`, `Callout` and an
+  `itemIcon(kind)` map. Keep `src/ui/board/Plate.tsx` (find) and `Tape.tsx` (find) exporting what they
+  export now, rendering the new styles.
+- **Files:** `src/index.css` (find), `src/ui/kit/*` (new), `src/ui/board/Plate.tsx` (find),
+  `src/ui/board/Tape.tsx` (find).
+- **Tests first:** none new (styling). `tests/tokens.test.ts` still passes.
+- **Browser check:** buttons, chips and callouts inside the Workbench, the multimeter, the PCB lab and
+  one activity use the new look. `.instrument` panels and Service Mode are unchanged against the
+  baseline.
+
+### [ ] 1.3 Phase 1 review · Opus
+
+- Compare every lab against the Phase 0 baseline at both widths. The only differences allowed: frame,
+  buttons, chips, callouts, fonts of labels.
+- **White on white:** check each Workbench appliance and the meter against the now white scene ground.
+  If a light part loses its edge, give the canvas wrapper a scoped `--surface: var(--surface-2)` in CSS.
+  Do not edit scene code.
+- Check focus rings in `.instrument` (yellow) and `.service` (amber).
+- Scroll a long reading and the Home list on a low-end Android phone, or with 6x CPU throttling. If
+  the translucent bars cost frames, set `--bar` and `--bar-surface` to solid colours and drop the
+  `backdrop-filter` (`design-system.md` section 6).
+- `npm test`, `npx tsc -b`, `npm run verify:offline`.
+
+---
+
+## Phase 2: the model, the engine, the store
+
+No screen changes. All Opus: every later phase stands on this.
+
+### [ ] 2.1 Types, and removing `teacherReviewed` · Opus
+
+- **Read:** `data.md` section 2.
+- **Do:** the type changes. Remove `teacherReviewed` from `Module`, the nine modules, the Workbench
+  appliance type, the five appliance files, the test fixture, and delete both warnings.
+- **Files:** `src/lib/types.ts`; `src/content/m1.ts` .. `m9.ts` (m2 to m9: find; one line each);
+  `src/lib/workbench.ts` (find); `src/content/workbench/*.ts` (find, five files);
+  `src/interactives/workbench/Workbench.tsx` (find, the block near line 300 only);
+  `src/routes/ModuleOverview.tsx` (find, the block near line 39 only); `tests/workbench.test.ts` (find).
+- **Tests first:** none new; `npx tsc -b` is the test. The freeze test must still pass.
+- **Browser check:** a module page and the Workbench show no "unreviewed" warning and nothing else moved.
+
+### [ ] 2.2 The course engine · Opus
+
+- **Read:** `data.md` section 3, `product.md` sections 2 and 4.
+- **Do:** `src/lib/course.ts`, pure and total.
+- **Files:** `src/lib/course.ts` (new), `tests/course.test.ts` (new); reads `src/lib/board.ts` (find)
+  for the Start or Continue rule it replaces.
+- **Tests first:** order of sections and items; legacy derivation (a lesson with zero, one and two
+  `interactive` blocks; block order kept; ids stable); a new-format outcome; keys unique and routes well
+  formed; task placement for all eight tasks by id; every row of the done and locked rules, including
+  "done is never locked"; progress counts and `complete`; `nextItem` and `prevItem` at both ends and
+  across sections; `firstOpenItem`; `continueTarget` in its four states; `estimateMinutes` and
+  `proseWords` on fixed fixtures; an unknown key returns null, never throws.
+- **Browser check:** none.
+
+### [ ] 2.3 Item progress in the store · Opus
+
+- **Read:** `data.md` section 5, `CLAUDE.md` "The service worker".
+- **Do:** `itemsDone?` on `ModuleProgress`, `markItemDone`, `itemsDone`. `SCHEMA_VERSION` stays 1.
+- **Files:** `src/lib/store.ts`; `tests/store-items.test.ts` (new); `tests/export.test.ts` (find, one
+  added test).
+- **Tests first:** round trip; idempotent with the first timestamp kept; a store without the field loads
+  unchanged; a damaged field (`null`, an array, a number, non-string values) yields `{}` and does not
+  throw; marking an item creates the module's progress when absent without touching
+  `completedOutcomes`; `SCHEMA_VERSION` is 1; the bundle and the CSV row from a store with `itemsDone`
+  equal those without it.
+- **Browser check:** none.
+
+### [ ] 2.4 The content guard · Opus
+
+- **Read:** `data.md` section 7, `lessons.md` section 5.
+- **Do:** `tests/course-content.test.ts` in transition mode (an outcome may still have `lessons`).
+- **Files:** `tests/course-content.test.ts` (new), `tests/fixtures/course/` (new: one good outcome,
+  from `lessons.md` section 6, and one bad fixture per rule).
+- **Tests first:** this task is the test. Every rule gets a bad fixture that fails it. Mutation-check
+  the answer-surface rule with a title that contains a keyed option, and with the word-boundary case.
+- **Browser check:** none.
+
+### [ ] 2.5 Phase 2 review · Opus
+
+Read the engine against `product.md` and `data.md` line by line. Confirm nothing in `src/lib/` other
+than `store.ts` touches `localStorage`. `npm test`, `npx tsc -b`.
+
+---
+
+## Phase 3: shell and navigation
+
+### [ ] 3.1 The shell · Opus
+
+- **Read:** `screens/shell.md`, `design-system.md` 7.1 and 7.2.
+- **Do:** the four chrome modes, the tabs, the bottom tab bar, the skip link. The consent gate keeps
+  covering every route.
+- **Files:** `src/ui/Shell.tsx` (find), `src/index.css` (find), `tests/shell.test.tsx` (new).
+- **Tests first:** the gate test over the eight paths in `shell.md`, mutation-checked.
+- **Browser check:** as `shell.md`.
+
+### [ ] 3.2 Routes · Opus
+
+- **Read:** `product.md` section 3, `data.md` section 3 (keys and routes).
+- **Do:** add the player routes and the outcome redirect, each wrapped in `Shell`. The test path is
+  unchanged. The player may be a placeholder until 4.1.
+- **Files:** `src/App.tsx` (find), `src/lib/updates.ts` only if a test demands it,
+  `tests/updates.test.ts` (find).
+- **Tests first:** `mayPrompt` is true on the new reading, lab, quiz and task paths and still false on
+  the test path with and without a trailing slash and on consent.
+- **Browser check:** every old URL still lands somewhere sensible: `#/m/m1/lo/lo1` redirects to an item.
+
+### [ ] 3.3 Home · Sonnet
+
+- **Read:** `screens/home.md`, `mockups/home.html`.
+- **Files:** `src/routes/Home.tsx` (new), `src/App.tsx` (find, one line), `src/index.css` (find).
+- **Tests first:** none beyond 2.2's `continueTarget` tests; add any state the screen needs that the
+  engine does not yet return, in the engine, with a test.
+- **Browser check:** as `home.md`.
+
+### [ ] 3.4 Module page · Sonnet
+
+- **Read:** `screens/module.md`, `mockups/module.html`.
+- **Files:** `src/routes/ModuleOverview.tsx` (find), `src/ui/outline/OutlineRows.tsx` (new; the row
+  list the side outline will reuse), `src/index.css` (find).
+- **Tests first:** the competency-line rule in `tests/course-content.test.ts`.
+- **Browser check:** as `module.md`.
+
+### [ ] 3.5 Phase 3 review, and deleting the board · Opus
+
+Delete `src/routes/ModuleMap.tsx` (find), `src/ui/board/ToolBoard.tsx` (find), `src/lib/board.ts` (find)
+and its tests (find), once nothing imports them; keep `src/ui/board/tools.ts` (find), which maps modules
+to icons. Run the gate test. Drive every tab and every module at both widths.
+`npm test`, `npx tsc -b`, `npm run verify:offline`.
+
+---
+
+## Phase 4: the player
+
+### [ ] 4.1 The player frame · Opus
+
+- **Read:** `screens/player.md`, `design-system.md` 7.3 to 7.5, `mockups/player-reading.html`.
+- **Do:** the layout, the outline, the drawer, the next-item bar, the lock card, focus and scroll on
+  item change. Item bodies may be stubs until 4.2 to 4.6.
+- **Files:** `src/routes/Player.tsx` (new), `src/ui/outline/Outline.tsx` (new),
+  `src/ui/outline/OutlineRows.tsx`, `src/ui/player/NextBar.tsx` (new), `src/index.css` (find),
+  `tests/player.test.tsx` (new); `src/routes/LessonReader.tsx` (find) is deleted.
+- **Tests first:** the three groups in `player.md` "Done when": param change (mutation-checked), locked
+  deep link, next on a reading writes only `itemsDone`.
+- **Browser check:** as `player.md`, the frame parts.
+
+### [ ] 4.2 The reading body · Sonnet
+
+- **Read:** `lessons.md` section 3, `design-system.md` 7.8, 7.9 and 9.
+- **Do:** `BlockRenderer` learns `heading`, `example`, `diagram`, `terms` and the `steps` title; the
+  reading renders `learn` and `summary`; a legacy lesson renders without them. Add the empty diagram
+  registry.
+- **Files:** `src/ui/blocks/BlockRenderer.tsx` (find), `src/ui/player/ReadingBody.tsx` (new),
+  `src/content/diagrams/index.ts` (new), `src/index.css` (find).
+- **Tests first:** `tests/reading-body.test.tsx` (new): each block kind renders its text; the safety
+  block has `role="note"`; headings are real `h2`; a legacy lesson shows no empty "What you'll learn"
+  box.
+- **Browser check:** paste the `lessons.md` sample into `m1.ts` locally for the check **and do not
+  commit it** (Module 1 is rewritten in 6.1). Compare against `mockups/player-reading.html`.
+
+### [ ] 4.3 The lab item and the frame · Opus
+
+- **Read:** `design-system.md` 7.13, `screens/player.md`, `docs/superpowers/plans/CARRY-FORWARD.md`
+  (find) for the traps about `simId` and success encoding.
+- **Do:** `LabFrame` and the lab item body; full screen as a class on the mounted frame.
+- **Files:** `src/ui/player/LabFrame.tsx` (new), `src/ui/player/LabBody.tsx` (new),
+  `src/interactives/registry.ts` (find, read only), `src/index.css` (find).
+- **Tests first:** in `tests/player.test.tsx`: the lab component receives the `simId`, `config` and
+  `moduleId` of the pinned list; toggling full screen does not remount it (a mount counter).
+- **Browser check:** a multimeter lab, a Service Mode scenario and a match activity from their lesson
+  items; full screen and back mid-run; the `SimRecord` written has the same `moduleId` and evidence
+  shape as on `master`.
+
+### [ ] 4.4 The practice quiz item · Opus
+
+- **Read:** `design-system.md` 7.10, `mockups/player-quiz.html`.
+- **Do:** restyle `Quiz.tsx`. No change to what is revealed, graded, recorded or when.
+- **Files:** `src/ui/Quiz.tsx` (find), `src/ui/player/QuizBody.tsx` (new), `src/index.css` (find).
+- **Tests first:** `tests/quiz-flow.test.tsx` from 0.2 passes unchanged; `tests/quiz-keys.test.ts`
+  (find) unchanged.
+- **Browser check:** all three item kinds; a wrong answer is amber with words, never red; the order
+  item's pool is shuffled on each mount, as today.
+
+### [ ] 4.5 Test mode · Opus
+
+- **Read:** `screens/test-runner.md`, `design-system.md` 7.11, `mockups/test.html`.
+- **Files:** `src/routes/Assessment.tsx` (find), `src/index.css` (find).
+- **Tests first:** `tests/test-runner.test.tsx` from 0.2 passes unchanged; add the post-test lock and
+  the unfinished-items warning.
+- **Browser check:** as `test-runner.md`.
+
+### [ ] 4.6 The bench task item · Sonnet
+
+- **Read:** `screens/task-sheet.md`.
+- **Files:** `src/routes/TaskSheet.tsx` (find), `src/App.tsx` (find), `tests/task-sheet.test.tsx` (find).
+- **Tests first:** extend the existing suite to the player route.
+- **Browser check:** as `task-sheet.md`.
+
+### [ ] 4.7 Phase 4 review · Opus
+
+Walk Module 1 from a fresh store to a submitted post-test on a 390 px viewport, then again at 1280 px
+with the keyboard only. Hunt the exploit family across the outline, the Next box and every label.
+Check the export from that run against `tests/export.test.ts`'s expectations.
+`npm test`, `npx tsc -b`, `npm run verify:offline`.
+
+---
+
+## Phase 5: the remaining screens
+
+### [ ] 5.1 Labs gallery and lab full screen · Sonnet
+Read `screens/labs-gallery.md`, `mockups/labs.html`. Files: `src/routes/Labs.tsx` (find),
+`src/content/labs.ts` (find, read only). Tests: `tests/registry.test.tsx` (find) unchanged. Browser: as
+the spec.
+
+### [ ] 5.2 Progress · Opus
+Read `screens/progress.md`. Files: `src/routes/Progress.tsx` (find). Tests: `tests/export.test.ts` and
+`tests/merge.test.ts` (find) unchanged. Browser: as the spec, including the byte comparison.
+
+### [ ] 5.3 Evaluate · Sonnet
+Read `screens/evaluate.md`. Files: `src/routes/Evaluate.tsx` (find). Tests: `tests/survey.test.ts`
+(find) unchanged. Browser: as the spec.
+
+### [ ] 5.4 Teacher and Consent · Opus
+Read `screens/teacher.md`, `screens/consent.md`. Files: `src/routes/Teacher.tsx` (find),
+`src/routes/Consent.tsx` (find). Tests: unchanged, plus the gate test. Browser: as the specs, including
+the byte comparison of the merged CSV and the declined-student path.
+
+### [ ] 5.5 Update prompt and not-found · Sonnet
+Files: `src/ui/UpdatePrompt.tsx` (find), `src/App.tsx` (find). Tests: `tests/update-prompt.test.tsx`
+(find) unchanged. Browser: the not-found card; the update bar per `docs/OFFLINE-CHECK.md` (find).
+
+### [ ] 5.6 Phase 5 review · Opus
+Every screen against its spec at both widths. `npm test`, `npx tsc -b`, `npm run verify:offline`,
+`npm run build:file` and open `release/EPAS-Grade-12.html` from the file system, `npm run build:apk`
+(web bundle and sync only; do not commit the two line-ending-only Gradle changes).
+
+---
+
+## Phase 6: rewriting the lessons
+
+One module per task, each followed by a safety read in a **different session**. Both Opus. The writing
+task follows `lessons.md` section 5 "Process for each module"; the sample is `lessons.md` section 6.
+
+For every write task:
+- **Read:** `lessons.md` whole, the module file, the module's bank file, any task sheet that lists the
+  module, and the lab notes in `CLAUDE.md` for any lab the module uses.
+- **Files:** `src/content/mN.ts`, `src/content/diagrams/*` (new, only where a diagram earns its place).
+- **Tests first:** none new; `tests/course-content.test.ts` and `tests/content-freeze.test.ts` are the
+  tests, and the freeze test proves no quiz item moved.
+- **Browser check:** read every new item at 390 px; run each lab from its item; take the practice quiz.
+
+For every safety read:
+- **Read:** `lessons.md` section 5, the rewritten module, the module as it was on `master`
+  (`git show master:src/content/mN.ts`).
+- **Do:** list every old safety sentence and power transition and find each in the new text; trace the
+  power state of every `steps` block and every worked example step by step; check no safety block bans
+  a measurement the outcome, its quiz keys or a task rubric requires; check permissions are positive
+  lists; answer each quiz item from the new text alone; check no title or `learn` line gives a key
+  away; check no bank case is reused. Fix what is found. Write
+  `docs/redesign/safety-reads/mN.md`: what was checked, what was changed, and "none" where nothing was.
+- **Browser check:** none.
+
+| Task | Module | Outcomes | Labs it carries | Watch for |
+|---|---|---|---|---|
+| [ ] 6.1 write, [ ] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
+| [ ] 6.2, [ ] 6.2s | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive |
+| [ ] 6.3, [ ] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
+| [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect |
+| [ ] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
+| [ ] 6.6, [ ] 6.6s | M6 | 2 | activity | |
+| [ ] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
+| [ ] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
+| [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6 |
+
+### [ ] 6.10 Remove the legacy path · Opus
+Delete `Lesson`, `lessons?`, the `interactive` block kind and the derivation in `course.ts`; make
+`items` required; tighten the guard. Files: `src/lib/types.ts`, `src/lib/course.ts`,
+`src/ui/blocks/BlockRenderer.tsx` (find), `tests/course.test.ts`, `tests/course-content.test.ts`,
+`tests/activities.test.ts` (find; it resolves `simId` references and must now walk lab items).
+Browser: one item of each kind in three modules.
+
+### [ ] 6.11 Phase 6 review · Opus
+Confirm nine safety-read files exist and each names its checks. Re-run the exploit-family hunt over all
+28 section names, every reading and lab title and every `learn` line, against all 84 formative keys and
+all 56 bank keys, by hand as well as by guard. `npm test`, `npx tsc -b`.
+
+---
+
+## Phase 7: finishing
+
+### [ ] 7.1 Remove what is dead · Sonnet
+Delete the unused CSS (`.tape*`, `.board`, `.lamp`, `.slot`, `.rack`, `.lesson-rail`), the unused
+theme's leftovers, `Tape.tsx` if nothing imports it, and the Barlow Condensed dependency and its imports
+(`package.json`, find the import site). Keep every legacy token a simulation reads. Tests:
+`tests/tokens.test.ts`. Browser: every lab once. `npm run verify:offline`.
+
+### [ ] 7.2 Documents · Sonnet
+Replace `docs/DESIGN.md` with `design-system.md` (sections 10 to 12 of the old file carried over as
+`design-system.md` section 13 says; the chosen theme only). Update `docs/PRODUCT.md` (the safety
+constraint now reads that every rewritten procedure had a recorded safety read; the app no longer
+declares a review status), `CLAUDE.md` (the engine table: `course.ts` in, `board.ts` out; the styling
+paragraph; the content-model paragraph; the new guards; `lessons.md` rules 8 to 11 under Authoring
+rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find). No code.
+
+### [ ] 7.3 Final review, then merge locally · Opus
+- The whole diff of `redesign/coursera` against `master`, read against every spec.
+- A full exploit-family hunt, looking for an eleventh member on the new surfaces.
+- `npm test`, `npx tsc -b`, `npm run verify:offline`, `npm run build:file`, `npm run build:apk`.
+- `docs/OFFLINE-CHECK.md` (find) on a real phone if one is available; say so if it was not done.
+- Confirm the freeze test never changed: `git log --follow tests/content-freeze.test.ts` shows 0.1 only.
+- Merge `redesign/coursera` into `master` locally. **Do not push.** Pushing `master` redeploys the live
+  site; that is the teacher's call, and it must happen before the first class sits a pre-test (R1).
+  Before an Android release, raise `versionCode` (`docs/INSTALL-OFFLINE.md`).
+
+---
+
+## Handover notes
+
+(Each build session adds to this list. Newest last.)
+
+- 2026-11-13, planner: the planner opened only `src/lib/types.ts`, `src/content/m1.ts`,
+  `src/content/bank/m1.ts`, `src/lib/updates.ts`, the type declarations of `src/lib/store.ts`, and grep
+  results from `Assessment.tsx`, `Quiz.tsx`, `App.tsx`, `MeterLab.tsx`, `BlockRenderer.tsx` and
+  `meter.ts`. Known from those: both the test and the quiz are one page with one submit; the test shows
+  a score after submit; the quiz button says "Check answers" then "Mark this outcome complete"; the
+  multimeter preset `identify` shows Free look alone and `test` a graded run of five parts;
+  `BlockRenderer` prints `md` as plain text.
+- The mockup card copy on `mockups/labs.html` is a stand-in. The app's cards come from the registry.
+- `mockups/_src/build.mjs` rebuilds the mockups: `node docs/redesign/mockups/_src/build.mjs`.
+- 2026-11-13, planner, later: the teacher chose Warm Paper and asked for an Apple-like premium feel.
+  `design-system.md` and `mockups/_src/shared.css` were rewritten for that; the Clear Blue and Graphite
+  token sets no longer exist. Task 1.3 must check the translucent bars for scroll jank on a low-end
+  Android phone and make them solid if there is any (`design-system.md` section 6).
