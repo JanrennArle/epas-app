@@ -121,7 +121,7 @@ Nothing visible changes. This phase makes every later mistake loud.
   option, one competency, one bank stem, one task brief, one survey text, one `interactive` config.
 - **Browser check:** none.
 
-### [ ] 0.2 Characterise the test and quiz flows · Opus
+### [x] 0.2 Characterise the test and quiz flows · Opus
 
 - **Read:** `screens/test-runner.md`, `screens/player.md`.
 - **Do:** write tests that describe today's behaviour and pass on today's code, so the restyle cannot
@@ -555,3 +555,50 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   did not make, commit them first, on their own, as "plan: third design pass", before you start.** Do
   not fold them into a task's commit. The teacher approved this pass on 2026-11-13 (A10 in
   `decisions.md`), so no phase waits on it.
+- 2026-11-14, task 0.2 (Opus 5.5): files were where the plan said (`src/routes/Assessment.tsx`,
+  `src/ui/Quiz.tsx`). `Quiz` is rendered only by `src/routes/LessonReader.tsx`, whose `onFinish` calls
+  `markOutcomeComplete` and then navigates to `/m/:moduleId`.
+- 0.2, what today's code does, now pinned (read these before 4.4 and 4.5):
+  - **Test route.** One page, `Question n` legends, four radios each, Submit labelled "Answer all n to
+    submit" and disabled until every item is answered. Submit writes one attempt per bank item in bank
+    order, all sharing one `runId` and one `at`, and changes no other store field. After submit: `h1`
+    "Pre-test complete" / "Post-test complete", the `role="status"` line "You answered k of n
+    correctly.", the pre-test's "The answers are not shown..." sentence or the post-test's gain sentence
+    ("Comparing this with your pre-test, g of the m competencies moved from wrong to right.", "none of
+    the m" when g is 0, or "There is no pre-test on this module to compare this with."), and a back
+    link. No stem, option, radio or `--pass`/`--caution`/`--danger` style survives submit.
+  - **Retake path.** A taken test can be sat again. It shows "You have taken this before. Submitting
+    again replaces your earlier result.", starts blank, and appends a new run; both runs stay in the
+    store and `attemptsFor` returns the newest only.
+  - **Post-test with no pre-test mounts the questions today.** `test-runner.md` replaces that with a
+    locked card. The test pinning today's behaviour is labelled in `tests/test-runner.test.tsx`; task
+    4.5 should rewrite that one test to the locked card, deliberately, not delete it.
+  - **Quiz.** "Check answers" disabled until all answered; submit writes one `formative` attempt per
+    item under one run and does **not** complete the outcome; feedback shows the chosen option's
+    rationale ("Not quite. " before a wrong one), "The correct order is: ..." for an order item, the
+    keyed option outlined in `var(--pass)`, radios disabled, order pool and "Start over" gone, and "You
+    scored k out of n."; "Mark this outcome complete" completes the outcome, writes no attempt, and
+    leaves for the module page. The quiz suite uses m2 lo1 because it embeds no simulation. If 4.4
+    changes the feedback colour or wording on purpose, update those assertions in the same commit and
+    say so.
+- 0.2, decision: **(d) was not already covered.** `tests/export.test.ts` tests each rule but holds no
+  whole-output snapshot, so a third file was added: `tests/export-snapshot.test.ts`, with its stores and
+  pipeline in `tests/fixtures/characterise/export-store.ts` (no tests in it) and the captured output in
+  `tests/fixtures/characterise/export.json` (captured from `aef242c`). It covers the student bundle (PCB
+  boards left out), the student CSV, the teacher class table through `parseBundle`, `groupByStudent` and
+  `includedStudents` (a declined student left out), the codebook and the rubric sheet. Nothing
+  regenerates the JSON; a deliberate export change must rewrite it by hand and read the diff.
+- 0.2, mutation checks, each restored and `src/` clean afterwards (`git status`): Assessment: `runId`
+  per item (4 failed), key removed from `AssessmentForm` (1), a `var(--pass)` span after submit (1), a
+  "Correct" word after submit (1, see next note), "Correct" inside the score line (1), retake line
+  removed (1), `correct` inverted (3), `competencyGains` arguments swapped (2), Submit never disabled
+  (1), stems kept after submit (1), pre-test context set to `formative` (4). Quiz: `onFinish` not
+  calling `markOutcomeComplete` (1), context `pretest` (1), `runId` per item (1), "Not quite." dropped
+  (1), radios left enabled (1), submit also calling `onFinish` (4), pass outline on the chosen option
+  instead of the key (1). Export: bundle keeps `pcb` (1), `includedStudents` returning everyone (1),
+  pre and post columns swapped (2), formative-correct count replaced by the total (2).
+- 0.2, **a guard that passed against its defect, caught and fixed:** the no-feedback check first read
+  `document.body.textContent`, which glues neighbouring elements ("completeCorrect"), so a span saying
+  "Correct" after the heading passed. It now reads text nodes one per line.
+- 0.2: `npm test` 704 of 704 passed on this run (the `analog-face` timeout did not occur this time; it
+  is still intermittent). `npx tsc -b` clean. No browser check (the task has none).
