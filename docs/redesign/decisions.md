@@ -44,17 +44,26 @@ a decision Fable 5.2 made; each can be overturned by the teacher before the buil
 | R35 | Icons are drawn plainly, never in a tinted tile; callouts lose their side stripe; steps lose their numbered circles; "What you'll learn" loses its tinted box; the logo square is replaced by a wordmark | Planner | Each was a stock pattern that added decoration without adding meaning |
 | R36 | The five bars are a translucent material with solid fallbacks, and become solid for everyone if scrolling janks on a low-end Android phone | Planner | Content scrolling under a bar gives depth; smooth scrolling on the students' phones outranks it |
 | R37 | Reduced motion is gentler, not absent; reduced transparency and increased contrast are each honoured | Planner | A student who asks for less motion still needs to see that something changed |
-| R38 | Home, the module page and the Labs gallery are single-column grouped lists, 760px wide, on every screen size | Planner | One calm column reads better than a grid of cards and is the same layout on a phone and a lab PC |
+| R38 | Superseded by R42. (Was: Home, the module page and the Labs gallery are single-column grouped lists, 760px wide, on every screen size) | Planner | A phone column stretched across a lab PC wastes the screen and reads as unfinished |
+| R39 | The build runs as eight sessions, one per phase: an Opus coordinator hands each task to a fresh subagent, checks it, and stops at the phase's end | Planner, from the teacher's standing preference for subagent-driven work with no check-ins | One session per task would be about fifty sessions for the teacher to start; a subagent gives each task the same clean context |
+| R40 | Warm Paper had a third pass after the teacher asked for award-level design that a professional UI/UX designer would pass. It stays the approved theme: same colours, same typeface, same components | Teacher | The teacher's words: "make it more awwwards-winning", "if a professional UI/UX designer evaluate it, it will pass" |
+| R41 | Title first, meta beneath. No label, kicker or eyebrow sits above any heading | Planner | The small grey label over every title was the strongest remaining template tell, and it made every screen start with noise |
+| R42 | Home, the module page and Labs are a statement beside an index: one column below 1024 px, two columns (5 to 7) from 1024 px with the statement sticky | Planner | Uses the desktop instead of stretching a phone column; what to do next stays in view while the list scrolls |
+| R43 | Progress is a scale with one tick per item (long ink done, blue current, short to do) in place of every progress bar | Planner | A bar says "64 percent"; the scale says "7 of 11, and here are the sections". It comes from the meter face the course teaches, and height carries the state as well as colour |
+| R44 | Lists are indexes drawn on the paper under one ink rule; module rows carry a large light number and no icon; the only white surface on an index screen is the lead card | Planner | A picture per module was decoration; the number is real order. One white surface makes "what to do next" the only thing that stands out |
+| R45 | One authored motion moment, the tick of the item just finished landing; and the surfaces the browser draws (selection, caret, prose links, placeholder, scrollbars, forced colours) are specified | Planner | A tool earns its polish in details, not in choreography; these are what a reviewer checks first |
+| R46 | Award-level here means craft, not spectacle: no scroll effects, cursor effects or entrance animation; no second typeface was added | Planner | The app is a tool used on low-end phones at a bench, and the tests are a research instrument. A serif for titles was considered; the question could not be put to the teacher, so nothing was downloaded or added |
+| R47 | Contrast is computed by the mockup build from the token values and shown on `mockups/components.html`, and `design-system.md` section 14 is the review every screen must pass | Planner | "It passes" has to be something a builder can re-run, not a claim |
 
 ## Approved by the teacher
 
-All nine approvals were answered on 2026-11-13. Nothing is waiting, and no phase of `plan.md` is blocked
+All ten approvals were answered on 2026-11-13. Nothing is waiting, and no phase of `plan.md` is blocked
 on the teacher. A builder who wants to reopen one asks the teacher first; it is not the builder's call.
 
 | # | What was approved | Answer |
 |---|---|---|
 | A1 | **The theme.** Warm Paper, redrawn to feel premium (R32 to R38) | Chosen by the teacher |
-| A2 | **The look and layout of the seven redrawn mockups**: the home card, the module page, the player with its outline, the lab frame, the quiz, the test, the gallery. The builders match `mockups/*.html` and `design-system.md` | Approved: "Looks right" |
+| A2 | **The look and layout of the seven redrawn mockups** (the second pass): the home card, the module page, the player with its outline, the lab frame, the quiz, the test, the gallery | Approved: "Looks right". The third pass (A10) builds on it |
 | A3 | **The sample lesson** in `lessons.md` section 6 as the standard for the other 27, including its one new safety sentence: "Open a mains appliance only in the workshop, with your teacher present." | Approved |
 | A4 | **What "no review" means.** With the warning gone and no teacher review, a second AI session's safety read is the last check before students follow rewritten procedures on mains equipment. `docs/PRODUCT.md` stops saying that content declares its review status. The teacher was offered a one-time sign-off per module instead and chose not to take it | Approved |
 | A5 | **The content model**: outcomes gain `items` and `name`, four new block kinds, and `teacherReviewed` is deleted from modules and from the 3D Workbench (`data.md` section 2) | Approved |
@@ -62,6 +71,7 @@ on the teacher. A builder who wants to reopen one asks the teacher first; it is 
 | A7 | **Bench tasks appear in the last module of their list** (R17), so Tasks 1 and 2 show in Module 2, not Module 1 | Approved |
 | A8 | **Dark mode is removed** (R11). The app no longer goes dark when the phone is in dark mode | Approved |
 | A9 | **The Labs gallery stays open before the pre-test** (R25). A student can practise in a lab before a module's pre-test, as they can today | Approved |
+| A10 | **The third pass** (R40 to R47): no labels above titles, the two-column index screens on a desktop, the tick scale in place of progress bars, numbered module rows with no icons, and the `mockups/components.html` sheet. The builders match `mockups/*.html` and `design-system.md` as they stand now; the mockups as first approved are in commit `bfb48e0` | Approved: "Looks right" |
 
 Because A4 makes the safety read the last check, a Phase 6 safety read is never skipped, shortened or
 done by the session that wrote the module (`lessons.md` section 5, `plan.md` Phase 6).

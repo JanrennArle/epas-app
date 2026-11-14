@@ -9,11 +9,14 @@ Every simulation in the course, open for extra practice outside the lessons. Wor
 
 ## Gallery layout
 
-1. `h1` "Labs" and one line: "Every simulation in the course, open for extra practice. Practice here does
-   not count towards your module progress."
-2. Filter chips: All, Labs, Fault finding, Activities.
-3. One grouped list (`.group`) per kind, each under its group heading, one column at every width.
-   Each row: the icon drawn plainly, the title, the blurb, a label naming the module, and a chevron.
+A statement beside an index, the same grammar as Home. One column below 1024 px, two from 1024 px with
+the left one sticky.
+
+1. **Statement** (left): the `h1` "Labs" in the display size and one line under it: "Every simulation
+   in the course, open for extra practice. Practice here does not count towards your module progress."
+2. **Filter chips** (left, under the statement): All, Labs, Fault finding, Activities.
+3. **One index per kind** (right), each under its heading row with the number of entries at the right.
+   Each row: the title, the blurb, a meta line naming the module, and a chevron. No icon per row.
 
 **The cards are the registry's.** Titles, blurbs, kinds and order come from `src/content/labs.ts`, which
 derives them from the activity and scenario registries. The mockup's card copy is a stand-in written

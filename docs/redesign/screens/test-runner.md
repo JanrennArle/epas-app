@@ -22,9 +22,9 @@ instrument, so this screen changes its clothes and nothing else.
 
 | State | Chrome | Body |
 |---|---|---|
-| Before | App mode | Back link to the module, meta "Test • n questions", `h1` "Module n pre-test", a card of three plain lines and the primary "Start the pre-test" |
-| Sitting | Test mode: test bar with the name and "Leave" | One `.card` per question: "Question i of n", the stem, four option rows. Sticky foot: "a of n answered" and the primary "Submit", disabled until all are answered |
-| After | App mode | "Test • Done", `h1` "Pre-test recorded", a card with today's score line and one primary button |
+| Before | App mode | Back link to the module, `h1` "Module n pre-test", the meta line "Test • n questions" under it, a card of three plain lines and the primary "Start the pre-test" |
+| Sitting | Test mode: test bar with the name and "Leave" | One question per block, parted by hairlines, no card: "Question i of n", the stem, four option rows. Sticky foot: "a of n answered" and the primary "Submit", disabled until all are answered |
+| After | App mode | `h1` "Pre-test recorded", the meta line "Test • Done", today's score line, one sentence on what opened, the module's scale with this test's tick landing and "d of t items done", and one primary button. No card. The tick marks that the test was taken, never how it went (`design-system.md` 7.11) |
 
 The intro's three lines. Pre-test: what it is for; that there is no feedback; that the lessons open when
 it is submitted. Post-test: that it matches the pre-test; that there is no feedback; that it should be

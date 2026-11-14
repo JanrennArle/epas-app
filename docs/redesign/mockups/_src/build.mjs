@@ -99,6 +99,22 @@ const OUTLINE = [
 ]
 const FLAT = OUTLINE.flatMap(s => s.items)
 const TOTAL = FLAT.length
+const M1_SIZES = OUTLINE.map(s => s.items.length)
+const at = id => FLAT.findIndex(it => it.id === id)
+
+/** The scale: one tick per item. sizes = items in each section, done = leading ticks done,
+ *  current = index of the blue tick (-1 for none), land = index of the tick that has just been finished. */
+function scale(sizes, done, { current = -1, land = -1, lg = false, label = 'Module progress', hidden = false } = {}) {
+  const total = sizes.reduce((a, b) => a + b, 0)
+  let k = 0
+  const ticks = sizes.map(n => Array.from({ length: n }, (_, j) => {
+    const i = k++
+    const cls = [i < done ? 'd' : i === current ? 'c' : '', j === 0 && i > 0 ? 's' : '', i === land ? 'land' : ''].filter(Boolean).join(' ')
+    return `<i${cls ? ` class="${cls}"` : ''}></i>`
+  }).join('')).join('')
+  const a11y = hidden ? 'aria-hidden="true"' : `role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuenow="${done}" aria-valuemax="${total}"`
+  return `<span class="scale${lg ? ' scale--lg' : ''}${done === total ? ' is-complete' : ''}" ${a11y}>${ticks}</span>`
+}
 
 /** state: { current: item id or null, done: number of leading items done, locked: everything after the pre-test locked } */
 function rows(section, st) {
@@ -107,7 +123,7 @@ function rows(section, st) {
     const done = idx < st.done
     const locked = st.locked && it.id !== 'pre'
     const cur = it.id === st.current
-    const status = done ? icon('check', 'done') : locked ? icon('lock', 'lock') : '<span class="ring"></span>'
+    const status = done ? icon('check', it.id === st.land ? 'done draw' : 'done') : locked ? icon('lock', 'lock') : '<span class="ring"></span>'
     const meta = done && it.id === 'pre' ? 'Test • Done' : it.meta
     const inner = `<span class="st">${status}</span><span><span class="ti">${it.title}</span><span class="me">${meta}</span>${locked ? '<span class="me">Opens after the pre-test</span>' : ''}</span>`
     if (locked) return `<li><span class="outline-item is-locked" aria-disabled="true">${inner}</span></li>`
@@ -126,14 +142,14 @@ function sections(st, { allOpen }) {
   }).join('')
 }
 const outline = st => `
-<aside class="outline" id="outline" aria-label="Module outline">
+<aside class="outline" id="outline">
   <div class="outline-head">
-    <div><p class="label">Module 1 • Week 1</p><h2>Electronic Systems and Component Testing</h2></div>
+    <div><h2>Electronic Systems and Component Testing</h2><p class="meta">Module 1 • Week 1</p></div>
     <button class="iconbtn" data-outline-close aria-label="Hide the outline">${icon('x')}</button>
   </div>
   <div class="outline-progress">
+    ${scale(M1_SIZES, st.done, { current: at(st.current), land: st.land ? at(st.land) : -1 })}
     <p class="num">${st.done} of ${TOTAL} items done</p>
-    <div class="progress progress--sm progress--on2" role="progressbar" aria-label="Module progress" aria-valuenow="${st.done}" aria-valuemax="${TOTAL}"><i style="width:${Math.round(st.done / TOTAL * 100)}%"></i></div>
   </div>
   <nav aria-label="Module outline">${sections(st, { allOpen: true })}</nav>
 </aside>
@@ -149,7 +165,7 @@ const playerbar = st => `
 const nextbar = (primary, { wide = false, quiet = '' } = {}) => `
 <div class="nextbar ${wide ? 'nextbar--wide' : ''}">
   <div class="nextbar-inner">
-    <a class="btn btn--secondary btn--icon prev" href="#" aria-label="Previous item">${icon('left', 'i--20')}<span>Previous</span></a>
+    <a class="btn btn--secondary btn--icon prev" href="#" aria-label="Previous item">${icon('left', 'i--20 bwd')}<span>Previous</span></a>
     ${quiet}
     ${primary}
   </div>
@@ -169,7 +185,6 @@ ${playerbar(st)}
 </div>`
 }
 
-const THEMES = [['a', 'Clear Blue'], ['b', 'Warm Paper'], ['c', 'Graphite']]
 const ctl = states => `
 <div class="mock-ctl" role="group" aria-label="Mockup controls">
   <span>Mockup controls (not part of the app)</span>
@@ -207,14 +222,14 @@ const SCRIPT = `
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.body.classList.remove('outline-open') })
 })()`
 
-function page(file, title, { bodyClass = '', state = '', states = null }, body) {
+function page(file, title, { bodyClass = '', state = '', states = null, style = '' }, body) {
   const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · EPAS redesign mockup</title>
-<style>${CSS}</style>
+<style>${CSS}${style}</style>
 <script>${SCRIPT}</script>
 </head>
 <body class="${bodyClass}"${state ? ` data-state="${state}"` : ''}>
@@ -230,54 +245,58 @@ ${body}
 // ---------- home ----------
 I.chev = '<path d="M9 6l6 6-6 6"/>'
 const chev = icon('chev', 'i--20 chev')
+const sum = a => a.reduce((x, y) => x + y, 0)
+// Titles and weeks are real. The item counts of Modules 2 to 9 are stand-ins: the app derives them from each outline.
 const MODULES = [
-  ['gauge', 'Module 1 • Week 1', 'Electronic Systems and Component Testing', 7, 11],
-  ['cpu', 'Module 2 • Week 2', 'PCB, Soldering and Power Supplies', 0, 0],
-  ['fan', 'Module 3 • Week 3', 'Appliances with Electric Motors', 0, 0],
-  ['bulb', 'Module 4 • Week 4 to 5', 'Heating Appliances and Lighting Units', 0, 0],
-  ['camera', 'Module 5 • Week 6', 'CCTV Systems', 0, 0],
-  ['siren', 'Module 6 • Week 7', 'Fire Alarm Principles and Installation', 0, 0],
-  ['bell', 'Module 7 • Week 8', 'Fire Alarm Servicing and Audio Introduction', 0, 0],
-  ['speaker', 'Module 8 • Week 9', 'Audio Products and Systems', 0, 0],
-  ['tv', 'Module 9 • Week 10 to 11', 'Television, Control Boards, Sensors and Actuators', 0, 0],
+  ['Week 1', 'Electronic Systems and Component Testing', M1_SIZES, 7],
+  ['Week 2', 'PCB, Soldering and Power Supplies', [1, 3, 4, 3, 4, 1], 0],
+  ['Week 3', 'Appliances with Electric Motors', [1, 3, 4, 3, 1], 0],
+  ['Week 4 to 5', 'Heating Appliances and Lighting Units', [1, 3, 3, 4, 3, 1], 0],
+  ['Week 6', 'CCTV Systems', [1, 3, 4, 3, 1], 0],
+  ['Week 7', 'Fire Alarm Principles and Installation', [1, 3, 3, 3, 1], 0],
+  ['Week 8', 'Fire Alarm Servicing and Audio Introduction', [1, 3, 4, 1], 0],
+  ['Week 9', 'Audio Products and Systems', [1, 3, 4, 3, 1], 0],
+  ['Week 10 to 11', 'Television, Control Boards, Sensors and Actuators', [1, 4, 3, 4, 1], 0],
 ]
-const upNext = (extra = '') => `
-    <div class="lead-next"${extra}>
-      <div><p class="label">Up next • Reading • 7 min</p><p class="lead-title">Making a part safe to measure</p></div>
-      <a class="btn btn--primary btn--lg" href="player-reading.html">Continue</a>
+const upNext = () => `
+    <div class="lead-next">
+      <div><p class="lead-title">Making a part safe to measure</p><p class="meta">Next • Reading • 7 min</p></div>
+      <a class="btn btn--primary btn--lg" href="player-reading.html">Continue ${icon('right', 'i--20 fwd')}</a>
     </div>`
 page('home.html', 'Home', { bodyClass: 'has-tabbar' }, `
 ${topbar('Learn')}
-<main class="page">
-  <div class="page-head">
-    <p class="label">Grade 12 • Electronics Products Assembly and Servicing</p>
-    <h1 class="t-3xl">Pick up where you left off</h1>
+<main class="page split">
+  <div class="split-aside">
+    <div>
+      <h1 class="display">Pick up where you left off</h1>
+      <p class="sub">Grade 12 Electronics Products Assembly and Servicing.</p>
+    </div>
+    <section class="card lead" aria-label="Continue">
+      <h2>Electronic Systems and Component Testing</h2>
+      <p class="meta">Module 1 • Week 1</p>
+      ${scale(M1_SIZES, 7, { current: 7, lg: true, label: 'Module 1 progress' })}
+      <p class="lead-words num">7 of 11 items done • about 27 min left</p>
+      ${upNext()}
+    </section>
   </div>
 
-  <section class="card lead" aria-label="Continue">
-    <p class="label">Week 1 • Module 1</p>
-    <h2>Electronic Systems and Component Testing</h2>
-    <div class="progress" role="progressbar" aria-label="Module 1 progress" aria-valuenow="7" aria-valuemax="11"><i style="width:64%"></i></div>
-    <p class="t-sm muted num">7 of 11 items done • about 27 min left</p>
-    ${upNext()}
-  </section>
-
-  <section class="section-gap">
-    <h2 class="group-head">All modules</h2>
-    <ul class="group">
-      ${MODULES.map(([ic, meta, title, d, n], i) => `
-      <li><a class="row" href="${i === 0 ? 'module.html' : '#'}">
-        ${icon(ic)}
-        <span>
-          <span class="label">${meta}</span>
-          <span class="row-title">${title}</span>
-          ${n ? `<span class="progress" role="progressbar" aria-label="${meta} progress" aria-valuenow="${d}" aria-valuemax="${n}" style="display:block"><i style="width:${Math.round(d / n * 100)}%"></i></span>
-          <span class="row-sub num">${d} of ${n} items done</span>` : '<span class="row-sub">Not started</span>'}
-        </span>
-        ${chev}
-      </a></li>`).join('')}
-    </ul>
-  </section>
+  <div class="split-main">
+    <section class="index-block">
+      <div class="index-head"><h2>Modules</h2><span class="count num">1 of 9 started</span></div>
+      <ul class="index">
+        ${MODULES.map(([week, title, sizes, d], i) => `
+        <li><a class="index-row index-row--num" href="${i === 0 ? 'module.html' : '#'}">
+          <span class="index-num"><span class="vh">Module </span>${i + 1}</span>
+          <span>
+            <span class="index-title">${title}</span>
+            <span class="meta num">${week} • ${d ? `${d} of ${sum(sizes)} items done` : `${sum(sizes)} items • Not started`}</span>
+            ${scale(sizes, d, { current: d ? d : -1, hidden: true })}
+          </span>
+          ${chev}
+        </a></li>`).join('')}
+      </ul>
+    </section>
+  </div>
 </main>
 ${tabbar('Learn')}`)
 
@@ -286,42 +305,46 @@ const ST_READING = { current: 'lo3-r2', done: 7 }
 const COMPETENCY = ['', 'Explain the overview of Electronic Systems Servicing.', 'Discuss electronic components identification.', 'Demonstrate procedures in testing electronic components.', '']
 page('module.html', 'Module page', { bodyClass: 'has-tabbar' }, `
 ${topbar('Learn')}
-<main class="page">
-  <a class="btn btn--quiet back" href="home.html">${icon('left', 'i--20')}All modules</a>
-  <section class="card lead" aria-label="Module" style="margin-top:0">
-    <p class="label">Module 1 • Week 1</p>
-    <h1>Electronic Systems and Component Testing</h1>
-    <div class="progress" role="progressbar" aria-label="Module progress" aria-valuenow="7" aria-valuemax="11"><i style="width:64%"></i></div>
-    <p class="t-sm muted num">7 of 11 items done • about 27 min left</p>
-    ${upNext()}
-  </section>
-
-  <div class="section-gap">
-    ${OUTLINE.map((s, si) => {
-      const doneHere = s.items.filter(it => FLAT.indexOf(it) < ST_READING.done).length
-      return `<section class="module-section">
-        <h2 class="group-head" style="display:flex;justify-content:space-between"><span>${s.name}</span><span class="num" style="font-weight:500">${doneHere} of ${s.items.length}</span></h2>
-        <ul class="group group--items">${rows(s, ST_READING)}</ul>
-        ${COMPETENCY[si] ? `<p class="group-foot">Competency: ${COMPETENCY[si]}</p>` : ''}
-      </section>`
-    }).join('')}
+<main class="page split">
+  <div class="split-aside module-head">
+    <a class="btn btn--quiet back" href="home.html">${icon('left', 'i--20 bwd')}All modules</a>
+    <div>
+      <h1>Electronic Systems and Component Testing</h1>
+      <p class="meta">Module 1 • Week 1</p>
+      ${scale(M1_SIZES, 7, { current: 7, lg: true })}
+      <p class="lead-words num">7 of 11 items done • about 27 min left</p>
+    </div>
+    <section class="card lead" aria-label="Next item">
+      ${upNext()}
+    </section>
   </div>
 
-  <section class="section-gap">
-    <h2 class="group-head">This module prepares you for</h2>
-    <ul class="group">
-      <li><a class="row" href="#">${icon('wrench')}<span><span class="label">Bench task • Individual • in Module 2</span><span class="row-title">Assembly and testing of a regulated DC power supply</span></span>${chev}</a></li>
-      <li><a class="row" href="#">${icon('wrench')}<span><span class="label">Bench task • Group • in Module 2</span><span class="row-title">Electronic circuit assembly and functional testing project</span></span>${chev}</a></li>
-    </ul>
-  </section>
+  <div class="split-main">
+    ${OUTLINE.map((s, si) => {
+      const doneHere = s.items.filter(it => FLAT.indexOf(it) < ST_READING.done).length
+      return `<section class="index-block">
+        <div class="index-head"><h2>${s.name}</h2><span class="count num">${doneHere} of ${s.items.length}</span></div>
+        <ul class="index">${rows(s, ST_READING)}</ul>
+        ${COMPETENCY[si] ? `<p class="index-foot">Competency: ${COMPETENCY[si]}</p>` : ''}
+      </section>`
+    }).join('')}
+
+    <section class="index-block">
+      <div class="index-head"><h2>This module prepares you for</h2></div>
+      <ul class="index">
+        <li><a class="index-row" href="#"><span><span class="index-title">Assembly and testing of a regulated DC power supply</span><span class="meta">Bench task • Individual • in Module 2</span></span>${chev}</a></li>
+        <li><a class="index-row" href="#"><span><span class="index-title">Electronic circuit assembly and functional testing project</span><span class="meta">Bench task • Group • in Module 2</span></span>${chev}</a></li>
+      </ul>
+    </section>
+  </div>
 </main>
 ${tabbar('Learn')}`)
 
 // ---------- player: reading (lessons.md, Module 1, lo3, r2) ----------
 page('player-reading.html', 'Player: Reading', {}, player(ST_READING, `
 <article class="reading">
-  <p class="item-meta">${icon('book', 'i--20')}Reading • 7 min</p>
   <h1>Making a part safe to measure</h1>
+  <p class="item-meta">Reading • 7 min</p>
   <div class="learn">
     <h2>What you'll learn</h2>
     <ul>
@@ -355,8 +378,7 @@ page('player-reading.html', 'Player: Reading', {}, player(ST_READING, `
     <p>Measuring a resistor while it is still soldered into a circuit usually reads low, because other parts in parallel with it also carry current. Lifting one leg removes those parallel paths.</p>
   </div>
   <div class="card example">
-    <p class="label">Worked example</p>
-    <h3>A capacitor that is not empty yet</h3>
+    <h3><span class="run-in">Worked example.</span> A capacitor that is not empty yet</h3>
     <p>You unplug a lamp charger, open its case, and measure 187 volts DC across the filter capacitor. The supply is isolated, and nothing but the probes has touched the board.</p>
     <ol>
       <li>187 volts is far above zero, so the board is still dangerous.</li>
@@ -376,7 +398,7 @@ page('player-reading.html', 'Player: Reading', {}, player(ST_READING, `
     <li>Restore the supply only after the case is closed.</li>
   </ul>
 </article>`,
-nextbar(`<a class="btn btn--primary btn--lg grow" href="player-lab.html">Go to next item ${icon('right', 'i--20')}</a>`)))
+nextbar(`<a class="btn btn--primary btn--lg grow" href="player-lab.html">Go to next item ${icon('right', 'i--20 fwd')}</a>`)))
 
 // ---------- player: lab ----------
 const METER = `
@@ -399,16 +421,16 @@ const METER = `
   <rect x="316" y="220" width="64" height="24" rx="10" fill="#D8BE8E"/>
   <g><rect x="328" y="220" width="6" height="24" fill="#7A4A21"/><rect x="340" y="220" width="6" height="24" fill="#16181B"/><rect x="352" y="220" width="6" height="24" fill="#B4322C"/><rect x="368" y="220" width="5" height="24" fill="#B89A3A"/></g>
 </svg>`
-const ST_LAB = { current: 'lo3-lab1', done: 8 }
+const ST_LAB = { current: 'lo3-lab1', done: 8, land: 'lo3-r2' }
 page('player-lab.html', 'Player: Lab', {}, player(ST_LAB, `
 <article class="reading reading--wide">
   <div class="narrow">
-    <p class="item-meta">${icon('flask', 'i--20')}Lab • 15 min</p>
     <h1>Multimeter lab: test the parts</h1>
+    <p class="item-meta">Lab • 15 min</p>
     <p>Five parts are on the bench. Measure each one, type what the meter shows, then decide whether the part is good. Take the reading before you judge: a judgement without a suitable reading is recorded as a mistake.</p>
   </div>
   <section class="lab-frame" aria-label="Multimeter lab">
-    <div class="lab-frame-head">${icon('flask', 'i--20')}Multimeter lab<button class="btn btn--quiet">${icon('expand', 'i--20')}Full screen</button></div>
+    <div class="lab-frame-head">Multimeter lab<button class="btn btn--quiet">${icon('expand', 'i--20')}Full screen</button></div>
     <div class="sim">
       <div class="sim-canvas"><span class="sim-tag">Stand-in drawing. The live 3D lab renders here, unchanged.</span>${METER}</div>
       <div class="sim-panel">
@@ -438,13 +460,13 @@ const opt = (name, text, { checked = false, cls = '' } = {}) =>
 const ST_QUIZ = { current: 'lo3-quiz', done: 9 }
 page('player-quiz.html', 'Player: Practice quiz', { state: 'answering', states: [['answering', 'Answering'], ['submitted', 'After Check answers']] }, player(ST_QUIZ, `
 <article class="reading">
-  <p class="item-meta">${icon('quiz', 'i--20')}Practice quiz • 3 questions</p>
   <h1>Practice quiz</h1>
+  <p class="item-meta">Practice quiz • 3 questions</p>
   <p class="muted">Practice. Check your answers, read the feedback, and try again if you want.</p>
 
-  <fieldset class="card q">
+  <fieldset class="q">
     <legend class="vh">Question 1 of 3</legend>
-    <p class="qn">Question 1 of 3</p>
+    <p class="qn" aria-hidden="true">Question 1 of 3</p>
     <p class="stem">A 4.7 kilohm resistor marked 5 percent measures 4.61 kilohms. What do you conclude?</p>
     <div class="options">
       ${opt('q1', 'It has drifted and should be replaced')}
@@ -455,9 +477,9 @@ page('player-quiz.html', 'Player: Practice quiz', { state: 'answering', states: 
     <div class="feedback feedback--pass" data-show="submitted">${icon('check')}<p><b>Correct.</b> Five percent of 4.7 kilohms is 235 ohms, so anything from 4.465 to 4.935 kilohms is acceptable.</p></div>
   </fieldset>
 
-  <fieldset class="card q">
+  <fieldset class="q">
     <legend class="vh">Question 2 of 3</legend>
-    <p class="qn">Question 2 of 3</p>
+    <p class="qn" aria-hidden="true">Question 2 of 3</p>
     <p class="stem">Which mode confirms that a fuse is intact?</p>
     <div class="options">
       ${opt('q2', 'DC volts')}
@@ -468,9 +490,9 @@ page('player-quiz.html', 'Player: Practice quiz', { state: 'answering', states: 
     <div class="feedback feedback--caution" data-show="submitted">${icon('info')}<p><b>Not quite.</b> Diode test checks one-way conduction, which a fuse does not do.</p></div>
   </fieldset>
 
-  <fieldset class="card q">
+  <fieldset class="q">
     <legend class="vh">Question 3 of 3</legend>
-    <p class="qn">Question 3 of 3</p>
+    <p class="qn" aria-hidden="true">Question 3 of 3</p>
     <p class="stem">Arrange the steps to safely test a resistor in a mains appliance.</p>
     <div data-show="answering">
       <ol class="chosen">
@@ -501,7 +523,7 @@ page('player-quiz.html', 'Player: Practice quiz', { state: 'answering', states: 
   <p class="score num" data-show="submitted">You scored 2 out of 3.</p>
 </article>`,
 `<div data-show="answering">${nextbar('<span class="grow"></span>', { quiet: '<a class="btn btn--quiet grow" href="#">Skip for now</a>' })}</div>
-<div data-show="submitted">${nextbar(`<a class="btn btn--primary btn--lg grow" href="module.html">Go to next item ${icon('right', 'i--20')}</a>`)}</div>`))
+<div data-show="submitted">${nextbar(`<a class="btn btn--primary btn--lg grow" href="module.html">Go to next item ${icon('right', 'i--20 fwd')}</a>`)}</div>`))
 
 // ---------- test runner (pre-test, form A, bank items verbatim) ----------
 const TEST = [
@@ -521,9 +543,9 @@ page('test.html', 'Test runner', { bodyClass: 'on-surface', state: 'sitting', st
 <div data-show="intro">
   ${topbar('Learn')}
   <main class="reading">
-    <a class="btn btn--quiet back" href="module.html">${icon('left', 'i--20')}Module 1</a>
-    <p class="item-meta">${icon('clip', 'i--20')}Test • 3 questions</p>
+    <a class="btn btn--quiet back" href="module.html">${icon('left', 'i--20 bwd')}Module 1</a>
     <h1>Module 1 pre-test</h1>
+    <p class="item-meta">Test • 3 questions</p>
     <div class="card">
       <ul class="test-list">
         <li>This test shows what you already know before the lessons. It is fine not to know an answer.</li>
@@ -539,9 +561,9 @@ page('test.html', 'Test runner', { bodyClass: 'on-surface', state: 'sitting', st
   <header class="testbar">Module 1 pre-test<button class="btn btn--quiet">Leave</button></header>
   <main class="reading">
     ${TEST.map(([stem, options, picked], i) => `
-    <fieldset class="card q">
+    <fieldset class="q">
       <legend class="vh">Question ${i + 1} of 3</legend>
-      <p class="qn">Question ${i + 1} of 3</p>
+      <p class="qn" aria-hidden="true">Question ${i + 1} of 3</p>
       <p class="stem">${stem}</p>
       <div class="options">${options.map((o, k) => opt('t' + i, o, { checked: k === picked })).join('')}</div>
     </fieldset>`).join('')}
@@ -551,14 +573,14 @@ page('test.html', 'Test runner', { bodyClass: 'on-surface', state: 'sitting', st
 
 <div data-show="recorded">
   ${topbar('Learn')}
-  <main class="reading">
-    <p class="item-meta">${icon('clip', 'i--20')}Test • Done</p>
+  <main class="reading recorded">
     <h1>Pre-test recorded</h1>
-    <div class="card stack">
-      <p class="score num" style="margin:0">You scored 2 out of 3.</p>
-      <p class="muted">Your lessons in Module 1 are now open. You will take a matching test after the lessons.</p>
-      <a class="btn btn--primary btn--lg" href="module.html">Start the first lesson ${icon('right', 'i--20')}</a>
-    </div>
+    <p class="item-meta">Test • Done</p>
+    <p class="score num" style="margin:0">You scored 2 out of 3.</p>
+    <p class="muted" style="margin-top:8px">Your lessons in Module 1 are now open. You will take a matching test after the lessons.</p>
+    ${scale(M1_SIZES, 1, { current: 1, land: 0, lg: true })}
+    <p class="lead-words num">1 of 11 items done</p>
+    <a class="btn btn--primary btn--lg" href="module.html">Start the first lesson ${icon('right', 'i--20 fwd')}</a>
   </main>
 </div>`)
 
@@ -587,30 +609,189 @@ const LABS = [
 const KINDS = [['3d', 'Labs'], ['fault', 'Fault finding'], ['act', 'Activities']]
 page('labs.html', 'Labs gallery', { bodyClass: 'has-tabbar' }, `
 ${topbar('Labs')}
-<main class="page">
-  <div class="page-head">
-    <h1 class="t-3xl">Labs</h1>
-    <p class="muted" style="margin-top:10px;max-width:52ch">Every simulation in the course, open for extra practice. Practice here does not count towards your module progress.</p>
+<main class="page split">
+  <div class="split-aside">
+    <div>
+      <h1 class="display">Labs</h1>
+      <p class="sub">Every simulation in the course, open for extra practice. Practice here does not count towards your module progress.</p>
+    </div>
+    <div class="chips" role="group" aria-label="Filter labs">
+      <button class="chip" data-filter="all" aria-pressed="true">All</button>
+      ${KINDS.map(([k, n]) => `<button class="chip" data-filter="${k}" aria-pressed="false">${n}</button>`).join('')}
+    </div>
   </div>
-  <div class="chips" style="margin:28px 0 8px" role="group" aria-label="Filter labs">
-    <button class="chip" data-filter="all" aria-pressed="true">All</button>
-    ${KINDS.map(([k, n]) => `<button class="chip" data-filter="${k}" aria-pressed="false">${n}</button>`).join('')}
+  <div class="split-main">
+    ${KINDS.map(([k, n]) => `
+    <section class="index-block" data-kind="${k}">
+      <div class="index-head"><h2>${n}</h2><span class="count num">${LABS.filter(l => l[0] === k).length}</span></div>
+      <ul class="index">
+        ${LABS.filter(l => l[0] === k).map(([, , title, blurb, meta]) => `
+        <li><a class="index-row" href="#"><span><span class="index-title">${title}</span><span class="blurb">${blurb}</span><span class="meta">${meta}</span></span>${chev}</a></li>`).join('')}
+      </ul>
+    </section>`).join('')}
   </div>
-  ${KINDS.map(([k, n]) => `
-  <section data-kind="${k}" style="margin-top:28px">
-    <h2 class="group-head">${n}</h2>
-    <ul class="group">
-      ${LABS.filter(l => l[0] === k).map(([, ic, title, blurb, meta]) => `
-      <li><a class="row" href="#">${icon(ic)}<span><span class="row-title">${title}</span><span class="row-sub">${blurb}</span><span class="label" style="margin-top:4px">${meta}</span></span>${chev}</a></li>`).join('')}
-    </ul>
-  </section>`).join('')}
 </main>
 ${tabbar('Labs')}`)
+
+// ---------- components: the specimen sheet a reviewer reads, with measured contrast ----------
+const TOK = {
+  paper: '#F5F3EE', surface: '#FFFFFF', 'surface-2': '#EEEBE5', ink: '#1D1C1A', 'ink-2': '#4A4843', 'ink-3': '#68645D',
+  line: '#E2DFD8', 'control-line': '#8B877F', accent: '#0066CC', 'accent-soft': '#EAF1F9', white: '#FFFFFF',
+  danger: '#B3372A', 'danger-bg': '#FBEEEB', pass: '#186A3F', 'pass-bg': '#E9F4EC', caution: '#8A500A', 'caution-bg': '#FAF0DD',
+}
+const lum = h => {
+  const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+const ratio = (a, b) => { const [x, y] = [lum(TOK[a]), lum(TOK[b])].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+// [foreground, ground, the ratio it must reach, where it is used]
+const PAIRS = [
+  ['ink', 'paper', 4.5, 'Titles and text on the page ground'],
+  ['ink', 'surface', 4.5, 'Reading text'],
+  ['ink-2', 'paper', 4.5, 'Secondary text on the page ground'],
+  ['ink-2', 'surface', 4.5, 'Secondary text on white'],
+  ['ink-3', 'paper', 4.5, 'Meta lines on the page ground'],
+  ['ink-3', 'surface', 4.5, 'Meta lines on white'],
+  ['ink-3', 'surface-2', 4.5, 'Meta lines on a pressed row'],
+  ['accent', 'surface', 4.5, 'Links and quiet buttons on white'],
+  ['accent', 'paper', 4.5, 'Links and quiet buttons on the page ground'],
+  ['ink', 'accent-soft', 4.5, 'A selected answer'],
+  ['white', 'ink', 4.5, 'The primary button'],
+  ['white', 'accent', 4.5, 'The mark inside a selected answer'],
+  ['danger', 'danger-bg', 4.5, 'The Safety label'],
+  ['ink', 'danger-bg', 4.5, 'Safety text'],
+  ['ink', 'pass-bg', 4.5, 'Feedback text, correct'],
+  ['ink', 'caution-bg', 4.5, 'Feedback text, not yet'],
+  ['pass', 'paper', 3, 'The done mark in the outline'],
+  ['pass', 'pass-bg', 3, 'The feedback icon, correct'],
+  ['caution', 'caution-bg', 3, 'The feedback icon, not yet'],
+  ['control-line', 'surface', 3, 'Control outlines and short ticks on white'],
+  ['control-line', 'paper', 3, 'Control outlines and short ticks on the page ground'],
+  ['accent', 'paper', 3, 'The current tick and the focus ring'],
+]
+let contrastFails = 0
+const pairRows = PAIRS.map(([fg, bg, need, use]) => {
+  const r = ratio(fg, bg), ok = r >= need
+  if (!ok) contrastFails++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${r.toFixed(2)} (needs ${need}) ${fg} on ${bg}`)
+  const sample = need < 4.5 ? `<i style="display:block;width:18px;height:3px;border-radius:2px;background:${TOK[fg]}"></i>` : 'Aa'
+  return `<tr><td><span class="sw" style="background:${TOK[bg]};color:${TOK[fg]}">${sample}</span></td><td>${fg} on ${bg}</td><td class="num">${r.toFixed(2)} to 1</td><td class="num">${need} to 1</td><td>${ok ? 'Passes' : 'Fails'}</td><td>${use}</td></tr>`
+}).join('')
+console.log(contrastFails ? `${contrastFails} contrast pair(s) FAIL` : 'all contrast pairs pass')
+
+const specItem = (state, title, meta, extra = '') => {
+  const st = state === 'done' ? icon('check', 'done') : state === 'locked' ? icon('lock', 'lock') : '<span class="ring"></span>'
+  const inner = `<span class="st">${st}</span><span><span class="ti">${title}</span><span class="me">${meta}</span>${extra}</span>`
+  return state === 'locked'
+    ? `<li><span class="outline-item is-locked" aria-disabled="true">${inner}</span></li>`
+    : `<li><a class="outline-item" href="#"${state === 'current' ? ' aria-current="true"' : ''}>${inner}</a></li>`
+}
+page('components.html', 'Components', { state: 'submitted', style: `
+  .spec { margin-top: 56px; } .spec:first-of-type { margin-top: 40px; }
+  .spec > .index-head { margin-bottom: 24px; }
+  .spec-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .spec-row + .spec-row { margin-top: 16px; }
+  .spec-grid { display: grid; gap: 24px; } @media (min-width: 900px) { .spec-grid { grid-template-columns: 1fr 1fr; gap: 40px; } }
+  .spec-note { font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-3); margin-top: 12px; max-width: 60ch; }
+  .sw { display: inline-grid; place-items: center; width: 44px; height: 32px; border-radius: 8px; font-weight: 650; box-shadow: inset 0 0 0 1px var(--hairline); }
+  .type-row { display: grid; gap: 4px; padding: 16px 0; border-top: 1px solid var(--line); } .type-row:first-child { border-top: 0; }
+  .spec .card { padding: 24px; } .spec .callout { margin: 0; } .spec .feedback { margin-top: 0; }
+  .spec .index .outline-item { margin: 0; }
+` }, `
+${topbar('Learn')}
+<main class="page" style="max-width:calc(1040px + 2 * var(--gutter))">
+  <h1 class="display">Components</h1>
+  <p class="sub" style="max-width:52ch">Every part of Warm Paper in one place, in each of its states. Hover, press and tab through them: those states are live on this page.</p>
+
+  <section class="spec">
+    <div class="index-head"><h2>Colour and measured contrast</h2><span class="count">WCAG 2.2 AA</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Sample</th><th>Pair</th><th>Measured</th><th>Needs</th><th>Result</th><th>Used for</th></tr></thead>
+      <tbody>${pairRows}</tbody>
+    </table></div>
+    <p class="spec-note">Text needs 4.5 to 1. Icons, control outlines and the ticks of the scale need 3 to 1. The ratios are computed by the build script from the token values.</p>
+  </section>
+
+  <section class="spec">
+    <div class="index-head"><h2>Type</h2><span class="count">One family, eight steps</span></div>
+    <div>
+      <div class="type-row"><p class="display">Pick up where you left off</p><p class="meta">Display. Home and Labs only. 36, 48 and 56 px by screen width, weight 700</p></div>
+      <div class="type-row"><h1>Making a part safe to measure</h1><p class="meta">Title. 30, 36 and 40 px, weight 700</p></div>
+      <div class="type-row"><h2>The charge that stays behind</h2><p class="meta">Heading. 22 and 24 px, weight 650</p></div>
+      <div class="type-row"><h3>Measure a resistor inside a mains appliance</h3><p class="meta">Subheading. 19 px, weight 650</p></div>
+      <div class="type-row"><p style="max-width:var(--measure)">Pulling the plug removes the supply, but it does not empty the appliance. The large filter capacitor in a power supply can stay charged to more than 300 volts, for minutes or longer.</p><p class="meta">Body. 17 px on 26, weight 400, at most 36 rem wide, about 75 characters</p></div>
+      <div class="type-row"><p class="meta">Reading • 7 min</p><p class="meta">Meta. 15 px, always under the title it describes</p></div>
+      <div class="type-row"><p class="label">Your judgement</p><p class="meta">Label. 13 px, weight 500</p></div>
+      <div class="type-row"><p style="font:500 1.0625rem var(--font-mono)">0.968 kΩ</p><p class="meta">Measurement. Geist Mono, for meter readings and the participant code only</p></div>
+    </div>
+  </section>
+
+  <section class="spec">
+    <div class="index-head"><h2>The scale</h2><span class="count">One tick per item</span></div>
+    <div class="spec-grid">
+      <div><div class="scale scale--lg">${'<i></i>'.repeat(11)}</div><p class="spec-note">Not started. Every tick is short.</p></div>
+      <div>${scale(M1_SIZES, 7, { current: 7, lg: true })}<p class="spec-note">In progress. Long ink ticks are done, the blue tick is the next item, a wider gap parts the sections.</p></div>
+      <div>${scale(M1_SIZES, 11, { lg: true })}<p class="spec-note">Complete. Every tick is long and green.</p></div>
+      <div>${scale(M1_SIZES, 7, { current: 7 })}<p class="spec-note">The small size, used in a module row.</p></div>
+    </div>
+  </section>
+
+  <section class="spec">
+    <div class="index-head"><h2>Buttons and chips</h2><span class="count">One primary per screen</span></div>
+    <div class="spec-row">
+      <button class="btn btn--primary btn--lg">Continue ${icon('right', 'i--20 fwd')}</button>
+      <button class="btn btn--primary">Check answers</button>
+      <button class="btn btn--secondary">Mark lab as done</button>
+      <button class="btn btn--quiet">${icon('left', 'i--20 bwd')}All modules</button>
+      <button class="btn btn--secondary btn--icon" aria-label="Previous item">${icon('left', 'i--20')}</button>
+      <button class="btn btn--primary" disabled>Submit</button>
+    </div>
+    <div class="spec-row">
+      <button class="chip" aria-pressed="true">All</button><button class="chip" aria-pressed="false">Fault finding</button><button class="chip" aria-pressed="false">Activities</button>
+    </div>
+  </section>
+
+  <section class="spec">
+    <div class="index-head"><h2>Item rows</h2><span class="count">Done, current, to do, locked</span></div>
+    <ul class="index" style="max-width:560px">
+      ${specItem('done', 'Asking the meter the right question', 'Reading • 5 min')}
+      ${specItem('current', 'Making a part safe to measure', 'Reading • 7 min')}
+      ${specItem('todo', 'Multimeter lab: test the parts', 'Lab • 15 min')}
+      ${specItem('locked', 'Post-test', 'Test • 3 questions', '<span class="me">Opens after the pre-test</span>')}
+    </ul>
+  </section>
+
+  <section class="spec">
+    <div class="index-head"><h2>Answers and feedback</h2><span class="count">Red is never a wrong answer</span></div>
+    <div class="spec-grid">
+      <div class="options">
+        ${opt('s1', 'Not chosen')}
+        ${opt('s1', 'Chosen', { checked: true })}
+      </div>
+      <div class="options">
+        ${opt('s2', 'Chosen and correct, after Check answers', { checked: true, cls: 'was-right' })}
+        ${opt('s3', 'Chosen and not correct, after Check answers', { checked: true, cls: 'was-wrong' })}
+      </div>
+      <div class="feedback feedback--pass">${icon('check')}<p><b>Correct.</b> Five percent of 4.7 kilohms is 235 ohms.</p></div>
+      <div class="feedback feedback--caution">${icon('info')}<p><b>Not quite.</b> Diode test checks one-way conduction.</p></div>
+    </div>
+  </section>
+
+  <section class="spec">
+    <div class="index-head"><h2>Callouts and fields</h2><span class="count">Red is for safety only</span></div>
+    <div class="spec-grid">
+      <div class="callout callout--safety" role="note" aria-label="Safety"><p class="lede">${icon('warn', 'i--20')}Safety</p><p>A filter capacitor can hold a lethal charge long after the unit is unplugged.</p></div>
+      <div class="callout callout--caution"><p class="lede">${icon('info', 'i--20')}Before you start</p><p>You have 3 items left in this module. You can still take the post-test now.</p></div>
+      <div class="callout"><p class="lede">Note</p><p>Lifting one leg removes the parallel paths.</p></div>
+      <div class="field"><label for="sp">What does the meter show?</label><div class="row-in"><input class="input" id="sp" inputmode="decimal" placeholder="0.000"><button class="btn btn--secondary">Record</button></div></div>
+    </div>
+  </section>
+</main>`)
 
 // ---------- index: both widths side by side ----------
 const PAGES = [
   ['home.html', 'Home'], ['module.html', 'Module page'], ['player-reading.html', 'Player: Reading'],
-  ['player-lab.html', 'Player: Lab'], ['player-quiz.html', 'Player: Practice quiz'], ['test.html', 'Test runner'], ['labs.html', 'Labs gallery'],
+  ['player-lab.html', 'Player: Lab'], ['player-quiz.html', 'Player: Practice quiz'], ['test.html', 'Test runner'], ['labs.html', 'Labs gallery'], ['components.html', 'Components'],
 ]
 writeFileSync(join(out, 'index.html'), `<!doctype html>
 <html lang="en">

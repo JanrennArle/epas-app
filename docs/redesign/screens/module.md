@@ -9,16 +9,19 @@ back in.
 
 ## Layout
 
-1. "All modules" quiet back link.
-2. **Lead card** (`.card.lead`): the label "Module n • Week n", the `h1` module title, a thin progress
-   bar and its words, then, above a hairline, the "Up next" label and title and the primary "Continue"
-   button.
-3. **Sections**: for each section a group heading (the section name, with "d of t" at the right), a
-   grouped list (`.group`) of the same item rows the side outline uses (`design-system.md` 7.3 and
-   7.6), and, for an outcome, a group note under the list: "Competency: <Budget of Work wording>",
-   quoted character for character from `module.competencies`.
-4. **This module prepares you for**: bench tasks that list this module but appear in a later one (R17),
-   as rows of one grouped list linking to `/tasks/:taskId`. Omitted when there are none.
+A statement beside an index, the same grammar as Home. One column below 1024 px, two from 1024 px with
+the left one sticky.
+
+1. **Statement** (left): the "All modules" quiet back link, the `h1` module title, "Module n • Week n"
+   under it, the scale at its large size and "d of t items done • about m min left".
+2. **Lead card** (left, under the statement): the next item's title with "Next • type • size" under it
+   and the primary "Continue" button. It holds nothing else.
+3. **Sections** (right): one index per section. Heading row: the section name, with "d of t" at the
+   right. Rows: the same item rows the side outline uses (`design-system.md` 7.3 and 7.6); the current
+   item's row is raised on white. For an outcome, a foot under the rows: "Competency: <Budget of Work
+   wording>", quoted character for character from `module.competencies`.
+4. **This module prepares you for** (right, last): bench tasks that list this module but appear in a
+   later one (R17), as index rows linking to `/tasks/:taskId`. Omitted when there are none.
 
 ## Data it reads
 
@@ -30,10 +33,10 @@ The module, `moduleOutline`, `moduleProgress`, item states, `tasks` (for the las
 
 | State | What shows |
 |---|---|
-| Not started | Bar empty, "0 of t items done". Next box: the pre-test. Primary "Start the pre-test". Every reading, lab and quiz row is locked with "Opens after the pre-test"; the post-test row is locked; bench task rows are open |
+| Not started | Every tick short, "0 of t items done". Next box: the pre-test. Primary "Start the pre-test". Every reading, lab and quiz row is locked with "Opens after the pre-test"; the post-test row is locked; bench task rows are open |
 | In progress | As the mockup. Primary "Continue" |
 | Pre-test done, nothing else | Primary "Start the first lesson" |
-| All counted items done | Bar full in `--pass`, "Complete" with a check. Primary becomes secondary "Review the module"; no primary on the page |
+| All counted items done | Every tick long in `--pass`, "Complete" with a check. Primary becomes secondary "Review the module"; no primary on the page |
 | Post-test opened with items unfinished | Not this screen: the warning lives on the test intro (`test-runner.md`) |
 | Unknown `moduleId` | The shell's not-found card |
 | Unreviewed module | Removed (R6). No warning exists |

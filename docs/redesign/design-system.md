@@ -1,14 +1,17 @@
 # design-system.md: Warm Paper
 
 Written 2026-11-13 by the planner, revised the same day after the teacher chose Warm Paper and asked for
-it to feel premium, in the way Apple's interfaces do. **This file replaces `docs/DESIGN.md` when the
+it to feel premium, in the way Apple's interfaces do, and a third time after the teacher asked for
+award-level craft that a professional designer would pass (R40 to R46). **This file replaces `docs/DESIGN.md` when the
 build lands** (the plan's task 7.2 copies it over). Until then `docs/DESIGN.md` describes `master`.
 
 The reference implementation of everything below is `docs/redesign/mockups/_src/shared.css`. Where this
 file and that CSS disagree, this file wins and the CSS is fixed.
 
-**Mode:** Operate. A student completes a task on a phone at a workshop bench, often with no signal.
-Scanability and the accessibility floor outrank expression.
+**Mode:** Operate, and Read inside a lesson. A student completes a task on a phone at a workshop bench,
+often with no signal. Scanability and the accessibility floor outrank expression. Award-level work on a
+tool is craft, not spectacle: there is no scroll effect, no cursor effect and no entrance choreography
+here, and adding one fails the review in section 14.
 
 **World:** none. The Shadow Board (pegboard, tape headings, steel plates, tool slots, the lamp, the
 opening animation) is retired in full (R9). Two scoped worlds survive unchanged inside simulations:
@@ -19,26 +22,36 @@ opening animation) is retired in full (R9). Two scoped worlds survive unchanged 
 
 ---
 
-## 1. The idea: restraint
+## 1. The idea: restraint, and one thing of its own
 
 Warm Paper is a warm off-white ground, white surfaces, near-black ink and almost nothing else. It reads
-as premium because of what is left out. Every rule below follows from five decisions (R33):
+as premium because of what is left out, and it reads as this app, not as a template, because of one
+device nothing else has: the scale. Every rule below follows from eight decisions (R33, R40 to R45):
 
 1. **Type does the work.** Hierarchy comes from size, weight and tracking, not from boxes and colour.
-   Large text is set tight; small labels are quiet grey.
-2. **Surfaces have no borders.** A white surface on the paper ground separates itself. Where a boundary
+   The large title of Home is 56px on a desktop; a meta line is 15px grey. The steps between are few and
+   obvious.
+2. **Title first, meta beneath.** Nothing sits above a title: no small label, no kicker, no eyebrow. The
+   facts about a thing ("Module 1 • Week 1", "Reading • 7 min") go on one quiet line under its name.
+3. **Surfaces have no borders.** A white surface on the paper ground separates itself. Where a boundary
    is needed it is a hairline or a whisper of shadow, never a 1px box around everything.
-3. **Ink is the brand.** The primary button is a near-black capsule. The single accent, a calm blue, is
-   for links, selection and focus only. Nothing is tinted with it.
-4. **Lists are grouped.** Related rows sit on one rounded surface, parted by inset hairlines, with a
-   small grey heading above and an optional grey note below.
-5. **Motion answers the finger.** Things respond on press, move on strong ease-out curves, finish fast,
-   and never perform.
+4. **White is where you act or read; paper is where you choose.** On Home, the module page and Labs the
+   only white surface is the card that says what to do next. Lists are drawn straight on the paper.
+5. **Ink is the brand.** The primary button is a near-black capsule. The single accent, a calm blue, is
+   for links, selection, focus and the "you are here" tick only. Nothing is tinted with it.
+6. **Lists are indexes.** A heading row, one ink rule, rows parted by hairlines, like the contents page
+   of a well-made book. A module's number is set large and light because the order is real information.
+7. **Progress is a scale.** One tick for every item, like the scale on a meter face or a steel rule: a
+   long ink tick is done, the blue tick is where you are, a short tick is still to do (section 7.12).
+   It is the app's one signature, and it is information, not ornament.
+8. **Motion answers the finger.** Things respond on press, move on strong ease-out curves, finish fast,
+   and never perform. There is one authored moment: the tick of the item just finished grows into place.
 
-What made the first draft look machine-made, and is now banned (section 11): tinted icon tiles, a tinted
-box behind "What you'll learn", coloured stripes down the side of callouts, a bordered and shadowed card
-around every block, numbered circles, an underline bar under the current tab, a logo square with a glyph
-in it, and an indigo accent.
+What made the first draft look machine-made, and is banned (section 11): tinted icon tiles, a tinted box
+behind "What you'll learn", coloured stripes down the side of callouts, a bordered and shadowed card
+around every block, numbered circles, an underline bar under the current tab, a logo square with a
+glyph in it, an indigo accent, a small label above every heading, and a phone layout stretched across a
+desktop.
 
 ---
 
@@ -49,7 +62,7 @@ in it, and an indigo accent.
 | Token | Value | Use |
 |---|---|---|
 | `--paper` | `#F5F3EE` | Page ground; the outline; fills inside the white reading surface (notes, worked examples) |
-| `--surface` | `#FFFFFF` | Cards, grouped lists, the reading surface of the player, the lab frame |
+| `--surface` | `#FFFFFF` | The lead card, the reading surface of the player, the lab frame, the current item's row |
 | `--surface-2` | `#EEEBE5` | A solid fill where an alpha fill cannot be used (the simulations read tokens) |
 | `--surface-3` | `#E5E2DB` | A stronger solid fill on `--paper` |
 | `--ink` | `#1D1C1A` | Primary text, the primary button, progress fill |
@@ -140,21 +153,37 @@ hair. A single letter-spacing for every size is wrong at one end or the other.
 
 | Token | Size / line height | Weight | Tracking | Use |
 |---|---|---|---|---|
-| `--text-2xs` | 11px / 14px | 500 | 0 | Phone tab bar labels only |
-| `--text-xs` | 13px / 18px | 500 (600 for headings of groups) | +0.005em | Labels, meta lines, group headings, table heads. `--ink-3` |
-| `--text-sm` | 15px / 22px | 400 or 500 | -0.005em | Outline rows, secondary text |
-| `--text-md` | 17px / 26px | 400 | 0 | Body. The reading column. Never smaller for lesson prose |
-| `--text-lg` | 19px / 26px | 650 | -0.01em | `h3`, a procedure's title, a worked example's title |
-| `--text-xl` | 22px / 28px (24px / 30px from 768 px) | 650 | -0.015em | `h2` in a reading, card titles, the score line |
-| `--text-2xl` | 28px / 34px (32px / 38px from 768 px) | 650 | -0.022em | Item and module titles (`h1`) |
-| `--text-3xl` | 34px / 40px (44px / 48px from 768 px) | 700 | -0.025em | The large title of Home and Labs |
+| `--text-2xs` | 12px / 16px | 500 (700 current) | 0 | Phone tab bar labels only |
+| `--text-xs` | 13px / 18px | 500 | +0.005em | Field labels, the outline's section names and counts. `--ink-3` |
+| `--text-sm` | 15px / 22px | 400 | 0 | **Meta lines** (`.meta`, `.item-meta`), outline rows, blurbs, table cells |
+| `--text-md` | 17px / 26px | 400 | 0 | Body. The reading column. Never smaller for lesson prose. Also an index heading (650) |
+| `--text-lg` | 19px / 26px | 650 | -0.01em | `h3`, a procedure's title, a worked example's title, an index row's title on a phone |
+| `--text-xl` | 22px / 28px (24px / 30px from 768 px) | 650 | -0.015em | `h2` in a reading, the lead card's title, the score line (700) |
+| `--text-2xl` | 30px / 36px (36px / 42px from 768 px, 40px / 46px from 1024 px) | 700 | -0.025em to -0.03em | Item and module titles (`h1`) |
+| `--text-display` | 36px / 40px (48px / 52px from 768 px, 56px / 58px from 1024 px) | 700 | -0.03em to -0.035em | The statement on Home and on Labs (`.display`). Nowhere else |
+
+The steps are fixed per breakpoint, never fluid: a title must not change size as a side panel opens.
+Tracking never goes below -0.04em. Headings use `text-wrap: balance`; paragraphs and list items use
+`text-wrap: pretty`.
+
+**Numerals.** Progress words, scores, counts and tables use `font-variant-numeric: tabular-nums`. The
+large module number in an index row and the numerals of a step list are weight 300 in `--ink-3`
+(28px, or 36px from 1024 px, for the module number; 19px for a step): light and large, so they order
+the page without competing with the titles.
 
 `body` is `--text-md` in `--ink` on `--paper`, with `-webkit-font-smoothing: antialiased`. Sizes are set
 in `rem` so the browser's text size setting is honoured. Headings are real `h1` to `h3` in document
-order. Numbers in progress text, scores and step numerals use `font-variant-numeric: tabular-nums`.
+order.
 
-A **label** (`.label`, `.group-head`, `.item-meta`) is `--text-xs` in `--ink-3`. It is the only device
-used above a title. It carries real data ("Module 1 • Week 1", "Reading • 7 min"), never decoration.
+**Title first, meta beneath (R41).** A meta line (`.meta`, `.item-meta`) is `--text-sm` in `--ink-3` and
+sits **under** the title it describes, 3px to 10px below it. Nothing is ever placed above a title. A
+block's kind is a run-in at the start of its own heading ("Worked example. A capacitor that is not empty
+yet", the first two words in `--ink-3`), not a label over it. The word "Safety" at the head of a safety
+callout and "Question 1 of 3" at the head of a question are the two exceptions: one names a hazard and
+the other is the legend of a form group.
+
+**Measure.** Lesson prose is at most `--measure` (36rem, 576px) wide, which is about 75 characters of
+this face at 17px. Measured in the browser, not assumed.
 
 ---
 
@@ -163,14 +192,20 @@ used above a title. It carries real data ("Module 1 • Week 1", "Reading • 7 
 **Spacing scale** (multiples of 4): 4, 8, 12, 16, 20, 24, 28, 32, 44, 48, 64. Sections are separated by
 44px or more. White space is the main separator in this system; when in doubt, add space, not a line.
 
-**Page gutters:** 20px below 768 px, 32px from 768 px.
+**Page gutters:** 20px below 768 px, 32px from 768 px, 40px from 1280 px.
 
-**Widths:** pages (Home, module, Labs, Progress) are one centred column of 760px. The reading column is
-680px. A lab is up to 1040px.
+**Widths and the split (R42).** Home, the module page and Labs are **a statement beside an index**.
+Below 1024 px they are one column, at most 720px wide: the statement, then the index. From 1024 px the
+page is at most 1136px wide and becomes two columns, 5 parts to 7 with a 72px gap: the statement on the
+left (`.split-aside`, `position: sticky` 40px under the top bar, so what to do next stays in view while
+the index scrolls) and the index on the right (`.split-main`). Progress, Evaluate, Teacher and Consent
+are one column of 720px at every width. The reading column is `--measure` (576px). A lab is up to
+1040px.
 
 **Radii:** `--radius-pill` 999px (every button, chip and icon button), `--radius-control` 12px (inputs),
-14px (option rows, callouts, feedback, chosen-order rows), `--radius-card` 18px (cards, grouped lists,
-the lab frame), 22px (the lead card on Home and the module page), 10px (outline rows). Shapes are
+14px (option rows, callouts, feedback, chosen-order rows), `--radius-card` 18px (cards, worked examples,
+the lab frame), 22px (the lead card on Home and the module page), 14px (index rows, for their hover
+and pressed fill), 10px (outline rows). Shapes are
 concentric: a control inside a card has a smaller radius than the card.
 
 **Elevation.** Three soft, two-layer shadows tinted with the ink colour. No hard offsets, no borders
@@ -178,15 +213,16 @@ doubling as shadows.
 
 | Token | Value | Use |
 |---|---|---|
-| `--shadow-1` | `0 1px 2px rgba(29,28,26,.04), 0 2px 12px rgba(29,28,26,.04)` | Cards and grouped lists on `--paper` |
+| `--shadow-1` | `0 1px 2px rgba(29,28,26,.04), 0 2px 12px rgba(29,28,26,.04)` | The lead card, and the current item's row on the module page |
 | `--shadow-2` | `0 2px 6px rgba(29,28,26,.05), 0 8px 24px rgba(29,28,26,.07)` | The lab frame (with a 1px `--line` ring, because it sits on white) |
 | `--shadow-3` | `0 8px 20px rgba(29,28,26,.08), 0 24px 60px rgba(29,28,26,.16)` | The outline drawer, dialogs |
 
 A card is `--surface` with `--radius-card` and `--shadow-1` and **no border**. Cards never nest. Inside
 the white reading surface a card (a worked example, a test's intro) is a `--paper` fill with no shadow.
 
-**Breakpoints:** 768 px (bottom tab bar becomes top tabs, type steps up) and 1024 px (the outline is
-pinned). Mobile first.
+**Breakpoints:** 768 px (bottom tab bar becomes top tabs, type steps up), 1024 px (the outline is
+pinned, the index screens split in two, titles step up again) and 1280 px (wider gutters). Mobile
+first.
 
 ---
 
@@ -200,8 +236,9 @@ Decided in this order for every element: should it move at all, why, which curve
 | `--dur-fade` | 200ms | Feedback appearing, a caret turning |
 | `--dur-drawer-in` | 320ms | The drawer and a dialog entering |
 | `--dur-drawer-out` | 220ms | The same leaving. Exits are faster than entrances |
+| `--dur-land` | 520ms | The tick landing (the one authored moment) |
 | `--ease-out` | `cubic-bezier(0.23, 1, 0.32, 1)` | Anything entering or answering a press |
-| `--ease-in-out` | `cubic-bezier(0.77, 0, 0.175, 1)` | Something already on screen changing size (the progress fill) |
+| `--ease-in-out` | `cubic-bezier(0.77, 0, 0.175, 1)` | Something already on screen moving or changing size |
 | `--ease-drawer` | `cubic-bezier(0.32, 0.72, 0, 1)` | The drawer |
 
 | Element | Treatment | Why |
@@ -215,16 +252,19 @@ Decided in this order for every element: should it move at all, why, which curve
 | Outline drawer | `translateX(-100%)` to `0`, `--dur-drawer-in` `--ease-drawer`; scrim fades with it; leaves in `--dur-drawer-out` along the same path | Occasional, spatial: it comes from where the button is and goes back there |
 | Quiz feedback | Fades in and rises 4px over `--dur-fade` (`@starting-style`) | Prevents a jarring jump; seen a few times per quiz |
 | Section caret | Rotates over `--dur-fade` | State indication |
-| Progress fill | Width over 400ms `--ease-in-out`, only when it changes while on screen | Rare, and it is the reward |
-| An item becoming done | No animation | The check is enough |
+| Arrow in a button, chevron in an index row | Slides 3px in its own direction on hover, `--dur-fade` `--ease-out`. Fine pointers only | Says "this goes somewhere" before the click |
+| **The tick landing** (the one authored moment) | When an item has just been finished, its tick in the scale grows from short to long (`scaleY(0.42)` to 1 from its foot) and turns from `--accent` to `--ink`, `--dur-land` `--ease-out`, 260ms after the screen appears. In the outline its check circle fades in and the check draws itself (`stroke-dashoffset`, 360ms) | The student pressed "Go to next item" or "Submit"; this is the interface answering. It plays once, on the item just finished, never on load for old progress, and never for more than one tick |
+| Every other progress change | None | Old progress is a fact, not an event |
 
 Rules: name the properties in every `transition` (never `all`); animate only `transform` and `opacity`,
 plus `background-color` and `box-shadow` for press states; no `ease-in`; nothing enters from `scale(0)`;
-no animation on a keyboard-initiated action; no confetti, shimmer, parallax or scroll-driven effect.
+no animation on a keyboard-initiated action; no confetti, shimmer, parallax or scroll-driven effect;
+no entrance animation on a page or a list, and no second authored moment.
 
 **Reduced motion is gentler, not absent.** Under `prefers-reduced-motion: reduce` press scales are
-removed, the drawer cross-fades in 150ms instead of sliding, feedback fades without rising, and the
-progress fill and caret change at once. Colour and opacity changes stay.
+removed, the drawer cross-fades in 150ms instead of sliding, feedback fades without rising, arrows
+and chevrons stay still, and the landing tick fades from 40 percent to full in 200ms instead of
+growing. Colour and opacity changes stay.
 
 ---
 
@@ -244,7 +284,23 @@ Nothing else is translucent, and a translucent layer never sits on another.
 
 **Focus ring:** `outline: 3px solid var(--focus); outline-offset: 2px;` on `:focus-visible`, on every
 interactive element, never removed. Inside `.instrument` it stays work-lamp yellow and inside `.service`
-amber, as today.
+amber, as today. A text input shows an inset 2px `--accent` ring and a 4px `--accent-soft` halo instead.
+
+**The surfaces the browser draws are designed too (R45).** They are the cheapest sign that a screen was
+built with care, and the first thing a reviewer checks.
+
+- Selected text: `--ink` ground, `--paper` text (`::selection`).
+- The text caret: `--accent` (`caret-color`).
+- A link inside prose: `--accent` with a 1px underline offset 0.2em, so it is never marked by colour
+  alone. Links that stand alone (a quiet button, a row) carry no underline.
+- Placeholder text: `--ink-3` at full opacity (5.9 to 1 on white).
+- Scrollbars inside the outline and a table wrapper: thin, `#C4C0B8` on transparent. The page scrollbar
+  is the system's.
+- The tap highlight is removed (`-webkit-tap-highlight-color: transparent`) because every pressable
+  element has its own pressed state, and `touch-action: manipulation` is set on links, buttons, labels
+  and inputs so a tap is never delayed.
+- `forced-colors: active`: ticks use `CanvasText`, the current tick `Highlight`, and cards, options,
+  chips and buttons gain a 1px `CanvasText` border.
 
 **Touch targets:** 44 by 44 px minimum for anything pressable. Rows are 52px or taller, option rows 54px,
 the next-item button 50px. Feedback begins on press, not on release.
@@ -263,7 +319,7 @@ Class names are the ones the build should use. Sizes are exact.
 - From 768 px: the tabs, 28px to the right of the wordmark. Right: the student code (`--font-mono`,
   12px, `--ink-3`).
 - **Player top bar below 1024 px** `.playerbar` replaces it (52px, `--bar-surface`): an Outline icon
-  button in `--accent` (Phosphor `List`; the word "Outline" beside it from 480 px), the module name
+  button in `--ink` (Phosphor `List`; the word "Outline" beside it from 480 px), the module name
   centred in 15px 650 with "7 of 11 items done" under it in 12px `--ink-3`, and a close icon button
   (Phosphor `X`, `aria-label="Back to the module"`).
 - **Test mode** `.testbar`: only the test's name and a quiet "Leave". No tabs, no outline button.
@@ -275,8 +331,8 @@ Three destinations: Learn (Phosphor `House`), Labs (`Flask`), Progress (`ChartBa
 - **`.tabs` (from 768 px):** plain text, 15px 500, `--ink-3`. Current: `--ink`, weight 650,
   `aria-current="page"`. No underline, no pill. Hover: `--ink`.
 - **`.tabbar` (below 768 px):** fixed to the bottom, 58px plus `env(safe-area-inset-bottom)`, `--bar`
-  material, `--hairline` top edge, three equal columns. Each tab: a 24px icon over an 11px label,
-  `--ink-3`. Current: `--accent`, icon `weight="fill"`, label 650.
+  material, `--hairline` top edge, three equal columns. Each tab: a 24px icon over a 12px label,
+  `--ink-3`. Current: `--ink`, icon `weight="fill"`, label 700. The icon dips to `scale(0.92)` on press.
 - The bottom tab bar is **not shown in the player or in test mode**.
 
 ### 7.3 Side outline `.outline`
@@ -284,12 +340,12 @@ Three destinations: Learn (Phosphor `House`), Labs (`Flask`), Progress (`ChartBa
 - Width 340px, **`--paper` ground** with a `--hairline` right edge, pinned from 1024 px
   (`position: sticky; top: 56px; height: calc(100dvh - 56px); overflow-y: auto`). The main column beside
   it is `--surface`, so the reading sits on white and the outline recedes.
-- **Head** (padding 22px 10px 4px 20px): "Module 1 • Week 1" as a label, the module title in 19px 650,
-  and a close icon button in `--ink-3` (`aria-label="Hide the outline"`). Closing it from 1024 px
+- **Head** (padding 22px 10px 0 20px): the module title in 19px 650, "Module 1 • Week 1" under it as a
+  13px meta line, and a close icon button in `--ink-3` (`aria-label="Hide the outline"`). Closing it from 1024 px
   collapses the column and shows a secondary "Show outline" button at the top left of the main column.
   Remembered for the session only.
-- **Progress** (padding 14px 20px 18px): "7 of 11 items done" as a label, then a 4px progress bar. No
-  box around it.
+- **Progress** (padding 18px 20px 20px): the scale at its small size (section 7.12), then "7 of 11
+  items done" under it in 13px 500 `--ink-2`. No box around it.
 - **Section** `.outline-section`: a button, 44px tall, the section name as a group heading (13px 600
   `--ink-3`), "1 of 4" in 13px 500 at the right, then a 16px caret (Phosphor `CaretDown`, rotates when
   open). The current item's section starts open; the others start closed below 1024 px and open from
@@ -300,12 +356,13 @@ Three destinations: Learn (Phosphor `House`), Labs (`Flask`), Progress (`ChartBa
 | State | Status icon | Row |
 |---|---|---|
 | To do | 18px ring, 1.5px `--control-line` | Hover `--fill`; pressed `--fill-strong` |
-| Current | its own state's icon | `--fill-strong` ground, title 650, meta `--ink-2`, `aria-current="true"`. No accent bar, no tint |
+| Current | the ring with a solid `--accent` centre (a 3px gap between ring and centre) | `--fill-strong` ground, title 650, meta `--ink-2`, `aria-current="true"`. No accent bar, no tint. The centre matches the blue tick in the scale: both mean "you are here" |
 | Done | Phosphor `CheckCircle` `weight="fill"`, `--pass`, 20px | Unchanged text |
 | Locked | Phosphor `LockSimple`, `--ink-3`, 18px | Title and meta `--ink-3`; not a link; `aria-disabled="true"`; a third line "Opens after the pre-test" |
 
 - A test row's meta is "Test • 3 questions"; after a sitting, "Test • Done".
-- One `nav` with `aria-label="Module outline"`; sections are `h3` plus a list.
+- One `nav` with `aria-label="Module outline"` inside an unlabelled `aside`; sections are `h3` plus a
+  list. The drawer has `overscroll-behavior: contain` so the page behind it does not scroll.
 - **Order.** Items are listed in teaching order. This is a table of contents, not an answer pool: no
   item in it is the answer to a question. What the titles say is bound by `lessons.md` rule 8.
 
@@ -343,28 +400,48 @@ Three destinations: Learn (Phosphor `House`), Labs (`Flask`), Progress (`ChartBa
 
 Pressing it on a Reading marks the reading done, then navigates.
 
-### 7.6 Cards and grouped lists
+### 7.6 The lead card and the index
 
 **Card** `.card`: `--surface`, radius 18px, `--shadow-1`, padding 20px (28px from 768 px), no border.
 
-**Lead card** `.card.lead` (Home and the module page): radius 22px. A label ("Week 1 • Module 1"), the
-module title, a 4px progress bar with its words under it, then, above a `--line` hairline, the "Up next"
-label and title on the left and the primary "Continue" capsule on the right (stacked, full-width button,
-below 640 px).
+**Lead card** `.card.lead` (Home and the module page): radius 22px, padding 22px (28px from 768 px). It
+is the only white surface on an index screen.
 
-**Grouped list** `.group`: a `ul` on `--surface`, radius 18px, `--shadow-1`, `overflow: hidden`. Above it
-a `.group-head` (13px 600 `--ink-3`, padding 0 16px 8px). Under it an optional `.group-foot` (13px
-`--ink-3`, padding 8px 16px 0) for a note such as the competency. Rows are parted by a 1px `--line` that
-starts after the icon (inset 54px) and runs to the right edge.
+- On Home: the module title (`h2`, `--text-xl`), "Module 1 • Week 1" under it as a meta line, the scale
+  at its large size 22px below, "7 of 11 items done • about 27 min left" 10px under the scale in 15px
+  `--ink-2`, then, above a `--line` hairline, the next item's title (17px 650) with "Next • Reading •
+  7 min" under it, and the primary "Continue" capsule with a forward arrow.
+- On the module page the title, meta line, scale and words sit on the paper above the card, and the
+  card holds only the next item and the button.
+- The button is full width under the text on a phone and in the desktop split, and sits to the right of
+  the text between 560 px and 1024 px.
 
-**Row** `.row` (a link): min-height 64px, padding 12px 14px 12px 16px, a 24px icon in `--ink-2` drawn
-plainly (no tile, no tint), 14px, the text block, then a 20px chevron (Phosphor `CaretRight`) in
-`#B5B1A9`. The text block is an optional label, the title (17px 600, -0.01em) and an optional second
-line (15px `--ink-2`). A module row in progress shows a 4px bar (max 220px) between title and second
-line. Hover `--fill`; pressed `--fill-strong`.
+**Index** `.index-block`: the list form of Home, the module page and Labs.
 
-Home's nine modules, the module page's sections, "This module prepares you for", and the Labs gallery
-are all grouped lists.
+- **Heading row** `.index-head`: the heading (`h2`, 17px 650 `--ink`) at the left, a count at the right
+  (15px `--ink-3`, tabular: "1 of 9 started", "2 of 3", "4"), 12px above a **1px `--ink` rule**. The
+  ink rule opens every index, and also opens "What you'll learn" and a table's head. It is the one
+  strong line in the system.
+- **Rows** `.index > li`: parted by 1px `--line` hairlines. An optional `.index-foot` (15px `--ink-3`,
+  12px under the last row) carries a note such as the competency.
+- **Row** `.index-row` (a link): min-height 72px, padding 16px 12px (20px 12px from 1024 px), pulled out
+  12px each side so its hover and pressed fill (radius 14px) is wider than the rules. The text block,
+  then a 20px chevron (Phosphor `CaretRight`) in `#A39F97`. Title `.index-title`: 19px 650 (21px from
+  1024 px), -0.012em, balanced. Under it a meta line, or a blurb (15px `--ink-2`) and a meta line.
+  Hover: `--fill`, the chevron slides 3px and turns `--ink`. Pressed: `--fill-strong`. No scale.
+- **Numbered row** `.index-row--num` (Home's modules only): a first column, 36px (52px from 1024 px),
+  holds the module number in weight 300 `--ink-3`, 28px (36px from 1024 px), top-aligned with the
+  title. Screen readers hear "Module 2". Under the meta line ("Week 2 • 16 items • Not started" or
+  "Week 1 • 7 of 11 items done") sits the module's scale at its small size, 12px below.
+- **Item rows on the module page** are the outline's `.outline-item` rows inside an index: 64px tall,
+  title 17px 600, meta 15px. The current item's row is `--surface` with `--shadow-1`, the one raised
+  row in the list.
+- **No icon per row.** A module is known by its number and name and a lab by its name; a picture chosen
+  to go with each one would be decoration. Status icons (check, ring, lock) stay, because they are
+  state.
+
+Home's nine modules, the module page's sections, "This module prepares you for" and the Labs gallery
+are all indexes. Order is always the course's own; an index is never sorted by state.
 
 ### 7.7 Buttons `.btn` and chips `.chip`
 
@@ -383,32 +460,38 @@ button inside a lab frame counts as that screen's primary. There is no red butto
 The legacy `.plate--primary`, `.plate--quiet` and `.plate` classes are restyled to these three so the
 buttons inside simulations match without editing the simulations.
 
+An arrow inside a button (`ArrowRight` after "Continue" and "Go to next item", `ArrowLeft` before a
+back link) slides 3px in its own direction on hover.
+
 `.chip`: a capsule, 36px tall inside a 44px hit area, padding 0 16px, 14px 600, `--fill-strong`,
-`--ink-2`. Pressed (`aria-pressed="true"`): `--ink` ground, white text. `.wb-chip` takes these values.
+`--ink-2`. Hover: `rgba(29,28,26,.12)` and `--ink`. Pressed (`aria-pressed="true"`): `--ink` ground,
+white text. `.wb-chip` takes these values.
 
 ### 7.8 The reading column `.reading`
 
-The reading sits on `--surface`, 680px wide, with 32px above it (64px from 1024 px) and 112px below so
-the next-item bar never covers the last line.
+The reading sits on `--surface`, `--measure` (576px, about 75 characters) wide, with 32px above it (72px
+from 1024 px) and 112px below so the next-item bar never covers the last line.
 
-- **Item head:** the meta line as a label ("Reading • 7 min", 13px 600 `--ink-3`, no icon), then the
-  `h1` 6px under it and 28px above what follows.
-- **"What you'll learn"** `.learn`: no box. A `--line` hairline above and below, 20px of padding, the
-  heading as a label, and the lines with a small ink check mark (11 by 6 px, 1.75px stroke) in the
-  margin, 8px apart. 32px below.
-- **Paragraphs:** `--text-md`, 18px apart. **`h2`:** 48px above, 12px below. **`h3`:** 36px above, 14px
-  below.
-- **Table** `.table`: no outer border and no fills. The head row is label text over a `--line` hairline;
-  rows are parted by hairlines; cells are padded 12px 16px 12px 0; the first column is 600. The wrapper
-  scrolls sideways on its own when the table is wider than the column.
-- **Steps** `.steps`: an ordered list. The numeral is plain text, 650, `--ink-3`, tabular, in a 24px
-  column; the step text starts 36px in; 14px between steps. No circles. A `title` renders as an `h3`.
-- **Worked example** `.example`: a `--paper` fill, radius 18px, padding 22px 24px 24px, no shadow. The
-  label "Worked example", the title (`--text-lg`), the `given` paragraph, the steps as a compact numbered
-  list with plain numerals, then, over a hairline, the result starting with "Result." in 650.
-- **Note** `.callout--note`: a `--paper` fill, radius 14px, padding 16px 20px 18px, the word "Note" as a
-  label. No stripe.
-- **Diagram** `.diagram`: the SVG at full column width, no frame; the caption under it as a label.
+- **Item head:** the `h1`, then the meta line 10px under it ("Reading • 7 min", 15px `--ink-3`, no
+  icon), then 32px.
+- **"What you'll learn"** `.learn`: no box. A 1px `--ink` rule above and a `--line` hairline below, 18px
+  and 22px of padding, the heading in 15px 650 `--ink`, and the lines with a small ink check mark (11 by
+  6 px, 1.75px stroke) in the margin, 8px apart. 32px below.
+- **Paragraphs:** `--text-md`, 18px apart. **`h2`:** 52px above, 12px below. **`h3`:** 40px above, 14px
+  below. More space above a heading than below it, always.
+- **Table** `.table`: no outer border and no fills. The head row is 13px 650 `--ink-2` over a 1px
+  `--ink` rule; rows are parted by hairlines; cells are padded 12px 16px 12px 0, tabular numerals; the
+  first column is 600. The wrapper scrolls sideways on its own when the table is wider than the column.
+- **Steps** `.steps`: an ordered list. The numeral is 19px, weight 300, `--ink-3`, tabular; the step
+  text starts 40px in; steps are parted by a `--line` hairline with 16px on each side. No circles. A
+  `title` renders as an `h3`.
+- **Worked example** `.example`: a `--paper` fill, radius 18px, padding 22px 24px 24px, no shadow. One
+  heading (`--text-lg`) that starts with the run-in "Worked example." in `--ink-3`, the `given`
+  paragraph, the steps as a compact numbered list with light numerals, then, over a hairline, the
+  result starting with "Result." in 650.
+- **Note** `.callout--note`: a `--paper` fill, radius 14px, padding 16px 20px 18px, the word "Note" in
+  13px 650 `--ink-2`. No stripe.
+- **Diagram** `.diagram`: the SVG at full column width, no frame; the caption under it as a meta line.
 - **Key points** `.summary`: an `h2` "Key points", then the lines with a 5px `--ink-3` dot, 10px apart.
 
 ### 7.9 The safety callout `.callout--safety`
@@ -422,14 +505,15 @@ object on any screen, which is why it needs nothing else to be seen.
 
 ### 7.10 The practice quiz `.quiz`
 
-- Head: the label "Practice quiz • 3 questions", the `h1`, and the line "Practice. Check your answers,
-  read the feedback, and try again if you want." in `--ink-2`.
+- Head: the `h1`, the meta line "Practice quiz • 3 questions" under it, and the line "Practice. Check
+  your answers, read the feedback, and try again if you want." in `--ink-2`.
 - Each question is a `fieldset` with **no card**: a `--line` hairline above it and 32px of space on each
-  side of the line. "Question 1 of 3" as a label, the stem in 20px 650 (-0.012em), then the options,
-  8px apart.
+  side of the line. "Question 1 of 3" in 15px `--ink-3` (the group's legend), the stem in 20px 650
+  (-0.012em, balanced), then the options, 8px apart.
 - **Option row** `.option`: min-height 54px, padding 14px 16px, radius 14px, `--surface`, an inset 1px
-  `--line` ring, a 22px radio (1.5px `--control-line`) then 14px then the text. Selected: an inset 2px
-  `--accent` ring and the radio filled `--accent` with a white check. The whole row is the label.
+  `--line` ring, a 22px radio (1.5px `--control-line`) then 14px then the text. Hover: the ring
+  darkens to `--control-line`. Selected: an inset 2px `--accent` ring, an `--accent-soft` fill and the
+  radio filled `--accent` with a white check. The whole row is the label.
 - **True or false:** two option rows, side by side from 480 px.
 - **Put in order:** today's behaviour restyled. The chosen order is a list of `--paper` rows (radius
   14px, plain numeral, a quiet "Remove"), with an empty row ("Tap the next step below", inset
@@ -438,7 +522,7 @@ object on any screen, which is why it needs nothing else to be seen.
   radio; the feedback box (`--pass-bg`, radius 14px, Phosphor `CheckCircle` fill) starts with "Correct."
   in 650. A wrong choice gets the same in `--caution` with Phosphor `Info` fill and "Not quite." Colour
   never carries the result alone.
-- The score line "You scored 2 out of 3." is `--text-xl`.
+- The score line "You scored 2 out of 3." is 24px 700.
 - What is revealed, and when, is exactly what `Quiz.tsx` does today. The redesign restyles it only.
 
 ### 7.11 The test runner `.test`
@@ -446,24 +530,59 @@ object on any screen, which is why it needs nothing else to be seen.
 A different component from the quiz, with no feedback styles in its stylesheet at all. The whole screen
 is on `--surface`.
 
-- **Before:** a quiet back link, the label "Test • 3 questions", the `h1`, then a `--paper` card with
-  three plain lines (5px dots) and the primary "Start the pre-test".
+- **Before:** a quiet back link, the `h1`, the meta line "Test • 3 questions" under it, then a
+  `--paper` card with three plain lines (5px dots) and the primary "Start the pre-test".
 - **Sitting:** test mode chrome. Every question on one page, as today, each parted by a hairline like
   the quiz, with the same option rows. No rationale, no correct or wrong state, no colour change after
   choosing beyond the selected state.
 - **Foot:** the next-item bar's shape: "2 of 3 answered" on the left (15px `--ink-2`), the primary
   "Submit" capsule on the right, disabled until every question is answered.
-- **After submit:** the label "Test • Done", the `h1` "Pre-test recorded", a `--paper` card with the
-  score line the app shows today and one primary button. No per-item review.
+- **After submit:** the `h1` "Pre-test recorded", the meta line "Test • Done", the score line the app
+  shows today, one sentence saying what opened, then the module's scale at its large size with the
+  test's own tick landing (section 5) and "1 of 11 items done" under it, then one primary button. No
+  card, no per-item review, and nothing that reads as a reward for the score: the tick marks that the
+  test was taken, whatever the score was.
+- The first question of a sitting has no rule above it; the test bar is its top edge.
 - "Leave" opens a dialog (`--surface`, radius 22px, `--shadow-3`, centred, enters at `scale(0.96)` and
   opacity 0 over `--dur-fade`): "Leave the test? Your answers so far will not be saved." Buttons "Keep
   going" (primary) and "Leave" (secondary).
 
-### 7.12 Progress bars `.progress`
+### 7.12 The scale `.scale`
 
-A 4px track in `--fill-strong`, pill radius, the fill in `--ink`. At 100 percent the fill is `--pass`.
-`role="progressbar"` with `aria-valuenow`, `aria-valuemax` and an `aria-label`, always next to the same
-fact in words. Thin on purpose: the words carry the number, the bar carries the feeling.
+Progress is drawn as a scale: **one tick for every item that counts**, in outline order, like the scale
+on a meter face. There is no continuous bar anywhere in the app (R43).
+
+| Tick | Small `.scale` | Large `.scale--lg` | Colour |
+|---|---|---|---|
+| To do | 2px by 6px | 3px by 9px | `--control-line` |
+| Done | 2px by 14px | 3px by 22px | `--ink` |
+| Current (the first item not done) | 2px by 14px | 3px by 22px | `--accent` |
+| Every tick of a finished module | full height | full height | `--pass` |
+
+- Ticks stand on a common foot (`align-items: flex-end`), 4px apart (6px large). The first tick of each
+  section after the first has 6px more (10px large) before it, so the scale is also a small map of the
+  module's sections.
+- **State is carried by height as well as colour**, so it survives greyscale, a cheap screen in
+  sunlight and colour blindness. To-do ticks pass 3 to 1 against both grounds.
+- Ticks may shrink below 2px on a very narrow row (`flex: 0 1 2px`, `min-width: 1px`); they never wrap.
+  A module has at most about 40 items; 40 small ticks need 236px.
+- **Words always go with it**: "7 of 11 items done", and where there is room "about 27 min left". Where
+  the words carry the number in a link's own text (a module row) the scale is `aria-hidden`. Where it
+  stands alone (the lead card, the module head, the outline, the recorded test) it is
+  `role="progressbar"` with `aria-valuemin="0"`, `aria-valuenow`, `aria-valuemax` and an `aria-label`.
+- It appears in five places: the Home lead card (large), each module row on Home (small), the module
+  page head (large), the outline head (small), and the screen after a test is recorded (large).
+- Bench tasks have no tick, because they do not count (R18).
+- **The exploit family applies.** A tick says only whether an item is done. It never shows a score, a
+  right or wrong answer, or which items were hard. A tick for a test is the same tick as any other.
+- The lesson rewrite changes item counts, so a module's scale changes length when its module is
+  rewritten. It is derived from `moduleOutline` (`data.md`), never authored.
+
+The scale needs nothing new from `src/lib/course.ts` (`data.md` section 4). The ticks are the items of
+`moduleOutline` whose `counts` is true, grouped by section; a tick is long when `itemState` says
+`done`; the blue tick is the first that is not. One small pure helper in the engine, with tests, turns
+an outline and its facts into `{ sizes, done, current }` so no screen counts ticks for itself. No new
+stored data.
 
 ### 7.13 The frame around a simulation `.lab-frame`
 
@@ -475,7 +594,7 @@ fact in words. Thin on purpose: the words carry the number, the bar carries the 
 - **Full screen** is a class on the same mounted frame (`position: fixed; inset: 0; z-index: 50;
   radius 0`), never a route change, so the simulation's state is not lost. The button becomes "Exit full
   screen"; `Escape` exits.
-- In the player the frame is up to 1040px wide; the title and brief above it stay at 680px.
+- In the player the frame is up to 1040px wide; the title and brief above it stay at `--measure` (576px).
 - Under the frame, one label: "Your work in this lab is saved on this device."
 - **No WebGL** (and a lost context, and a chunk that fails to load): the lab's own fallback renders
   inside the same frame (`SimpleView`, `FlatMeter`), with the lab's own notice. The frame does not
@@ -543,6 +662,13 @@ browser check confirms the meter panels and one Service Mode scenario look exact
 - A coloured stripe down the side of a card or callout
 - A 1px border around a card; a card inside a card; a bordered and shadowed box around every block
 - Numbered circles; an underline bar or pill under the current tab
+- A small label, kicker or eyebrow above a heading (the meta line goes under the title)
+- A continuous progress bar, a progress ring, a percentage; progress is the scale and its words
+- An icon chosen to decorate a row (one per module, one per lab); only state icons sit in a row
+- A phone column stretched across a desktop: the index screens split from 1024 px
+- A second authored animation; an entrance animation on a page, a section or a list; anything driven by
+  scroll or by the cursor's position; a custom cursor
+- A display typeface for labels, buttons or data; monospace used for anything but a measurement
 - Blue or coloured primary buttons; square or lightly rounded buttons
 - Dark mode rules outside the two scopes; `prefers-color-scheme` queries
 - Uppercase labels, wide letter-spacing, condensed display type
@@ -560,8 +686,11 @@ browser check confirms the meter panels and one Service Mode scenario look exact
 
 Carried over from `docs/DESIGN.md` section 9 and extended. Not negotiable.
 
-- WCAG AA for all text: 4.5:1 for text, 3:1 for large text and for the ring of a control. Every pair in
-  section 2 was measured.
+- WCAG 2.2 AA for all text: 4.5:1 for text, 3:1 for large text, for the ring of a control and for the
+  ticks of the scale. Every pair is **computed by the mockup build script** from the token values and
+  printed in `mockups/components.html`; the build prints FAIL for any pair under its floor. The lowest
+  text pair is `--ink-3` on a pressed row at 4.94 to 1; the lowest non-text pair is `--control-line` on
+  `--paper` at 3.23 to 1. Changing a token means rebuilding and reading that table again.
 - A visible focus ring on every interactive element (section 6), never removed.
 - Touch targets 44px minimum.
 - Meaning never rests on colour alone: done has a check, locked has a lock and words, correct and "not
@@ -571,8 +700,9 @@ Carried over from `docs/DESIGN.md` section 9 and extended. Not negotiable.
 - The drawer and dialogs trap focus, close on `Escape`, and return focus to what opened them.
 - When the item changes in the player, focus moves to the new item's `h1` and the page scrolls to the
   top.
-- `prefers-reduced-motion`, `prefers-reduced-transparency` and `prefers-contrast` are each honoured
-  (sections 5 and 6).
+- `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast` and `forced-colors` are
+  each honoured (sections 5 and 6).
+- A link inside prose is underlined; colour alone never marks a link or a state.
 - Text can be zoomed to 200 percent without loss: sizes in `rem`, no fixed-height text containers.
 - The reading column works at 320 px wide with no sideways scroll except inside a table wrapper.
 
@@ -595,3 +725,83 @@ replaces `docs/DESIGN.md`, with only these edits:
   about 19 degrees of hue from `--danger`; the rule that copper appears only as copper on the board
   stays.
 - The "Not canonized" note about `.win--danger` is carried over unchanged.
+
+---
+
+## 14. The review a designer would give it
+
+Every phase review in `plan.md` that touches a screen runs this list against the running app at 390 px
+and 1280 px, and writes the result into Handover notes. A screen that fails a line is not done. It is
+the list a professional reviewer works through, in the order they would.
+
+**First ten seconds**
+
+- [ ] The screen says what it is and what to do next without scrolling, at both widths.
+- [ ] There is exactly one primary button, and it is the next sensible action.
+- [ ] Nothing sits above a title. Every meta line is under the thing it describes.
+- [ ] At 1280 px the index screens are split in two and the statement stays in view while the index
+      scrolls. Nothing looks like a phone screen stretched wide.
+
+**Hierarchy and type**
+
+- [ ] Title, heading, body and meta can be told apart at arm's length without reading them.
+- [ ] Only the sizes in section 3 appear. No size, weight or grey was invented for one screen.
+- [ ] Lesson prose is at most about 75 characters wide; headings are balanced; no line ends in one
+      orphaned word where `text-wrap` could prevent it.
+- [ ] Numbers that change or line up are tabular.
+
+**Consistency**
+
+- [ ] The same thing looks the same everywhere: an item row in the outline and on the module page, the
+      scale in all five places, a button in a lesson and inside a lab frame.
+- [ ] White is used only where the student acts or reads; lists sit on the paper.
+- [ ] Blue appears only on links, a selected answer, the focus ring and the "you are here" marks.
+- [ ] Red appears only on a safety hazard. Not on an error, a wrong answer or a lock.
+
+**States**
+
+- [ ] Every control was seen in each state it has: rest, hover, pressed, focused, selected, disabled.
+- [ ] Every screen was seen in each state its spec lists, including first run, complete and locked.
+- [ ] A locked thing says why it is locked and what opens it.
+- [ ] Long content was tried: the longest module title ("Television, Control Boards, Sensors and
+      Actuators"), a three-line item title, a module with the most items.
+
+**Accessibility**
+
+- [ ] `mockups/components.html` is rebuilt and every pair passes; no colour in the app is outside the
+      tokens.
+- [ ] Everything works by keyboard alone, in a sensible order, with the focus ring always visible.
+- [ ] Every target is at least 44 by 44 px.
+- [ ] No state is carried by colour alone (ticks differ in height, rows in weight and icon, answers in
+      words).
+- [ ] The page still works at 200 percent text size and at 320 px wide, with no sideways scroll outside
+      a table wrapper.
+- [ ] Reduced motion, reduced transparency, more contrast and forced colours were each switched on once.
+
+**Motion and feel**
+
+- [ ] Every press is answered within 140ms. Nothing animates on arrival except the one landing tick.
+- [ ] The landing tick plays only for the item just finished, and only once.
+- [ ] Scrolling is smooth on the oldest phone available with the translucent bars; if not, the bars are
+      made solid.
+
+**The surfaces nobody draws**
+
+- [ ] Selected text, the text caret, placeholder text, a link inside prose and the outline's scrollbar
+      all match section 6.
+
+**The research instrument**
+
+- [ ] Nothing a student can see before answering names an answer, and no new list follows an answer's
+      order (`CLAUDE.md`, the exploit family). The scale shows done or not done and nothing else.
+- [ ] The test shows no feedback, and nothing on the recorded screen rewards the score.
+
+What a reviewer will still question, and the answer:
+
+- **"Cream is a default."** The warm ground was chosen by the teacher from three themes (A1). It is kept
+  honest by having exactly one white surface per index screen and no second tint.
+- **"Translucent bars are decoration."** Content scrolls under all five, which is the one job that
+  material has. They fall back to solid on four conditions (section 6).
+- **"One typeface is plain."** Deliberate for a tool (R10). The character comes from the light large
+  numerals, the ink rules and the scale. A second family was considered in the third pass and not
+  added: it would need a new bundled font, and the question was not put to the teacher.

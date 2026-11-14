@@ -9,7 +9,7 @@ mocked screens. Shared states (consent gate, offline, update prompt) are in `she
 **Layout.** `h1` "Your progress". Then, in order:
 
 1. A card with the student code in `--font-mono` and the consent answer as recorded.
-2. **Modules**: one row per module with the bar and "d of t items done", the pre-test and post-test
+2. **Modules**: an index with one numbered row per module, its scale and "d of t items done", the pre-test and post-test
    state ("Done" or "Not taken"), all from `moduleProgress`. Whatever score or gain figures the screen
    shows today stay, computed by the same functions.
 3. **Your data file**: today's export section unchanged in behaviour (file name `epas-<code>.json`, the

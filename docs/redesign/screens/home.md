@@ -8,13 +8,18 @@ Answer "what do I do now?" in one glance, then show the whole course and how far
 
 ## Layout
 
-1. Page head: the label "Grade 12 • Electronics Products Assembly and Servicing" and the `h1`.
-2. **Lead card** (`.card.lead`): the label "Week n • Module n", the module title, a thin progress bar
-   with "d of t items done • about m min left" under it, then, above a hairline, the "Up next" label
-   (type and size) and title on the left and the screen's one primary button on the right.
-3. **All modules**: one grouped list (`.group`) of nine rows in course order, one column at every
-   width. Each row: the module icon drawn plainly, "Module n • Week n", the title, and either a thin
-   bar with "d of t items done", "Not started", or "Complete"; then a chevron.
+A statement beside an index (`design-system.md` section 4 and 7.6). One column below 1024 px, two
+columns from 1024 px with the left one sticky.
+
+1. **Statement** (left): the `h1` in the display size, then one quiet line under it: "Grade 12
+   Electronics Products Assembly and Servicing." Nothing sits above the `h1`.
+2. **Lead card** (left, under the statement): the module title, "Module n • Week n" under it, the scale
+   at its large size, "d of t items done • about m min left", then, above a hairline, the next item's
+   title with "Next • type • size" under it and the screen's one primary button with a forward arrow.
+3. **Modules** (right): an index headed "Modules" with "n of 9 started" at the right. Nine numbered
+   rows in course order: the module number large and light, the title, a meta line ("Week n • d of t
+   items done", "Week n • t items • Not started" or "Week n • Complete"), and the module's scale at its
+   small size. No icon per module. A chevron at the right.
 
 ## Data it reads
 
@@ -30,9 +35,9 @@ the same engine, and the store facts those need (`hasTaken`, `completedOutcomes`
 | Current module's next item is locked | The Next box names the pre-test; primary "Take the pre-test" |
 | Between modules (one complete, next not started) | Continue card for the next module: "Not started", primary "Start" |
 | Everything complete | `h1` "Course complete". The card says "All 9 modules complete" with a green check; primary "Evaluate the app" to `/evaluate` if the survey is unanswered, otherwise "See your progress" |
-| Module row: not started | "Not started", no bar |
-| Module row: in progress | bar and "d of t items done" |
-| Module row: complete | "Complete" in `--pass` with a check, bar full in `--pass` |
+| Module row: not started | "t items • Not started"; every tick short |
+| Module row: in progress | "d of t items done"; done ticks long, the next item's tick blue |
+| Module row: complete | "Complete" with a check in `--pass`; every tick long and `--pass` |
 | Consent not yet given | Never reached; the shell redirects |
 | Offline | Identical |
 
@@ -48,7 +53,9 @@ There is no "unreviewed" state (R6).
 
 - [ ] `continueTarget` has engine tests for all five page states above, written before the screen.
 - [ ] Exactly one `.btn--primary` in the DOM in every state.
-- [ ] Progress words and `aria-valuenow` agree with the bar in every row.
+- [ ] The number of ticks in every scale equals that module's counted items, and the long ticks equal
+      the items done. The lead card's `aria-valuenow` agrees with its words.
+- [ ] At 1280 px the statement and lead card stay in view while the nine rows scroll.
 - [ ] `src/routes/ModuleMap.tsx`, `src/ui/board/ToolBoard.tsx` and the board CSS are deleted, and nothing
       imports them.
 - [ ] Browser, `epas-dev`: fresh data shows "Start your course" and Start opens the Module 1 pre-test

@@ -2,7 +2,45 @@
 
 Written 2026-11-13 by the planner (Fable 5.2), for Opus 5.5 and Sonnet 5.5 to build after 2026-11-16.
 
-## Kickoff prompt (paste this into every build session, with the task id filled in)
+## How to run it: one session per phase
+
+The teacher starts **eight sessions, one per phase (0 to 7)**, not one per task. Each is an Opus session
+opened in the main checkout (not a worktree) with the phase prompt below. That session coordinates: it
+hands every task to a fresh subagent using the task prompt further down, checks the result, and stops at
+the end of the phase. A task still gets a clean context and the model it is marked with, and a safety
+read is still done by something that did not write the module.
+
+If a session is cut off (a usage limit, a closed window), start a new one with the same phase prompt. The
+ticks in this file say where it stopped.
+
+```
+You are running one phase of the EPAS redesign as its coordinator. Phase: <PHASE NUMBER, for example 2>
+
+Read CLAUDE.md, then docs/redesign/plan.md: the rules at the top, every task of your phase, and
+"Handover notes". If you are not Opus, or docs/redesign/plan.md is missing, stop and say so.
+
+Do the phase's unticked tasks in order, one at a time:
+1. Give each task to a fresh subagent. Its prompt is the task kickoff prompt from plan.md with the task
+   id filled in. Use the model the task is marked with (Sonnet or Opus).
+2. Never run two tasks at once. They share one checkout.
+3. A subagent's report is not proof. Before the next task, read its diff, run npm test and npx tsc -b
+   yourself, and confirm the task is committed on redesign/coursera and ticked in plan.md.
+4. If a task fails your check, send it back to a fresh subagent with exactly what you found. Do not
+   patch it yourself beyond a one-line slip.
+5. If a subagent could not reach the browser, do that task's browser check yourself with epas-dev at
+   390 px and 1280 px, and write what you saw into Handover notes.
+6. A safety read (6.1s to 6.9s) and a phase review always go to a fresh Opus subagent that did not
+   write what it reads. Never skip or shorten one.
+7. Do not check in with the teacher during the phase. Decide, and record the decision in Handover
+   notes. The one exception: if CLAUDE.md and the plan disagree, CLAUDE.md wins, and you stop.
+8. Stop when the phase's review task is ticked. Do not start the next phase. Never push. Never commit
+   to master; only task 7.3 merges, locally.
+
+Finish with a short report: the tasks done, what each check showed, what was sent back and why, and
+anything the teacher must know.
+```
+
+## Task kickoff prompt (the coordinator gives this to each subagent, with the task id filled in)
 
 ```
 You are building one task of the EPAS redesign. Task: <TASK ID, for example 2.2>
@@ -13,7 +51,7 @@ at the top, your task, and "Handover notes"), then every file your task lists un
 Rules:
 1. Work on the branch redesign/coursera. If it does not exist, the task is 0.1. Never commit to master.
    Never push anything.
-2. One task per session. Do not start the next one.
+2. Do this one task only. Do not start the next one.
 3. If your task is marked Opus and you are not Opus, stop and say so.
 4. Write the tests your task lists first and watch them fail. Mutation-check every guard: put the
    defect in, see the test fail, take it out.
@@ -51,7 +89,12 @@ Rules:
   3. A guard that passes against the defect it was written for. Mutation-check.
 - **Theme.** There is one theme, Warm Paper, defined in `design-system.md`. Read its section 1 before
   styling anything: the look depends on what is left out, and its section 11 lists what must not creep
-  back in (tinted tiles, bordered cards, side stripes, numbered circles, a coloured primary button).
+  back in (tinted tiles, bordered cards, side stripes, numbered circles, a coloured primary button, a
+  label above a title, a progress bar, an icon per row).
+- **The design review.** Every phase review that touches a screen runs the checklist in
+  `design-system.md` section 14 against the running app at 390 px and 1280 px and writes the result
+  into Handover notes. `mockups/components.html` shows every component in each state with its measured
+  contrast; a builder who changes a token rebuilds the mockups and reads that table again.
 
 Specs: `product.md`, `lessons.md`, `design-system.md`, `data.md`, `screens/*.md`, `decisions.md`.
 Reference CSS: `mockups/_src/shared.css`. Mockups: `mockups/*.html`.
@@ -133,7 +176,7 @@ The app turns light. Screens are still the old screens, wearing the new tokens.
 ### [ ] 1.2 Base components · Sonnet
 
 - **Read:** `design-system.md` section 7, `inventory.md`.
-- **Do:** add `.btn`, `.card`, `.chip`, `.progress`, the callouts and the reading styles from
+- **Do:** add `.btn`, `.card`, `.chip`, `.scale`, the index (`.index-block`, `.index-row`), the callouts and the reading styles from
   `shared.css`. Restyle the legacy classes in place (7.14) so simulations match with no edit. Add
   `src/ui/kit/` with `Button`, `ButtonLink`, `Card`, `ProgressBar`, `Chip`, `Callout` and an
   `itemIcon(kind)` map. Keep `src/ui/board/Plate.tsx` (find) and `Tape.tsx` (find) exporting what they
@@ -500,3 +543,15 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   test removed, so it is not caused by 0.1. `npm test` therefore shows 1 failure out of 682. Not fixed
   here (out of scope); a later task may give that test a longer timeout. `npx tsc -b` is clean.
 - 0.1 had no browser check.
+- 2026-11-13, planner, after 0.1: **a third design pass** (R40 to R47), made at the teacher's request
+  while the branch was at 0.1. It changed only files under `docs/redesign/`: `design-system.md`
+  (sections 1, 3 to 7, 11, 12 and a new section 14), `mockups/` (all pages rebuilt, plus a new
+  `components.html`), the Home, module, Labs, test and Progress specs, `decisions.md` and this file.
+  What changed for a builder: no label sits above a title; Home, the module page and Labs split into
+  two columns from 1024 px; every progress bar is now the tick scale (`.scale`, `design-system.md`
+  7.12); module rows are numbered and carry no icon; the reading column is 576px. The mockups as the
+  teacher first approved them are in commit `bfb48e0`.
+- The planner does not commit. **If `git status` shows changes under `docs/redesign/` that your task
+  did not make, commit them first, on their own, as "plan: third design pass", before you start.** Do
+  not fold them into a task's commit. The teacher approved this pass on 2026-11-13 (A10 in
+  `decisions.md`), so no phase waits on it.
