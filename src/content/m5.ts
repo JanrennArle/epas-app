@@ -5,7 +5,6 @@ export const m5: Module = {
   week: 'Week 6',
   title: 'CCTV Systems',
   tint: 'm5',
-  teacherReviewed: false,
   competencies: [
     'Demonstrate the procedure in CCTV system installation.',
     'Perform CCTV system servicing.',

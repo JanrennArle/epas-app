@@ -58,7 +58,6 @@ export const tv: Appliance = {
   id: 'tv',
   name: 'Television',
   moduleId: 'm9',
-  teacherReviewed: false,
   fallbackActivity: 'tv-boards',
   camera: { position: [-40, 30, -70], target: [0, 20, 0] },
   parts: [

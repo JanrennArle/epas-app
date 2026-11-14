@@ -99,15 +99,24 @@ describe('every authored activity is internally consistent', () => {
 describe('module content resolves against the registries', () => {
   const modules = allModules()
 
+  // Both shapes: an 'interactive' block in a legacy lesson, and a 'lab' item
+  // in the new `items` list. Reading only `lessons` would let a lab moved into
+  // `items` carry an unresolved simId past this guard.
+  type Embedded = { simId: string; config?: Record<string, unknown> }
   const interactives = modules.flatMap(m =>
-    m.outcomes.flatMap(o =>
-      o.lessons.flatMap(l =>
-        l.blocks
-          .filter(b => b.kind === 'interactive')
-          .map(b => ({ module: m.id, outcome: o.id, block: b as Extract<typeof b, { kind: 'interactive' }> })))))
+    m.outcomes.flatMap(o => {
+      const legacy: Embedded[] = (o.lessons ?? []).flatMap(l =>
+        l.blocks.flatMap(b => (b.kind === 'interactive' ? [b] : [])))
+      const labs: Embedded[] = (o.items ?? []).flatMap(i => (i.kind === 'lab' ? [i] : []))
+      return [...legacy, ...labs].map(block => ({ module: m.id, outcome: o.id, block }))
+    }))
 
   it('registers at least one module', () => {
     expect(modules.length).toBeGreaterThan(0)
+  })
+
+  it('finds the embedded labs, so the checks below are not vacuous', () => {
+    expect(interactives.length).toBeGreaterThan(0)
   })
 
   it('resolves every embedded simulation id', () => {

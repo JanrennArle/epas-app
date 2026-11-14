@@ -1,27 +1,70 @@
 export type Block =
   | { kind: 'text'; md: string }
+  /** Unused today, kept. */
   | { kind: 'figure'; src: string; alt: string; caption?: string }
   | { kind: 'safety'; md: string }
   | { kind: 'note'; md: string }
   | { kind: 'table'; headers: string[]; rows: string[][] }
-  | { kind: 'steps'; items: string[] }
+  | { kind: 'steps'; title?: string; items: string[] }
+  /** Legacy lessons only. A `ReadingItem` never holds one; a lab is a `LabItem`. */
   | { kind: 'interactive'; simId: string; config?: Record<string, unknown> }
+  /** An h2 inside a reading. */
+  | { kind: 'heading'; text: string }
+  | { kind: 'example'; title: string; given: string; steps: string[]; result: string }
+  | { kind: 'diagram'; diagramId: string; alt: string; caption?: string }
+  | { kind: 'terms'; items: { term: string; meaning: string }[] }
 
 export type QuizItem =
   | { kind: 'mcq'; id: string; competency: string; stem: string; options: string[]; answer: number; rationale: string[] }
   | { kind: 'truefalse'; id: string; competency: string; stem: string; answer: boolean; rationale: string }
   | { kind: 'order'; id: string; competency: string; stem: string; steps: string[] }
 
+/** The legacy lesson shape. Deleted with `lessons` once every module is rewritten into `items`. */
 export interface Lesson {
   id: string
   title: string
   blocks: Block[]
 }
 
-export interface LearningOutcome {
+export interface ReadingItem {
+  kind: 'reading'
+  /** Unique within the outcome: 'r1', 'r2'. */
   id: string
   title: string
-  lessons: Lesson[]
+  /** "What you'll learn", 2 to 4 lines. */
+  learn: string[]
+  /** Never contains an 'interactive' block. */
+  blocks: Block[]
+  /** "Key points", 3 to 5 lines. */
+  summary: string[]
+  /** An override only; normally computed. */
+  minutes?: number
+}
+
+export interface LabItem {
+  kind: 'lab'
+  /** Unique within the outcome: 'lab1', 'lab2'. */
+  id: string
+  title: string
+  /** Authored, not computed. */
+  minutes: number
+  simId: string
+  config?: Record<string, unknown>
+  brief: string
+}
+
+export type OutcomeItem = ReadingItem | LabItem
+
+export interface LearningOutcome {
+  id: string
+  /** The Budget of Work wording, unchanged. */
+  title: string
+  /** A short student-facing section name. */
+  name?: string
+  /** The legacy shape. Exactly one of `lessons` and `items` is present. */
+  lessons?: Lesson[]
+  /** The new shape. */
+  items?: OutcomeItem[]
   quiz: QuizItem[]
 }
 
@@ -29,9 +72,9 @@ export interface Module {
   id: string
   week: string
   title: string
+  /** Kept: two frozen lab diagrams read the tint tokens. */
   tint: string
   competencies: string[]
-  teacherReviewed: boolean
   outcomes: LearningOutcome[]
 }
 

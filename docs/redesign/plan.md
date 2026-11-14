@@ -210,7 +210,7 @@ The app turns light. Screens are still the old screens, wearing the new tokens.
 
 No screen changes. All Opus: every later phase stands on this.
 
-### [ ] 2.1 Types, and removing `teacherReviewed` · Opus
+### [x] 2.1 Types, and removing `teacherReviewed` · Opus
 
 - **Read:** `data.md` section 2.
 - **Do:** the type changes. Remove `teacherReviewed` from `Module`, the nine modules, the Workbench
@@ -860,3 +860,42 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   1.3 found (lamp handle, fan base) lands with the lab frame instead of stalling on rule 8. The edit is
   the token-read line only; scene geometry, colours and the danger and highlight logic stay untouched.
   1.3 was cut off once by an API usage limit and resumed from its saved transcript; nothing was lost.
+- 2026-11-15, task 2.1 (Opus 5.5): every file was where the plan said. `src/lib/types.ts` now carries
+  the whole of `data.md` section 2: `steps` gains an optional `title`; the `heading`, `example`,
+  `diagram` and `terms` blocks; `ReadingItem`, `LabItem`, `OutcomeItem`; `LearningOutcome.name?`,
+  `lessons?` and `items?`; `Module.teacherReviewed` removed. `teacherReviewed` is gone from the nine
+  modules, the `Appliance` type in `src/lib/workbench.ts`, the five appliance files and the
+  `tests/workbench.test.ts` fixture, and both "Not yet reviewed" warnings are deleted (with the
+  `Warning` import in `ModuleOverview.tsx`; `Workbench.tsx` still uses it for its safety callouts).
+  `grep -rn teacherReviewed src tests` is empty.
+- 2.1, **two files outside the plan's list had to change**, because `lessons` became optional and
+  `noUncheckedIndexedAccess`/strict made `outcome.lessons.map` a type error: `src/routes/LessonReader.tsx`
+  (`(outcome.lessons ?? []).map`, one line; Phase 4 replaces the reader) and `tests/activities.test.ts`.
+  In the latter I did not just add `?? []`: the "module content resolves against the registries" block
+  now collects both legacy `interactive` blocks **and** `lab` items from `items`, so a lab moved into
+  the new shape in Phase 6 keeps its `simId`, `activity` and `scenario` checked. It also gained a test
+  that the collected list is not empty. Mutation checks: a lab item in m1 lo1 with `simId: 'no-such-sim'`
+  and `activity: 'no-such-activity'` failed both resolve tests (restored from a copy; `git diff` of m1
+  afterwards showed only the `teacherReviewed` line); dropping the legacy branch from the collector
+  failed the new non-empty test. The `tsc` check itself: with the field removed from `Module` first,
+  `npx tsc -b` failed on all nine modules, `ModuleOverview.tsx`, `LessonReader.tsx` and
+  `activities.test.ts`, then went clean as each was fixed.
+- 2.1, decision: **`ItemKind` was not added to `types.ts`.** 1.2's note expected it here, but `data.md`
+  puts `ItemKind` in section 3, exported from `src/lib/course.ts`, so 2.2 adds it there and
+  `src/ui/kit/itemIcon` can switch its local type to it then.
+- 2.1, **documents now describe a field that no longer exists**: `docs/superpowers/plans/STATUS.md`
+  (lines 39, 56, 73), `CARRY-FORWARD.md` (lines 38 and 108; both entries are resolved by R6, mark them
+  rather than delete) and `docs/RESEARCH-CONTEXT.md` line 239 (item 7, "Content review status", which
+  tells the paper's reader every module shows the banner). 7.2 names the first two; **7.2 should also
+  rewrite `RESEARCH-CONTEXT.md` item 7**, since R6 changes what the method section can say. Not edited
+  here (no code task edits documents). Not a CLAUDE.md conflict: CLAUDE.md never mentions the flag.
+- 2.1, browser check (epas-dev, light scheme). **390 px:** `/m/m1` has no callout and no "reviewed" text;
+  the week label, title, competencies card, test and task plates and the outcome list sit as before;
+  `scrollWidth === 390`. `/labs/workbench`: switched through all five appliances, each with a canvas,
+  no `.callout--caution` and no "reviewed" text; the lab's children are now the appliance chips, the
+  mode row and the workbench, nothing else moved; `scrollWidth === 390`. **1280 px:** the same on `/m/m1`;
+  the Workbench television in 3D and in the simple view, where the power supply board's red Safety
+  callout is still there; `/m/m1/lo/lo1` and `/m/m4/lo/lo1` still render their lesson section and the
+  quiz's "Check answers". Console: only Vite HMR websocket noise, no app error.
+- 2.1, checks: `npm test` 773 of 773 (772 plus the one added), `npx tsc -b` clean,
+  `tests/content-freeze.test.ts` passes untouched.

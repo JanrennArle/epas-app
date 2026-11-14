@@ -5,7 +5,6 @@ export const m9: Module = {
   week: 'Week 10 to 11',
   title: 'Television, Control Boards, Sensors and Actuators',
   tint: 'm9',
-  teacherReviewed: false,
   competencies: [
     'Discuss television.',
     'Perform the procedure in servicing television.',

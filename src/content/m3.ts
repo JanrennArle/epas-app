@@ -5,7 +5,6 @@ export const m3: Module = {
   week: 'Week 3',
   title: 'Appliances with Electric Motors',
   tint: 'm3',
-  teacherReviewed: false,
   competencies: [
     'Discuss the procedures in servicing appliances with electric motors.',
     'Apply procedures in servicing appliances with electric motors.',

@@ -96,7 +96,6 @@ export interface Appliance {
   id: string
   name: string
   moduleId: string
-  teacherReviewed: boolean
   camera: { position: Vec3; target: Vec3 }
   parts: Part[]
   /** The first step is the safety step and removes nothing. */

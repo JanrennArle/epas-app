@@ -5,7 +5,6 @@ export const m4: Module = {
   week: 'Week 4 to 5',
   title: 'Heating Appliances and Lighting Units',
   tint: 'm4',
-  teacherReviewed: false,
   competencies: [
     'Discuss the procedures in servicing appliances with heating components.',
     'Apply procedure in servicing appliances with heating components.',

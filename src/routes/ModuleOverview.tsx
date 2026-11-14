@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router'
-import { ArrowLeft, CheckCircle, Warning } from '@phosphor-icons/react'
+import { ArrowLeft, CheckCircle } from '@phosphor-icons/react'
 import { getModule } from '../content'
 import { loadState, hasTaken } from '../lib/store'
 import { TASKS } from '../content/tasks'
@@ -35,13 +35,6 @@ export default function ModuleOverview() {
           <Tape as="h1">{m.title}</Tape>
         </div>
       </div>
-
-      {!m.teacherReviewed && (
-        <div role="status" className="callout callout--caution">
-          <strong><Warning weight="bold" aria-hidden />Not yet reviewed</strong>
-          This module has not yet been reviewed by your teacher. Confirm any procedure with them before performing it on real equipment.
-        </div>
-      )}
 
       <Tape as="h2" size="section">Learning competencies</Tape>
       <ul className="sign" style={{ margin: '0 0 22px', listStylePosition: 'inside' }}>

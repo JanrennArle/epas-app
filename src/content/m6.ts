@@ -5,7 +5,6 @@ export const m6: Module = {
   week: 'Week 7',
   title: 'Fire Alarm Principles and Installation',
   tint: 'm6',
-  teacherReviewed: false,
   competencies: [
     'Discuss the principles of fire alarm systems.',
     'Perform the procedure in fire alarm system installation.',

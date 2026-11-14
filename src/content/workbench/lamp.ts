@@ -65,7 +65,6 @@ export const lamp: Appliance = {
   id: 'lamp',
   name: 'Rechargeable lamp',
   moduleId: 'm4',
-  teacherReviewed: false,
   fallbackActivity: 'lighting-parts',
   camera: { position: [24, 16, 30], target: [0, 5, 0] },
   parts: [

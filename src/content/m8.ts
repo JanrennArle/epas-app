@@ -5,7 +5,6 @@ export const m8: Module = {
   week: 'Week 9',
   title: 'Audio Products and Systems',
   tint: 'm8',
-  teacherReviewed: false,
   competencies: [
     'Perform the installation and operation of audio products and systems.',
     'Perform procedure in servicing audio products and systems.',

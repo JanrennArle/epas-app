@@ -32,7 +32,7 @@ export default function LessonReader() {
           <Tape as="h1">{outcome.title}</Tape>
         </div>
 
-        {outcome.lessons.map(l => (
+        {(outcome.lessons ?? []).map(l => (
           <section key={l.id} style={{ marginBottom: 'calc(var(--pitch) * 1.2)' }}>
             <h2 className="label" style={{ fontSize: '1.25rem', color: 'var(--ink)', margin: '0 0 10px' }}>{l.title}</h2>
             <BlockRenderer blocks={l.blocks} moduleId={m.id} />

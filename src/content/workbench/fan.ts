@@ -71,7 +71,6 @@ export const fan: Appliance = {
   id: 'fan',
   name: 'Electric fan',
   moduleId: 'm3',
-  teacherReviewed: false,
   camera: { position: [48, 38, 58], target: [0, 22, 0] },
   parts: [
     {

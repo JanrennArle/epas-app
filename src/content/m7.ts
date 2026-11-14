@@ -5,7 +5,6 @@ export const m7: Module = {
   week: 'Week 8',
   title: 'Fire Alarm Servicing and Audio Introduction',
   tint: 'm7',
-  teacherReviewed: false,
   competencies: [
     'Perform the procedure in fire alarm system servicing.',
     'Discuss audio products and systems.',

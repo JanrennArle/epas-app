@@ -5,7 +5,6 @@ export const m1: Module = {
   week: 'Week 1',
   title: 'Electronic Systems and Component Testing',
   tint: 'm1',
-  teacherReviewed: false,
   competencies: [
     'Explain the overview of Electronic Systems Servicing.',
     'Discuss electronic components identification.',

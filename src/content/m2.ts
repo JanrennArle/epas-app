@@ -5,7 +5,6 @@ export const m2: Module = {
   week: 'Week 2',
   title: 'PCB, Soldering and Power Supplies',
   tint: 'm2',
-  teacherReviewed: false,
   competencies: [
     'Discuss the procedures for PCB designing, including design software and layout transfer techniques.',
     'Discuss soldering and desoldering.',
