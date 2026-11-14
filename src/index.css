@@ -1,44 +1,64 @@
 @import "tailwindcss";
-@import "@fontsource/barlow-condensed/latin-600.css";
-@import "@fontsource/barlow-condensed/latin-700.css";
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource/dotgothic16/latin-400.css";
 
 @theme {
-  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: "Geist Mono Variable", ui-monospace, Consolas, monospace;
   --font-pixel: "DotGothic16", ui-monospace, monospace;
-  --radius-card: 6px;
-  --radius-control: 3px;
+  --radius-card: 18px;
+  --radius-control: 12px;
 }
 
-/* A painted pegboard in daylight: the workshop scene most students are in. */
+/* Warm Paper (docs/redesign/design-system.md): a warm off-white ground, white
+   surfaces, near-black ink, and one calm blue. Light only. */
 :root {
-  --paper: #E3E8E4;
-  --surface: #EEF2EF;
-  --hole: #CBD2CD;
-  --ink: #18201C;
-  --ink-2: #3F4A44;
-  --ink-3: #56615B;
-  --line: #C3CBC6;
-  --paint: #26302B;
-  /* The structural chrome (rack borders and icons, nav underline, focus
-     ring, links, checked controls) reads this instead of --paint, so it can
-     be given its own tone in dark mode without touching the painted-on-board
-     yellow. Equal to --paint here, so light mode is untouched. */
-  --chrome: #26302B;
+  /* Theme (2.1) */
+  --paper: #F5F3EE;
+  --surface: #FFFFFF;
+  --surface-2: #EEEBE5;
+  --surface-3: #E5E2DB;
+  --ink: #1D1C1A;
+  --ink-2: #4A4843;
+  --ink-3: #68645D;
+  --line: #E2DFD8;
+  --hairline: rgba(29, 28, 26, 0.10);
+  --control-line: #8B877F;
+  --fill: rgba(29, 28, 26, 0.05);
+  --fill-strong: rgba(29, 28, 26, 0.08);
+  --accent: #0066CC;
+  --accent-strong: #004F9F;
+  --accent-soft: #EAF1F9;
+  --primary-bg: #1D1C1A;
+  --primary-bg-hover: #3A3835;
+  --primary-ink: #FFFFFF;
+  --bar: rgba(245, 243, 238, 0.82);
+  --bar-surface: rgba(255, 255, 255, 0.84);
+
+  /* Fixed semantic tokens (2.2). Red is for safety hazards only. */
+  --danger: #B3372A;
+  --danger-bg: #FBEEEB;
+  --pass: #186A3F;
+  --pass-bg: #E9F4EC;
+  --caution: #8A500A;
+  --caution-bg: #FAF0DD;
+  --focus: var(--accent);
+  --scrim: rgba(29, 28, 26, 0.32);
+  /* The 3D part in play (Workbench, multimeter). Not a button colour any more. */
   --plate: #F2C230;
   --plate-ink: #141816;
-  --tape: #0E1110;
-  --tape-ink: #F2F3EE;
-  --steel-hi: #56615B;
-  --danger: #B3372A;
-  --pass: #186A3F;
-  --caution: #8A500A;
-  --lamp: rgba(255, 244, 214, 0.55);
-  --shade: rgba(12, 16, 14, 0.10);
+
+  /* Legacy names the simulations read (2.3). Their insides are not edited. */
+  --paint: var(--ink);
+  --chrome: var(--accent);
+  --hole: var(--line);
+  --shade: rgba(29, 28, 26, 0.10);
+  --lamp: transparent;
+  --tape: var(--ink);
+  --tape-ink: var(--surface);
+  --steel-hi: var(--ink-3);
   --pitch: 24px;
 
   /* Kept because lab diagrams in src/content/activities (frozen) fill parts
@@ -53,72 +73,102 @@
   --m8: #E9F3D8;
   --m9: #DAF0F5;
 
+  /* Type (3). Fixed per breakpoint, never fluid. */
+  --text-2xs: 0.75rem;     --text-2xs-lh: 1rem;
+  --text-xs: 0.8125rem;    --text-xs-lh: 1.125rem;
+  --text-sm: 0.9375rem;    --text-sm-lh: 1.375rem;
+  --text-md: 1.0625rem;    --text-md-lh: 1.625rem;
+  --text-lg: 1.1875rem;    --text-lg-lh: 1.625rem;
+  --text-xl: 1.375rem;     --text-xl-lh: 1.75rem;
+  --text-2xl: 1.875rem;    --text-2xl-lh: 2.25rem;
+  --text-display: 2.25rem; --text-display-lh: 2.5rem;
+
+  /* Space (4): multiples of 4. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 44px;
+  --space-10: 48px;
+  --space-11: 64px;
+  --gutter: 20px;
+  --topbar-h: 52px;
+  --measure: 36rem;
+
+  /* Shape and elevation (4) */
+  --radius-pill: 999px;
+  --radius-option: 14px;
+  --radius-lead: 22px;
+  --radius-row: 10px;
+  --shadow-1: 0 1px 2px rgba(29, 28, 26, 0.04), 0 2px 12px rgba(29, 28, 26, 0.04);
+  --shadow-2: 0 2px 6px rgba(29, 28, 26, 0.05), 0 8px 24px rgba(29, 28, 26, 0.07);
+  --shadow-3: 0 8px 20px rgba(29, 28, 26, 0.08), 0 24px 60px rgba(29, 28, 26, 0.16);
+
+  /* Motion (5) */
+  --dur-press: 140ms;
+  --dur-fade: 200ms;
+  --dur-drawer-in: 320ms;
+  --dur-drawer-out: 220ms;
+  --dur-land: 520ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  color-scheme: light dark;
+  color-scheme: light;
 }
-
-/* The same board after hours: dark paint, yellow outlines, one work lamp. */
-@media (prefers-color-scheme: dark) {
+@media (min-width: 768px) {
   :root {
-    --paper: #24302A;
-    --surface: #2C3A33;
-    --hole: #1B231F;
-    --ink: #E6EBE7;
-    --ink-2: #B3BDB7;
-    --ink-3: #97A39C;
-    --line: #3A4A42;
-    --paint: #F2C230;
-    /* Chalk on steel: distinct from the yellow paint, so the yellow plate
-       stays the one yellow object on a dark screen. ~9:1 on #24302A. */
-    --chrome: #C9D6CC;
-    --steel-hi: #7E8B84;
-    --danger: #EF7A68;
-    --pass: #6FD49B;
-    --caution: #E8B25A;
-    --lamp: rgba(255, 226, 150, 0.20);
-    --shade: rgba(0, 0, 0, 0.42);
-
-    --m1: #17332E;
-    --m2: #33291A;
-    --m3: #1A2A38;
-    --m4: #33231B;
-    --m5: #22243D;
-    --m6: #33222A;
-    --m7: #2B2136;
-    --m8: #262E1B;
-    --m9: #162E36;
+    --pitch: 32px;
+    --gutter: 32px;
+    --topbar-h: 56px;
+    --text-xl: 1.5rem;       --text-xl-lh: 1.875rem;
+    --text-2xl: 2.25rem;     --text-2xl-lh: 2.625rem;
+    --text-display: 3rem;    --text-display-lh: 3.25rem;
   }
 }
-@media (min-width: 768px) { :root { --pitch: 32px; } }
+@media (min-width: 1024px) {
+  :root {
+    --text-2xl: 2.5rem;      --text-2xl-lh: 2.875rem;
+    --text-display: 3.5rem;  --text-display-lh: 3.625rem;
+  }
+}
 @media (min-width: 1200px) { :root { --pitch: 36px; } }
+@media (min-width: 1280px) { :root { --gutter: 40px; } }
 
-html { scrollbar-color: var(--paint) var(--paper); }
+/* More contrast: the hairlines and the meta ink step up (design-system.md 6). */
+@media (prefers-contrast: more) {
+  :root { --line: var(--control-line); --hairline: var(--control-line); --ink-3: var(--ink-2); }
+}
+
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body {
   margin: 0;
   min-height: 100dvh;
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 1.0625rem;
+  font-size: var(--text-md);
   line-height: 1.6;
   background-color: var(--paper);
-  /* Every hole on one pitch, and the pitch is the layout grid. */
-  background-image: radial-gradient(circle at center, var(--hole) 0 calc(var(--pitch) * 0.075), transparent calc(var(--pitch) * 0.095));
-  background-size: var(--pitch) var(--pitch);
-  background-position: calc(var(--pitch) / 2) calc(var(--pitch) / 2);
-  caret-color: var(--paint);
+  caret-color: var(--accent);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   overflow-x: hidden;
   overflow-x: clip;
 }
-::selection { background: var(--plate); color: var(--plate-ink); }
+::selection { background: var(--ink); color: var(--paper); }
+::placeholder { color: var(--ink-3); opacity: 1; }
+a, button, label, input { touch-action: manipulation; }
 
 :focus-visible {
-  outline: 3px solid var(--chrome);
-  outline-offset: 3px;
-  border-radius: 2px;
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
+/* A physical instrument drawn dark: its ring stays work-lamp yellow. */
+.instrument:focus-visible, .instrument :focus-visible { outline-color: #F2C230; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -480,16 +530,6 @@ ul { list-style: disc; }
   --pcb-hole: #2A2318;
   --pcb-rat: #3F4A44;
   display: grid; gap: calc(var(--pitch) * 0.5);
-}
-@media (prefers-color-scheme: dark) {
-  .pcb {
-    --pcb-board: #3D3725;
-    --pcb-edge: #8C7B50;
-    --pcb-copper: #D98A4A;
-    --pcb-silk: #EEF0EA;
-    --pcb-hole: #14110B;
-    --pcb-rat: #C9D6CC;
-  }
 }
 .pcb-layout { display: grid; gap: calc(var(--pitch) * 0.5); }
 @media (min-width: 1000px) { .pcb-layout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; } }

@@ -159,7 +159,7 @@ any token the inventory found. `npm test`, `npx tsc -b`.
 
 The app turns light. Screens are still the old screens, wearing the new tokens.
 
-### [ ] 1.1 Tokens · Sonnet
+### [x] 1.1 Tokens · Sonnet
 
 - **Read:** `design-system.md` sections 1 to 6, `inventory.md`, `mockups/_src/shared.css`.
 - **Do:** in `src/index.css` (find) set the Warm Paper tokens, the fixed tokens, the type scale,
@@ -696,3 +696,42 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   side. Also open the multimeter's Test the parts and Read the analog meter modes, which no baseline shows.
 - 0.4: `npm test` 710 of 710 passed (704 plus the six added); the `analog-face` timeout did not occur on
   this run. `npx tsc -b` clean.
+- 2026-11-14, task 1.1 (Sonnet 5.5): `src/index.css` is where the plan said. It now holds the Warm Paper
+  tokens (2.1, 2.2), every legacy alias (2.3), the type, space, radius, shadow and motion tokens, `color-scheme:
+  light`, a plain `--paper` body (no pegboard) and `tests/tokens.test.ts` (54 tests). Both `prefers-color-scheme`
+  blocks are gone (`:root` and `.pcb`; light `--pcb-*` kept). The Barlow Condensed `@import`s are removed, since
+  `--font-display` is now `var(--font-sans)`; the `@fontsource/barlow-condensed` package is still in
+  `package.json` (unused, removal left to 7.1). `npm run verify:offline` passes (9 fonts).
+- 1.1, decisions: new tokens live in `:root`, not `@theme` (Tailwind v4 drops unused `@theme` variables;
+  `@theme` keeps only the fonts and the two legacy radii). Type tokens come in pairs (`--text-md` and
+  `--text-md-lh`) and `--text-xl`, `--text-2xl`, `--text-display` step up at 768 and 1024 px inside `:root`
+  media blocks. Spacing is `--space-1` .. `--space-11` for 4 .. 64 px. Added `--radius-option` (14),
+  `--radius-lead` (22) and `--radius-row` (10). Also added, beyond the letter of the task but from sections 6
+  and 4: `prefers-contrast: more`, `::selection` (ink on paper), `::placeholder`, `touch-action`, tap highlight, and
+  a 3px `--focus` ring with 2px offset, with a yellow `.instrument` override. The old `:focus-visible` rule's
+  `border-radius: 2px` is gone. The page-scrollbar colour rule on `html` is gone (the system's scrollbar).
+- 1.1, **the test's `color-scheme` regex needed a negative lookbehind** (`(?<![-\w])`) because a bare
+  `color-scheme:...dark` also matches `prefers-color-scheme: dark`. A `sed` edit turned `\w` into `w` once; the
+  mutation check caught it (M9 passed), it was fixed with Edit and re-run.
+- 1.1, mutation checks, each restored (`diff` against a saved copy): a dark block on `:root` (3 failed), on
+  `.pcb` (3), `--danger` and `--plate` changed by one digit (1 each), `url(https://...)` (1), an off-bundle
+  `@import` (2), `--steel-hi` deleted (2), a radial-gradient on `body` (1), `color-scheme: light dark` (1), a
+  `--pcb-rat` deleted (1). A dark block inside `.instrument` correctly still passes.
+- 1.1, browser check (epas-dev, forced dark scheme, 390 and 1280 px): the page is paper `rgb(245,243,238)`
+  with `background-image: none` and `colorScheme: light` even with dark emulated, so no dark rule survives.
+  Every route (`/`, a module, a lesson, pre-test, consent, evaluate, progress, teacher, a task, labs, the PCB
+  lab, a 404, m9) renders with its heading. 3D Workbench (iron and television) and the 3D multimeter show on a
+  white ground; the yellow highlight shows on the heating element and the red danger outline on the television
+  power board; the iron casing in See-through mode is pale on white but still has an edge (1.3's white-on-white
+  check should still look at it). Not looked at: the PSU panel's focus ring, Service Mode, the PCB lab's
+  colours (baseline comparison is 1.3's job).
+- 1.1, **a known regression until 1.2**: `.plate` (legacy buttons, uppercase with 0.06em tracking) now sets in
+  Atkinson instead of the condensed Barlow, so it is wider. At 390 px these overflow the right edge by 7 to 25
+  px and are clipped by `body { overflow-x: clip }`: the consent "Use the app without taking part" button, the
+  task sheet "Lay out the board on your phone" link, the module page's "Troubleshooting and servicing" plate.
+  The Progress table is 469 px wide in a 390 px window (it was before; the wrapper scrolls it). `.plate` and
+  `.nav-link` are restyled in 1.2 and 7.14, so nothing was patched here. 1.2 must make `.plate--wrap`-style
+  wrapping the default for long labels, and 1.3 must re-check these four screens at 390 px.
+- 1.1, checks: `npm test` 764 of 764, `npx tsc -b` clean, `npm run verify:offline` passed. The Android
+  `capacitor` gradle changes and `.impeccable/`, `design-concepts/`, `docs/lab-manual/` were left out of the
+  commit.
