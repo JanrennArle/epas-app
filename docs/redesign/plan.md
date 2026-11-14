@@ -486,7 +486,9 @@ Replace `docs/DESIGN.md` with `design-system.md` (sections 10 to 12 of the old f
 constraint now reads that every rewritten procedure had a recorded safety read; the app no longer
 declares a review status), `CLAUDE.md` (the engine table: `course.ts` in, `board.ts` out; the styling
 paragraph; the content-model paragraph; the new guards; `lessons.md` rules 8 to 11 under Authoring
-rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find). No code.
+rules), `docs/superpowers/plans/STATUS.md` (find), `CARRY-FORWARD.md` (find) and
+`docs/RESEARCH-CONTEXT.md` (item 7, "Content review status", still says every module shows the
+unreviewed banner that 2.1 removed). No code.
 
 ### [ ] 7.3 Final review, then merge locally · Opus
 - The whole diff of `redesign/coursera` against `master`, read against every spec.
@@ -899,3 +901,7 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   quiz's "Check answers". Console: only Vite HMR websocket noise, no app error.
 - 2.1, checks: `npm test` 773 of 773 (772 plus the one added), `npx tsc -b` clean,
   `tests/content-freeze.test.ts` passes untouched.
+- 2026-11-15, Phase 2 coordinator (Opus 5.5), after 2.1: read the diff of `c67b7e0`, re-ran `npm test`
+  (773 of 773) and `npx tsc -b` (clean); `grep teacherReviewed src tests` finds nothing. **Decision:** 7.2's
+  file list now also names `docs/RESEARCH-CONTEXT.md`, whose item 7 tells the paper's reader that every
+  module shows the unreviewed banner.
