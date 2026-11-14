@@ -128,10 +128,23 @@ a value from this file:
 | `--radius-card` | `18px` |
 | `--radius-control` | `12px` |
 | `--ease-out`, `--ease-in-out` | unchanged |
+| `--tape` | `var(--ink)` (added by 0.4 from the inventory; read only by `.tape`, which renders as a plain heading per 7.14, and dies with it) |
+| `--tape-ink` | `var(--surface)` (added by 0.4; as `--tape`) |
+| `--steel-hi` | `var(--ink-3)` (added by 0.4; read only by `.slot .hook` on the module-map board, and dies with the board in 3.5) |
 
 Phase 1 of the plan starts with an inventory of every token and class the simulations use, because the
 planner did not open `src/index.css`. If the inventory finds a name not listed here, it is kept and given
 the nearest value from this file, and this table is extended.
+
+**What the inventory found (task 0.3, `inventory.md`), and where 0.4 put it.** `src/index.css` defines 53
+custom properties. 34 were already in this table, and the three global ones it lacked are the last three
+rows above. The other 16 are **scoped**, not global, and are deliberately not in this table: the ten
+`.service` tokens are recorded in section 10 and the six `.pcb` tokens in section 13, each with its value
+kept exactly as it is. Neither scope reads the new tokens. These names are **not tokens** and get no
+`:root` value: `--span`, `--lx`, `--ly`, `--ty`, `--i` and `--fill` as used on `.slot .tool`, which
+components set inline on the element whose rule reads them (all but `--span` belong to the module-map
+board and go with it in 3.5). The board's inline `--fill` shares its name with the new `--fill` of 2.1;
+the inline value wins inside `.slot`, so nothing breaks, and the clash ends when the board is deleted.
 
 ---
 
@@ -648,6 +661,27 @@ inside a `.lab-frame` body. Its skin never appears in the outline, the frame hea
 Both scopes declare their own colours and must not start reading the new accent: after Phase 1 a
 browser check confirms the meter panels and one Service Mode scenario look exactly as on `master`.
 
+Their scoped tokens, kept exactly as they are on `master` (recorded by 0.4 from `inventory.md`; neither
+scope has a `prefers-color-scheme` block, so these are their only values):
+
+| Scope | Token | Value |
+|---|---|---|
+| `.instrument` | `--paint`, `--chrome` | `#F2C230` (overrides the global values so the focus ring reads on the dark panel) |
+| `.service` | `--night` | `#10132E` |
+| `.service` | `--deep` | `#0A0C1E` (the scope's own ground) |
+| `.service` | `--dusk` | `#232A63` |
+| `.service` | `--teal` | `#1F6F74` |
+| `.service` | `--amber` | `#F2B138` (the focus ring and highlight inside Service Mode) |
+| `.service` | `--sunset` | `#E8622C` |
+| `.service` | `--white` | `#F1EFE6` (the scope's text) |
+| `.service` | `--grey` | `#8B93A8` |
+| `.service` | `--phosphor` | `#5BD26B` |
+| `.service` | `--sv-danger` | `#D8352A` (Service Mode's safety red, `.win--danger`) |
+| `.service` | `--paint` | `#F2B138` (overrides the global value) |
+
+`tests/tokens.test.ts` (task 1.1) checks no `prefers-color-scheme` outside these two scopes; it does not
+need to check these values, but a builder who changes one is changing a scoped world, which R8 forbids.
+
 ---
 
 ## 11. Banned
@@ -725,6 +759,20 @@ replaces `docs/DESIGN.md`, with only these edits:
   about 19 degrees of hue from `--danger`; the rule that copper appears only as copper on the board
   stays.
 - The "Not canonized" note about `.win--danger` is carried over unchanged.
+
+The PCB lab's own object colours are scoped to `.pcb` and keep their **light** values from `master`
+(recorded by 0.4 from `inventory.md`). The `.pcb` `prefers-color-scheme: dark` block in `src/index.css`
+(the dark `--pcb-*` set, copper `#D98A4A`) is **deleted in task 1.1** with the root dark block, as the
+copper bullet above already says; it is not a third exempt scope.
+
+| Token (`.pcb` scope) | Value |
+|---|---|
+| `--pcb-board` | `#E4D4A9` |
+| `--pcb-edge` | `#9A8556` |
+| `--pcb-copper` | `#B4652C` |
+| `--pcb-silk` | `#26302B` |
+| `--pcb-hole` | `#2A2318` |
+| `--pcb-rat` | `#3F4A44` |
 
 ---
 

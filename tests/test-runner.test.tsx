@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import Assessment from '../src/routes/Assessment'
 import { bankFor } from '../src/content/bank'
@@ -158,6 +158,23 @@ describe('the pre-test route, as it is before the redesign', () => {
     // Nothing but the attempts moved: no outcome is completed, no sim or
     // survey or task record is written, and the participant is untouched.
     expect({ ...after, attempts: [] }).toEqual({ ...before, attempts: [] })
+  })
+
+  // Added by the Phase 0 review (0.4): removing the `written` ref from
+  // Assessment.tsx passed every other test here. Two clicks landing in one
+  // tick, before React re-renders the button away, both read the old state;
+  // without the ref the sitting is written twice, as two runs.
+  it('writes a sitting once even when Submit is clicked twice in one tick', () => {
+    openTest('/m/m1/test/pre')
+    PRE_ITEMS.forEach((item, n) => pick(n + 1, PRE_PICKS[item.id] ?? 0))
+    const submit = screen.getByRole('button', { name: 'Submit' })
+    act(() => {
+      submit.click()
+      submit.click()
+    })
+    const after = loadState().attempts
+    expect(after).toHaveLength(PRE_ITEMS.length)
+    expect(new Set(after.map(a => a.runId)).size).toBe(1)
   })
 
   it('shows the score line and the no-answers sentence, and no feedback of any kind', () => {

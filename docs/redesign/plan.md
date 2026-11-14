@@ -148,7 +148,7 @@ Nothing visible changes. This phase makes every later mistake loud.
 - **Tests first:** none.
 - **Browser check:** open all eight kinds of lab on `master`'s look for the baseline.
 
-### [ ] 0.4 Phase 0 review · Opus
+### [x] 0.4 Phase 0 review · Opus
 
 Confirm the freeze and characterisation tests fail when they should. Extend `design-system.md` 2.3 with
 any token the inventory found. `npm test`, `npx tsc -b`.
@@ -164,7 +164,10 @@ The app turns light. Screens are still the old screens, wearing the new tokens.
 - **Read:** `design-system.md` sections 1 to 6, `inventory.md`, `mockups/_src/shared.css`.
 - **Do:** in `src/index.css` (find) set the Warm Paper tokens, the fixed tokens, the type scale,
   spacing, radii, shadows and motion tokens, and every legacy alias. Delete every
-  `prefers-color-scheme` block outside `.instrument` and `.service`. Set `color-scheme: light`.
+  `prefers-color-scheme` block outside `.instrument` and `.service`. There are two today: the `:root`
+  one and the `.pcb` one (dark `--pcb-*` values); **delete both** (decided in 0.4: `.pcb` is not a
+  third exempt scope, and `design-system.md` 13 drops the dark copper; keep the light `--pcb-*` values
+  listed there). Set `color-scheme: light`.
   Delete the pegboard ground from `body`.
 - **Files:** `src/index.css` (find); `tests/tokens.test.ts` (new).
 - **Tests first:** `tests/tokens.test.ts` reads the CSS text: every legacy token in the inventory is
@@ -627,3 +630,69 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   "white on white" check should look at near-white object colours (`#EEEEE6`, `#F3F2EC`, `0xeef1f3`,
   `0xf2f5f4`) against the new white scene ground. `.instrument` is used by `PowerSupplySim.tsx` only.
 - 0.3 had no tests; `npm test` and `npx tsc -b` run before the commit (see the commit report).
+- 2026-11-14, task 0.4 (Opus 5.5), the Phase 0 review. Read the whole phase diff (`e48d8c8..HEAD`:
+  the freeze test, the three characterisation suites and their fixtures, `inventory.md`, this file) and
+  the 24 baseline images against `data.md` 6, `test-runner.md`, `player.md` and `design-system.md` 2.3,
+  7.14, 10 and 13. Re-checked the inventory's token count independently (53 defined custom properties;
+  the six names read but not defined are the inline board ones it lists). No browser check (none listed).
+- 0.4, freeze test: mutations chosen apart from 0.1's, each failing exactly its own group: bank m8
+  `answer` 2 to 1 (bank); m6 order item two steps swapped (m6 quiz); one character in an m9 rationale
+  (m9 quiz); one m8 competency string (competencies); t2 rubric points 5 to 4 and t7 `modules` (tasks);
+  survey `fs3` category (survey); m9 troubleshoot `scenario` config, two m9 labs swapped between
+  outcomes, and a duplicated m6 lab block (labs; the duplicate also fails the count). Control: an m9
+  prose edit passes. `tests/content-freeze.test.ts` was not edited. **Holes found, recorded not fixed**
+  (the file must keep a one-commit history): (1) it pins content, not the code that serves it: `bankFor`
+  could serve form A for the post-test with every hash green (the test-runner suite does catch that one:
+  it fails on the served ids); (2) an `interactive` block put inside a new `ReadingItem`'s `blocks` is
+  not collected, so an *added* lab there would pass; `course-content.test.ts` (data.md 7, "no
+  `interactive` block") is what must hold it, so the builder of that file must mutation-check exactly
+  this case; (3) a `LabItem`'s `id`, `title` and `brief` are not pinned, by design.
+- 0.4, characterisation mutations (every one restored; `git status` showed `src/` clean after each run).
+  `test-runner`: score line shows total (1 failed), attempts in reverse bank order (2), gain counted from
+  `post === true` (1), retake checks the wrong context (1), no-answers sentence on the post-test (1),
+  post-test served form A (2), `at` stamped per item (1), Submit enabled after one answer (1), and the
+  `written` ref removed: **survived**. `quiz-flow`: rationale of the key instead of the chosen option
+  (1), score shows total (2), "Check answers" enabled after one answer (1); **survived**: order pool
+  drawn in key order, pool drawn reversed, every feedback line in the pass colour, true/false keyed
+  outline inverted. `export-snapshot`: formula guard dropped (2), CSV rows joined with LF (3),
+  `newestRun` keeping the first run (2), a codebook line reworded (1), bundle also dropping `tasks` (2).
+  `agreed: every` to `some` in `merge.ts` survives both the snapshot and `merge.test.ts`, but it is an
+  equivalent mutant (`includedStudents` also requires `!conflicted`), not a gap.
+- 0.4, **defects found in 0.2 and fixed**, all by adding tests (no `src/` change):
+  - `tests/test-runner.test.tsx`: "writes a sitting once even when Submit is clicked twice in one tick"
+    (two `click()`s inside one `act`). Kills the `written`-ref mutation.
+  - `tests/quiz-flow.test.tsx`: the order pool is neither the key order nor its reverse, before and after
+    "Start over" (kills identity, reverse, and a reset in key order; this is an exploit-family guard the
+    restyle of 4.4 must keep); wrong feedback is `var(--caution)`, right is `var(--pass)`, never
+    `--danger`; and a new block on m2 lo2 for the true/false branch (recorded `correct` both ways,
+    "Not quite." only when wrong, keyed label outlined, radios locked). Each mutation-checked (all killed,
+    including passing `!v` to the response). If 4.4 restyles the feedback colour by class instead of an
+    inline `var(...)`, rewrite those two assertions in the same commit, deliberately.
+- 0.4, **a limit of the export snapshot, for Phase 5**: `tests/fixtures/characterise/export-store.ts`
+  re-implements the screens' glue (`forExport` in `Teacher.tsx`, the CSV call in `Progress.tsx`) rather
+  than calling it, so a change to that glue in the Progress or Teacher rebuild passes the snapshot.
+  CLAUDE.md says consent has broken in the glue three times. Whoever rebuilds those screens must either
+  move `forExport` into a `src/lib/` engine the fixture imports, or drive the Teacher screen in the
+  browser with a declined and an agreed file and read the class table.
+- 0.4, `design-system.md`: 2.3 gains `--tape` (`var(--ink)`), `--tape-ink` (`var(--surface)`) and
+  `--steel-hi` (`var(--ink-3)`), plus a paragraph on what the inventory found and that the inline board
+  names (`--span`, `--lx`, `--ly`, `--ty`, `--i`, `--fill`) get no `:root` value. The ten `.service`
+  tokens (and `.service`/`.instrument` overrides of `--paint`/`--chrome`) are tabled in section 10, the six
+  `.pcb` light values in section 13, values unchanged from `master`. No token value changed, so the
+  mockups were not rebuilt.
+- 0.4, **the `.pcb` dark block: delete it in 1.1.** Written into 1.1's text. `design-system.md` 13 already
+  drops the dark copper with dark mode, and CLAUDE.md names only `.instrument` and `.service` as scopes
+  that break the world and says nothing about PCB dark mode, so there is no conflict. 1.1's tokens test
+  therefore needs no `.pcb` exemption.
+- 0.4, **baseline judgement: good enough at 390 px, not at 1280 px.** The 390 shots show each lab's top
+  and its first controls in both schemes. The 1280 shots are an 800 x 500 top-of-page frame: they miss
+  the PSU panel's lower half, Service Mode's whole control area (the 900 px two-column grid and the red
+  "Before you test" window), the multimeter's LCD and control list, and the PCB tray and Board check card,
+  which are exactly what 1.2 and 1.3 must call "unchanged". **Task 1.3 must capture its own 1280 "before"
+  frames**, full page or scrolled, light scheme forced, from `src/` as it is at `e48d8c8` (identical to
+  this branch until 1.1): `git worktree add ../epas-before e48d8c8`, link or install its
+  `node_modules`, and run `npx vite --port 5174` there through a second `.claude/launch.json` entry
+  (never Bash for the server), then remove the worktree. Compare those against the after frames side by
+  side. Also open the multimeter's Test the parts and Read the analog meter modes, which no baseline shows.
+- 0.4: `npm test` 710 of 710 passed (704 plus the six added); the `analog-face` timeout did not occur on
+  this run. `npx tsc -b` clean.
