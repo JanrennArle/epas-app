@@ -4,8 +4,9 @@ import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react'
 type Variant = 'primary' | 'quiet'
 
 /**
- * A painted steel plate. `primary` is the yellow one, and a screen has at most
- * one: it is the action the student came for. Everything else is `quiet`.
+ * The legacy button. It now draws as a capsule (design-system.md 7.7, 7.14):
+ * `primary` is the near-black one, and a screen has at most one; everything
+ * else is `quiet`, the secondary fill. New screens use ui/kit/Button.
  */
 export function PlateLink({ variant = 'quiet', children, className, ...rest }:
   { variant?: Variant; children: ReactNode } & ComponentProps<typeof Link>) {

@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 
 /**
- * Embossed label tape. It is the heading, not a decoration on one: the text
- * stays a real h1/h2/h3 so screen readers and tests see the heading, and the
- * tape wraps line by line on a long module title.
+ * The legacy page heading. It renders as a plain heading now (the label tape
+ * look is gone, design-system.md 7.14); the text is still a real h1/h2/h3.
  */
 export function Tape({ as: Tag = 'h1', size = 'page', id, children }: {
   as?: 'h1' | 'h2' | 'h3'
