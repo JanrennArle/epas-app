@@ -141,7 +141,7 @@
 
 /* More contrast: the hairlines and the meta ink step up (design-system.md 6). */
 @media (prefers-contrast: more) {
-  :root { --line: var(--control-line); --hairline: var(--control-line); --ink-3: var(--ink-2); }
+  :root { --line: var(--control-line); --hairline: var(--control-line); --ink-3: var(--ink-2); --control-line: var(--ink-2); }
 }
 
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -162,6 +162,10 @@ body {
 ::selection { background: var(--ink); color: var(--paper); }
 ::placeholder { color: var(--ink-3); opacity: 1; }
 a, button, label, input { touch-action: manipulation; }
+/* The ring of a control is --control-line (3:1 or better, design-system.md 12).
+   The labs draw their inputs and selects with an inline `2px solid var(--line)`;
+   redefining --line on the control itself lifts that ring without editing them. */
+input, select, textarea { --line: var(--control-line); }
 
 :focus-visible {
   outline: 3px solid var(--focus);
@@ -175,6 +179,11 @@ a, button, label, input { touch-action: manipulation; }
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  /* Gentler, not absent (design-system.md 5): presses do not scale, arrows stay
+     still, and the landing tick still fades, so it needs its own !important. */
+  .btn:active, .plate:active, .chip:active, .wb-chip:active, .press:active, .tile:active { transform: none; }
+  .btn svg, .plate svg, .index-row .chev { transform: none !important; }
+  .scale i.land { animation-duration: 200ms !important; }
 }
 
 /* Restore list semantics that Tailwind preflight removes. Inline
@@ -229,11 +238,11 @@ ul { list-style: disc; }
   background: var(--fill); color: var(--ink-3); cursor: not-allowed; transform: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn--primary:not([disabled]):hover, .plate--primary:not([disabled]):hover { background: var(--primary-bg-hover); }
-  .btn--secondary:not([disabled]):hover, .plate--quiet:not([disabled]):hover { background: rgba(29, 28, 26, 0.12); }
-  .btn--quiet:not([disabled]):hover { background: var(--fill); }
-  .btn:not([disabled]):hover svg.fwd { transform: translateX(3px); }
-  .btn:hover svg.bwd { transform: translateX(-3px); }
+  .btn--primary:not([disabled]):not([aria-disabled="true"]):hover, .plate--primary:not([disabled]):not([aria-disabled="true"]):hover { background: var(--primary-bg-hover); }
+  .btn--secondary:not([disabled]):not([aria-disabled="true"]):hover, .plate--quiet:not([disabled]):not([aria-disabled="true"]):hover { background: rgba(29, 28, 26, 0.12); }
+  .btn--quiet:not([disabled]):not([aria-disabled="true"]):hover { background: var(--fill); }
+  .btn:not([disabled]):not([aria-disabled="true"]):hover svg.fwd { transform: translateX(3px); }
+  .btn:not([disabled]):not([aria-disabled="true"]):hover svg.bwd { transform: translateX(-3px); }
 }
 /* Kept as an alias: a plate may already ask to wrap. */
 .plate--wrap { white-space: normal; text-align: left; }
@@ -253,7 +262,7 @@ ul { list-style: disc; }
 .chip[aria-pressed="true"], .wb-chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .chip:disabled, .wb-chip:disabled { background: var(--fill); color: var(--ink-3); cursor: not-allowed; }
 @media (hover: hover) and (pointer: fine) {
-  .chip[aria-pressed="false"]:hover, .wb-chip[aria-pressed="false"]:not(:disabled):hover { background: rgba(29, 28, 26, 0.12); color: var(--ink); }
+  .chip:not([aria-pressed="true"]):not(:disabled):hover, .wb-chip:not([aria-pressed="true"]):not(:disabled):hover { background: rgba(29, 28, 26, 0.12); color: var(--ink); }
 }
 
 /* ---------- the scale (7.12): one tick per item that counts ----------
@@ -317,7 +326,9 @@ ul { list-style: disc; }
 
 /* ---------- labels, back links, nav (7.14) ---------- */
 .label, .t-xs {
-  font-family: var(--font-sans); font-weight: 500; font-size: var(--text-xs); line-height: var(--text-xs-lh);
+  font-family: var(--font-sans); font-weight: 500; font-size: var(--text-xs);
+  /* 18/13, unitless: labs give .label their own font size inline. */
+  line-height: 1.385;
   letter-spacing: 0.005em; text-transform: none; color: var(--ink-3);
 }
 .back {
@@ -361,6 +372,11 @@ ul { list-style: disc; }
 .callout > strong:first-child svg, .callout .lede svg { width: 20px; height: 20px; flex: none; }
 .callout > :last-child { margin-bottom: 0; }
 .callout--note > strong:first-child, .callout--note .lede { color: var(--ink-2); }
+/* A note is a --paper fill inside a white surface (7.8). Until the reading
+   surface exists, lessons sit straight on the paper, where a paper fill
+   vanishes, so there it takes the strong fill instead. */
+.callout--note { background: var(--fill-strong); }
+:is(.card, .sign, .reading) .callout--note { background: var(--paper); }
 .callout--caution { background: var(--caution-bg); }
 .callout--caution > strong:first-child, .callout--caution .lede { color: var(--caution); }
 /* The only red object on any screen, so it needs nothing else to be seen. */
@@ -578,13 +594,16 @@ ul { list-style: disc; }
 @media (min-width: 1000px) { .workbench { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; } }
 .wb-view {
   position: relative; min-width: 0; aspect-ratio: 4 / 3;
-  background: var(--surface); border-radius: 6px; overflow: hidden;
-  box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 18%, transparent);
+  background: var(--surface); border-radius: var(--radius-option); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
 }
 @media (min-width: 1000px) { .wb-view { aspect-ratio: 16 / 11; } }
 .wb-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .wb-canvas:active { cursor: grabbing; }
-.wb-reset { position: absolute; top: 8px; right: 8px; background: var(--surface); z-index: 2; }
+.wb-reset { position: absolute; top: 8px; right: 8px; background: var(--surface); z-index: 2; box-shadow: 0 0 0 1px var(--hairline), var(--shadow-1); }
+/* A white button over a white scene: the hairline and shadow give it an edge,
+   and its hover stays opaque so the scene does not show through. */
+@media (hover: hover) and (pointer: fine) { .wb-reset.plate--quiet:not([disabled]):hover { background: var(--surface-2); } }
 @media (max-width: 600px) {
   /* Icon-only, so the control covers as little of the model as possible on a phone,
      where the canvas is narrowest and every marker matters. Still a 44px target and
@@ -644,12 +663,12 @@ ul { list-style: disc; }
 @media (min-width: 1000px) { .pcb-layout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; } }
 .pcb-main, .pcb-panel { display: grid; gap: calc(var(--pitch) * 0.4); min-width: 0; }
 .pcb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; justify-content: space-between; }
-.pcb-left { display: flex; align-items: baseline; gap: 8px; font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.pcb-left b { font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.pcb-left { display: flex; align-items: baseline; gap: 8px; font-family: var(--font-sans); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.pcb-left b { font-size: 1.9rem; line-height: 1; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .pcb-view {
   position: relative; min-width: 0; overflow: hidden; touch-action: none;
-  background: var(--surface); border-radius: 6px;
-  box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 18%, transparent);
+  background: var(--surface); border-radius: var(--radius-option);
+  box-shadow: 0 0 0 1px var(--line);
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   max-height: 62vh; min-height: 240px;
 }
@@ -668,13 +687,13 @@ ul { list-style: disc; }
 .pcb-tray { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pcb-part {
   display: grid; justify-items: start; gap: 0; min-height: 52px; min-width: 64px; padding: 4px 12px;
-  border: 2px dashed var(--chrome); border-radius: 3px; background: var(--surface); color: var(--ink);
+  border: 2px dashed var(--ink-3); border-radius: var(--radius-row); background: var(--surface); color: var(--ink);
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; text-align: left;
   transition: transform 140ms var(--ease-out);
 }
-.pcb-part b { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: 0.05em; line-height: 1.2; }
+.pcb-part b { font-family: var(--font-sans); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0; line-height: 1.2; }
 .pcb-part span { font-size: 0.85rem; color: var(--ink-2); line-height: 1.2; }
-.pcb-part[aria-pressed="true"] { border-style: solid; background: color-mix(in srgb, var(--chrome) 14%, var(--surface)); }
+.pcb-part[aria-pressed="true"] { border-style: solid; border-color: var(--chrome); background: var(--accent-soft); }
 .pcb-part[data-dragging="true"] { opacity: 0.45; }
 .pcb-part:active { transform: scale(0.98); }
 .pcb-errors { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
@@ -690,7 +709,7 @@ ul { list-style: disc; }
   border: 2px solid var(--caution); color: var(--caution); font-family: var(--font-display); font-weight: 700; font-size: 0.95rem;
 }
 .pcb-errors .warn .n { border-color: var(--ink-3); color: var(--ink-2); border-style: dashed; }
-@media (hover: hover) and (pointer: fine) { .pcb-errors button:hover { background: color-mix(in srgb, var(--chrome) 8%, transparent); } }
+@media (hover: hover) and (pointer: fine) { .pcb-errors button:not(:disabled):hover { background: var(--fill); } }
 @media (prefers-reduced-motion: reduce) { .pcb-part { transition: none; } }
 .pcb-part[data-highlight="true"] { outline: 3px solid var(--chrome); outline-offset: 2px; }
 .pcb-sch { overflow-x: auto; overscroll-behavior-x: contain; background: var(--surface); border-radius: 3px; }
@@ -702,5 +721,13 @@ ul { list-style: disc; }
   display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left;
   font: inherit; color: var(--ink); background: transparent; border: 2px solid transparent; border-radius: 3px; cursor: pointer;
 }
-.pcb-sch-list button[aria-pressed="true"] { border-color: var(--chrome); background: color-mix(in srgb, var(--chrome) 10%, transparent); }
-@media (hover: hover) and (pointer: fine) { .pcb-sch-list button:hover { background: color-mix(in srgb, var(--chrome) 8%, transparent); } }
+.pcb-sch-list button[aria-pressed="true"] { border-color: var(--chrome); background: var(--accent-soft); }
+@media (hover: hover) and (pointer: fine) { .pcb-sch-list button:not([aria-pressed="true"]):hover { background: var(--fill); } }
+
+/* ---------- forced colours (design-system.md 6): the system draws the edges ---------- */
+@media (forced-colors: active) {
+  .btn, .plate, .chip, .wb-chip, .card, .sign, .callout { border: 1px solid CanvasText; }
+  .chip[aria-pressed="true"], .wb-chip[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .scale i { background: CanvasText; }
+  .scale i.c { background: Highlight; }
+}

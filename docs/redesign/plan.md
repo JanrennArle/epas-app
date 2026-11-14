@@ -191,7 +191,7 @@ The app turns light. Screens are still the old screens, wearing the new tokens.
   one activity use the new look. `.instrument` panels and Service Mode are unchanged against the
   baseline.
 
-### [ ] 1.3 Phase 1 review · Opus
+### [x] 1.3 Phase 1 review · Opus
 
 - Compare every lab against the Phase 0 baseline at both widths. The only differences allowed: frame,
   buttons, chips, callouts, fonts of labels.
@@ -753,3 +753,101 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   1.3 should decide whether a bare-element rule scoped to lab bodies is wanted. A note callout's ground is
   `--paper`, which is invisible on the paper page ground outside a white surface; 1.3 should look for a
   `.callout--note` sitting straight on the page.
+- 2026-11-15, task 1.3 (Opus 5.5), the Phase 1 review. Read the whole phase diff (`fdf330b..HEAD`) against
+  `design-system.md` 1 to 7, 10 to 14 and `mockups/_src/shared.css`, and drove both builds side by side.
+- 1.3, **how the "before" frames were taken:** a temporary worktree `../epas-before` at `e48d8c8` with a
+  junction to this checkout's `node_modules`, served on 5174 by a temporary second `.claude/launch.json`
+  entry. **Trap for anyone repeating this:** Vite refused every font through the junction (403, outside
+  `server.fs.allow`), so the before page silently fell back to system fonts and every text width differed.
+  Setting `server: { fs: { strict: false } }` in the throwaway worktree's `vite.config.ts` fixed it. The
+  worktree, the junction and the launch entry are all removed; nothing of them is committed. Both tabs
+  were forced to the light scheme at 1280 x 900, then 390 x 844.
+- 1.3, **lab comparison at 1280 px** (before on 5174, after on 5173): multimeter in Free look, Test the
+  parts (scrolled to the reading input, the verdict chips, Submit and the whole control list) and Read
+  the analog meter; PSU; Workbench on all five appliances plus See-through casing; PCB in Place mode
+  with a check run; Service Mode (`fault-fan`); match (`control-board`); hotspot (`flat-iron-parts`);
+  sequence (`audio-signal`). Every difference was frame, buttons, chips, callouts or label fonts, except
+  the defects below. **Service Mode is identical:** a computed-style dump of all 555 elements under
+  `.service` (colour, ground, font, size, weight, leading, tracking, case, padding, margin, box shadow,
+  border, radius, size, display, grid) differs only by sub-pixel rounding (at most 0.03 px). The PSU's
+  `.instrument` panel (scope, stage buttons, mono labels) is unchanged; only its outer `.sign` became the
+  white card. The analog face, the hotspot diagram and the sequence pool order are unchanged.
+- 1.3, **focus rings, by real Tab presses:** inside `.instrument` (PSU "Secondary") the ring is
+  `rgb(242,194,48)` solid; inside `.service` (the first checkbox) `rgb(242,177,56)` solid; elsewhere the
+  accent. Both scoped rules are untouched from `master`.
+- 1.3, **390 px:** `scrollWidth === 390` on all 21 routes (`/`, m1, m9, two lessons, the m1 pre-test page
+  without answering, consent, evaluate, progress, teacher, t1, labs, the eight labs, a 404), no element
+  past the right edge outside a scrolling wrapper, and every `.plate`/`.btn` ends by 366 px. The four
+  screens 1.1 flagged (consent, task sheet, m9 plates, progress) are fine.
+- 1.3, **defects found and fixed** (`src/index.css` only; `tests/tokens.test.ts` gained a "Phase 1
+  review" block of 8 tests, written first and failing 8 of 8, then each mutation-checked: a hard shadow
+  put back on `.card`, the tick's `!important` dropped, the control `--line` reverted, `.label` back to
+  18px, the contrast `--control-line` dropped, the forced-colours border dropped, PCB tracking put back;
+  every one failed exactly one test):
+  1. **Control rings at about 1.3:1.** Six lab components (`AnswerPanel`, `AnalogMode`, `ControlList`,
+     `MeterLab`, `MatchActivity`, `PcbLab`) draw their inputs and selects with an inline
+     `2px solid var(--line)`, and `--line` on white fails the 3:1 control floor (it was low on `master`
+     too). Fixed without touching them: `input, select, textarea { --line: var(--control-line); }`
+     redefines the token on the control itself, so the inline `var(--line)` resolves to `#8B877F`. The
+     route inputs (Consent, Teacher, Evaluate, TaskSheet) get the same ring. Their 3px radius is inline
+     and stays until a task may edit those files.
+  2. **`.label` had a fixed 18px line height** while labs set its font size inline (`h3.label` at
+     1.2rem in the match, hotspot and sequence activities), so two-line headings sat on 18px leading.
+     Now unitless 1.385 (18/13).
+  3. **Hard offset shadows** (`3px 3px 0`, banned in 11) on `.wb-view` and `.pcb-view`: now radius 14 and
+     a 1px `--line` ring. `.wb-reset` ("Reset view", "Look at the part") was a white capsule with no
+     edge over a white scene; it now has a hairline and `--shadow-1`, and its hover stays opaque.
+  4. **PCB lab type and blue:** `.pcb-left` was uppercase, tracked, display face ("3 LEFT, 3 PARTS TO
+     PLACE"); `.pcb-part b` tracked display face. Both are sentence case Atkinson now. The tray parts were
+     dashed in `--chrome`, which 1.1 made the accent, so every unplaced part was a blue dashed box: now
+     dashed `--ink-3`, radius 10, and the picked part solid accent on `--accent-soft` (the token reserved
+     for the labs' legacy pressed states). The blue-tinted hovers on the check list and the schematic
+     list are `--fill` now.
+  5. **The note callout vanished on the paper ground** (lessons have no white surface until Phase 4):
+     `.callout--note` is `--fill-strong` on the page and `--paper` inside `.card`, `.sign` or `.reading`.
+  6. **Chips with no `aria-pressed`** ("Turn left", "Next", "Good") had no hover: the hover now applies
+     to any chip that is not pressed or disabled.
+  7. **A primary disabled by `aria-disabled` turned dark on hover:** every button hover now also
+     excludes `[aria-disabled="true"]`.
+  8. **Missing preference handling, against `shared.css`:** `prefers-contrast: more` now also steps
+     `--control-line` to `--ink-2`; reduced motion now removes press scales and arrow slides, and the
+     blanket `animation-duration: 0.01ms !important` was cutting the landing tick's 200ms fade to
+     nothing, so the tick carries its own `200ms !important`; a `forced-colors` block gives buttons,
+     chips, cards and callouts a `CanvasText` border, a pressed chip `Highlight`, and the scale its
+     system colours.
+- 1.3, **white on white: found, NOT fixed, and the plan's remedy does not work.** On the white scene
+  ground the top edge of the rechargeable lamp's handle and the top back edge of the electric fan's base
+  nearly vanish (on `master`'s `#EEF2EF` ground they were faint but there). The iron, its see-through
+  casing, the television, the control board and the meter are fine. The plan says to give the canvas
+  wrapper a scoped `--surface`; **that cannot work**: both `Scene3D.tsx` files read the theme from
+  `getComputedStyle(document.documentElement)`, so the WebGL clear colour ignores any scoped token. I
+  tried it live (`.wb-view { --surface: #EEEBE5 }`, remounting the scene): only the Reset button
+  changed. The only CSS-only route, setting `--surface` on `:root` while a lab is mounted, would grey
+  every white surface on the page, which the design forbids. **The fix needs a one-line edit in each
+  `src/interactives/{workbench,meter}/Scene3D.tsx`** (read from the canvas's parent instead of
+  `documentElement`) plus a scoped token on `.wb-view`; this task may not edit those files (rule 8). I
+  recommend 4.3, which builds the lab frame, be allowed to name both files. Not a CLAUDE.md conflict.
+- 1.3, **the scroll jank check could not be done as specified.** The translucent bars do not exist yet
+  (no rule in `src/` uses `--bar`, `--bar-surface` or `backdrop-filter`; they arrive with the top bar in
+  3.1 and the player bars in 4.1), the browser tools offer no CPU throttling, and no phone was available.
+  As a proxy I scrolled m2 lo1 (3728px tall) at 390 px by script, 240 frames, with and without two
+  injected `backdrop-filter: saturate(180%) blur(16px)` bars: median frame 12.1 ms in both, p95 12.2 ms
+  without and 12.3 to 36.4 ms with, and 320 ms stalls in every run with or without the bars, because the
+  pane was hidden and its timings are throttled. Inconclusive; the bars were **not** made solid. **3.5
+  (the first review with a real bar) must do this check on a phone**, and 4.7 again with the player bars.
+- 1.3, **left as they are, on purpose:** the module-map board and `.rack` on Home (blue dashed tiles,
+  blue icons, the `--plate` tint on the current module) and the blue `.lesson-rail` icon on lessons all
+  read `--chrome`, now the accent; they are deleted with the board in 3.5 and the reader in Phase 4, and
+  nothing reaches students before 7.3. Inside the labs, inline styles keep small uppercase tracked labels
+  ("QUESTION 1 OF 4", "PARTS TO CHOOSE FROM", the PSU's "RECTIFIER"), 3px input radii and the PCB
+  check list's numbered circles (they key each problem to its marker on the board); none can change
+  without editing `src/interactives/`. `.callout--note` inside the future `.reading` is `--paper` as 7.8
+  says, so 4.2 needs nothing extra.
+- 1.3, design checklist (section 14) at 390 and 1280: the screens are still the old screens, so the
+  layout lines (split index, one white surface, title first) are Phase 3's. For what Phase 1 owns: no
+  colour outside the tokens was added (the two hard-coded greys, the `#A39F97` chevron and the `#C4C0B8`
+  scrollbar, are the spec's own); red appears only on safety callouts, the Workbench danger outline and
+  `.win--danger`; buttons, chips and callouts look the same in a lesson and inside every lab; focus is
+  visible everywhere tried. No token value changed, so the mockups were not rebuilt.
+- 1.3, checks: `npm test` 772 of 772 (764 plus 8), `npx tsc -b` clean, `npm run verify:offline` passed
+  (22 files, 9 fonts). The `analog-face` timeout did not occur.

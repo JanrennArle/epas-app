@@ -214,3 +214,65 @@ describe('nothing reaches off the bundle', () => {
     expect(css).not.toMatch(/barlow/i)
   })
 })
+
+// Task 1.3, the Phase 1 review. Each of these was a defect found by driving the
+// app against the Phase 0 baseline; each was mutation-checked.
+describe('Phase 1 review', () => {
+  /** Every media block whose condition mentions `feature`, bodies joined. */
+  const mediaBody = (feature: string) =>
+    mediaBlocks(css).filter(b => b.cond.includes(feature)).map(b => b.body).join('\n')
+
+  it('rings every form control in --control-line, so the inline var(--line) borders of the labs reach 3:1', () => {
+    // MeterLab, AnswerPanel, ControlList, AnalogMode, MatchActivity and PcbLab
+    // draw their inputs and selects with an inline `2px solid var(--line)`,
+    // and --line on white is about 1.3:1. Redefining --line on the control
+    // itself is the only fix that does not edit src/interactives/.
+    const block = blockOf(css, 'input, select, textarea')
+    expect(block).not.toBeNull()
+    expect(declarations(block!).get('--line')).toBe('var(--control-line)')
+  })
+
+  it('gives .label a unitless line height, because labs set its font size inline', () => {
+    // An h3.label with an inline 1.2rem once sat on a fixed 18px line.
+    const block = blockOf(css, '.label, .t-xs') ?? ''
+    const lh = /line-height\s*:\s*([^;]+);/.exec(block)?.[1]?.trim() ?? ''
+    expect(lh).toMatch(/^\d*\.?\d+$/)
+  })
+
+  it('has no hard offset shadow outside Service Mode', () => {
+    const outsideService = css.replace(/\.service[^{]*\{[^}]*\}/g, '')
+    // A box-shadow whose first two lengths are non-zero and whose blur is 0.
+    expect(outsideService).not.toMatch(/box-shadow\s*:[^;]*\b[1-9]\d*px\s+[1-9]\d*px\s+0(px)?\b/)
+  })
+
+  it('names no uppercase or tracked display type in the PCB lab', () => {
+    for (const sel of ['.pcb-left', '.pcb-part b']) {
+      const block = blockOf(css, sel) ?? ''
+      expect(block, sel).not.toMatch(/uppercase/)
+      expect(block, sel).not.toMatch(/letter-spacing\s*:\s*0\.\d/)
+      expect(block, sel).not.toMatch(/--font-display/)
+    }
+  })
+
+  it('keeps the landing tick fade under reduced motion despite the blanket rule', () => {
+    const body = mediaBody('prefers-reduced-motion')
+    // The blanket rule sets animation-duration with !important, so the fade
+    // must carry its own !important duration or it is cut to 0.01ms.
+    expect(body).toMatch(/\.scale i\.land\s*\{[^}]*animation-duration\s*:\s*200ms\s*!important/)
+    expect(body).toMatch(/\.btn:active[^{]*\{[^}]*transform\s*:\s*none/)
+  })
+
+  it('steps --control-line up under more contrast', () => {
+    expect(mediaBody('prefers-contrast: more')).toMatch(/--control-line\s*:\s*var\(--ink-2\)/)
+  })
+
+  it('draws buttons, chips and cards with a CanvasText border in forced colours', () => {
+    const body = mediaBody('forced-colors: active')
+    expect(body).toMatch(/\.btn[^{]*\.chip[^{]*\{[^}]*border\s*:\s*1px solid CanvasText/)
+    expect(body).toMatch(/\.scale i\.c\s*\{[^}]*Highlight/)
+  })
+
+  it('never hovers a disabled button dark', () => {
+    expect(css).toMatch(/\.btn--primary:not\(\[disabled\]\):not\(\[aria-disabled="true"\]\):hover/)
+  })
+})
