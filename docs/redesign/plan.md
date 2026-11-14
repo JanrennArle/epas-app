@@ -222,7 +222,7 @@ No screen changes. All Opus: every later phase stands on this.
 - **Tests first:** none new; `npx tsc -b` is the test. The freeze test must still pass.
 - **Browser check:** a module page and the Workbench show no "unreviewed" warning and nothing else moved.
 
-### [ ] 2.2 The course engine · Opus
+### [x] 2.2 The course engine · Opus
 
 - **Read:** `data.md` section 3, `product.md` sections 2 and 4.
 - **Do:** `src/lib/course.ts`, pure and total.
@@ -905,3 +905,73 @@ unreviewed banner that 2.1 removed). No code.
   (773 of 773) and `npx tsc -b` (clean); `grep teacherReviewed src tests` finds nothing. **Decision:** 7.2's
   file list now also names `docs/RESEARCH-CONTEXT.md`, whose item 7 tells the paper's reader that every
   module shows the unreviewed banner.
+- 2026-11-15, task 2.2 (Opus 5.5): new `src/lib/course.ts` and `tests/course.test.ts` (61 tests), as
+  `data.md` section 3 specifies. `board.ts` is untouched (Home still uses it until 3.3/3.5). Routes:
+  the test phase segments are `pre` and `post` (`Assessment.tsx` reads `phase === 'pre' | 'post'`), so
+  the pre-test is `/m/<m>/test/pre`. Every file was where the plan said.
+- 2.2, **exports beyond the data.md list**, all pure and tested: `outcomeItems(outcome)` (the authored
+  `items`, or the legacy derivation; the player needs it to render a derived reading's blocks and a
+  lab's `simId`/`config`), `findItem(outline, key)` (null for an unknown key), `preparesFor(m, tasks)`
+  (named in data.md's rules), and `scaleTicks(outline, facts)`, the tick helper `design-system.md` 7.12
+  asks for. It returns `{ state: 'done' | 'current' | 'todo', sectionStart }[]`, the same shape as
+  `ProgressBar`'s `Tick`, so a screen passes it straight in (7.12 says `{ sizes, done, current }`; the
+  kit's props won). Also the types `ScaleTick`, `ModuleProgress`, `ContinueState`. `ItemKind` lives
+  here; `src/ui/kit/itemIcon.ts` still has its own identical `ItemIconKind` (not edited: not in this
+  task's files); a later screen task may switch it to `ItemKind`.
+- 2.2, **decisions where the specs left a choice open:**
+  1. **Strings.** Section ids `start`, the outcome id, `finish`; names "Get started", `name ?? title`,
+     "Finish the module". Titles "Pre-test", "Post-test", "Practice quiz", a task's own `title`. Metas
+     "Test • n questions", "Practice quiz • n questions" (singular "1 question"), "Reading • n min",
+     "Lab • n min", "Bench task • Individual" / "Group". The bullet is U+2022. **`meta` is static**: a
+     test row's "Test • Done" after a sitting (`design-system.md` 7.3) is the screen's to show from
+     `itemState`; the engine does not take facts when building the outline.
+  2. **Competency on a section** is the entry of `module.competencies` equal to the outcome title or
+     to the title plus a full stop (every competency string ends in one; no outcome title does). That
+     is not a guess, and it is quoted from `competencies` character for character. **m2 lo1 matches
+     neither** ("Discuss the procedures for PCB designing" against "...designing, including design
+     software and layout transfer techniques."), so its section has no competency and its module page
+     line is omitted, as `module.md` says. Phase 6 (m2) or 2.4's guard should decide whether that is
+     wanted; the competency string is frozen, the outcome title is not pinned.
+  3. **`firstOpenItem`** is the first item that is `todo` (neither done nor locked), **bench tasks
+     included**, in outline order. So a student with every counted item done except the post-test is
+     sent to an unticked bench task first; "Go to next item" moves on. Skipping tasks would hide them
+     from the flow R16 puts them in.
+  4. **`continueTarget`.** "Started" means at least one counted item done; a ticked bench task alone
+     does not start a module. Order of checks: empty course gives `{ moduleId: '', item: null,
+     state: 'first-run' }` (never claims completion of nothing); every module complete gives
+     `complete` with the last module and `item: null`; no module started gives `first-run`; else the
+     first started-and-incomplete module is `in-progress` (an unstarted earlier module is skipped for
+     it), else the first incomplete module is `next-module`. Home's "next item is locked" state needs no
+     state of its own: `firstOpenItem` returns the pre-test there.
+  5. **Legacy labs.** An unknown `simId` gets "Lab", 10 min (the registry guard keeps that from
+     happening). A legacy lesson whose only block is `interactive` still becomes a reading with no
+     blocks, then the lab; data.md says each lesson becomes a reading. When an outcome has both
+     `items` and `lessons`, `items` wins (2.4's guard should reject that shape).
+  6. **`proseWords`** counts `text`, `note`, `safety`, every string of an `example` (title, given,
+     steps, result) and each `term` and `meaning` (lessons.md section 2). Not `learn`, `summary`,
+     headings, steps, tables, captions. Words are runs of non-space.
+  7. `itemsDone` is read only as an own property with a string value, so a damaged or inherited entry
+     never marks an item done (2.3's loader also cleans it).
+- 2.2, **a spec inconsistency, recorded not resolved**: the `lessons.md` section 6 sample lists its two
+  readings as "Reading • 5 min" and "Reading • 7 min", but the `data.md` formula gives **4 and 5**
+  (r1 309 prose words plus one table; r2 388 words plus one steps block). The engine follows data.md.
+  Whoever builds the mockups or 2.4's good fixture from that sample should expect 4 and 5, or set
+  `minutes`. Not a CLAUDE.md conflict.
+- 2.2, mutation checks (37, each restored; `diff` against a saved copy clean after): every one killed
+  except **"first open = first item not done"**, which survived because on a real outline the pre-test
+  is always first and is never locked, so the two agree (an equivalent mutant there). A test on the
+  outline without its first section now kills it (1 failed). Killed, with failures: locked checked
+  before done (2), post-test never locked (1), tasks lock (1), task in the first module of its list
+  (1), labs before their reading (6), labs numbered from 0 (1), `interactive` left in the reading (3),
+  quiz done by `itemsDone` (13), tasks counted (10), minutes left counting done items (2), quiz
+  minutes floored (2), next wrapping (1), an unknown key giving the first item (1), first open
+  skipping tasks (1), in-progress being the first incomplete module (3), a ticked task starting a
+  module (1), complete pointing at the first module (1), round as floor (1), steps blocks not counted
+  (1), floor of 2 as 1 (3), `minutes` override ignored (3), headings counted as prose (1), example
+  title not counted (1), competency exact only (2), competency by index (1), inherited and non-string
+  `itemsDone` (1 each), every unfinished tick current (3), ticks for tasks (4), "1 questions" (1),
+  `name` ignored (1), lessons preferred over items (1), quiz route without `/quiz` (1), unknown lab
+  title (1), psu minutes (2), empty course `complete` (1).
+- 2.2, red first: the suite was written before `course.ts` and failed to resolve the module; then 61 of
+  61 passed. No browser check (the task has none). `npm test` 834 of 834 (773 plus 61), `npx tsc -b`
+  clean, `tests/content-freeze.test.ts` untouched and passing.

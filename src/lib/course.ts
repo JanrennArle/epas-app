@@ -1,0 +1,348 @@
+/**
+ * The course engine: a module becomes the outline the player, Home and the
+ * module page show, and a student's facts become item states and progress.
+ * Pure and total, like every engine in this folder. Specified in
+ * docs/redesign/data.md section 3; replaces `board.ts`.
+ *
+ * During the lesson rewrite an outcome may still be in the legacy shape
+ * (`lessons`). The outline derives readings and labs from it at run time, so
+ * no content file has to change before the new screens work.
+ */
+import type { Block, LabItem, LearningOutcome, Module, OutcomeItem, PerformanceTask, ReadingItem } from './types'
+
+export type ItemKind = 'pretest' | 'reading' | 'lab' | 'quiz' | 'task' | 'posttest'
+
+export interface CourseItem {
+  /** Unique within the module and stable: 'pre', 'post', '<outcomeId>/<itemId>', '<outcomeId>/quiz', 'task/<taskId>'. */
+  key: string
+  kind: ItemKind
+  title: string
+  /** "Reading • 5 min", built here so every surface says the same thing. */
+  meta: string
+  /** Null for tests and tasks. */
+  minutes: number | null
+  /** False for bench tasks (R18). */
+  counts: boolean
+  /** The item's hash route. */
+  route: string
+  outcomeId?: string
+}
+
+export interface CourseSection {
+  /** 'start', the outcome's id, or 'finish'. */
+  id: string
+  name: string
+  /** The Budget of Work wording, from `module.competencies`, only where it matches the outcome's title. */
+  competency?: string
+  items: CourseItem[]
+}
+
+/** What the engine needs to know about one student and one module. Built by the caller from store.ts. */
+export interface ModuleFacts {
+  preTaken: boolean
+  postTaken: boolean
+  completedOutcomes: string[]
+  itemsDone: Record<string, string>
+}
+
+export type ItemState = 'done' | 'todo' | 'locked'
+
+/** One tick of the progress scale (design-system.md 7.12). Same shape as the kit's `Tick`. */
+export interface ScaleTick {
+  state: 'done' | 'current' | 'todo'
+  sectionStart: boolean
+}
+
+export interface ModuleProgress {
+  done: number
+  total: number
+  minutesLeft: number
+  complete: boolean
+}
+
+export type ContinueState = 'first-run' | 'in-progress' | 'next-module' | 'complete'
+
+const DOT = '•'
+
+/** Titles and minutes for labs derived from a legacy `interactive` block. Subjects, never answers. */
+const LEGACY_LABS: Record<string, { title: string; minutes: number }> = {
+  multimeter: { title: 'Multimeter lab', minutes: 15 },
+  psu: { title: 'Power supply lab', minutes: 8 },
+  troubleshoot: { title: 'Fault finding lab', minutes: 10 },
+  match: { title: 'Activity', minutes: 5 },
+  hotspot: { title: 'Activity', minutes: 5 },
+  sequence: { title: 'Activity', minutes: 5 },
+  workbench: { title: '3D Workbench', minutes: 15 },
+  pcb: { title: 'PCB layout lab', minutes: 15 },
+}
+const UNKNOWN_LAB = { title: 'Lab', minutes: 10 }
+
+function legacyLab(simId: string): { title: string; minutes: number } {
+  return Object.prototype.hasOwnProperty.call(LEGACY_LABS, simId) ? LEGACY_LABS[simId] ?? UNKNOWN_LAB : UNKNOWN_LAB
+}
+
+/**
+ * An outcome's readings and labs, in order. The new shape is returned as
+ * authored. A legacy outcome becomes, for each lesson, a reading of its
+ * blocks without the `interactive` ones, followed by one lab per
+ * `interactive` block, numbered `<lessonId>-lab<n>` in block order.
+ */
+export function outcomeItems(o: LearningOutcome): OutcomeItem[] {
+  if (o.items) return o.items
+  const out: OutcomeItem[] = []
+  for (const lesson of o.lessons ?? []) {
+    const blocks: Block[] = []
+    const labs: LabItem[] = []
+    for (const b of lesson.blocks) {
+      if (b.kind === 'interactive') {
+        const { title, minutes } = legacyLab(b.simId)
+        labs.push({ kind: 'lab', id: `${lesson.id}-lab${labs.length + 1}`, title, minutes, simId: b.simId, config: b.config, brief: '' })
+      } else {
+        blocks.push(b)
+      }
+    }
+    out.push({ kind: 'reading', id: lesson.id, title: lesson.title, learn: [], blocks, summary: [] }, ...labs)
+  }
+  return out
+}
+
+function words(s: string): number {
+  return s.split(/\s+/).filter(Boolean).length
+}
+
+/** Words of prose in a reading: `text`, `note`, `safety`, `example` and `terms` blocks (lessons.md section 2). */
+export function proseWords(r: ReadingItem): number {
+  let n = 0
+  for (const b of r.blocks) {
+    switch (b.kind) {
+      case 'text':
+      case 'note':
+      case 'safety':
+        n += words(b.md)
+        break
+      case 'example':
+        n += words(b.title) + words(b.given) + b.steps.reduce((a, s) => a + words(s), 0) + words(b.result)
+        break
+      case 'terms':
+        n += b.items.reduce((a, t) => a + words(t.term) + words(t.meaning), 0)
+        break
+      default:
+        break
+    }
+  }
+  return n
+}
+
+/**
+ * `max(2, round(proseWords / 90))` plus one for each `steps` block and each
+ * `table`, unless the reading sets `minutes`. Ninety words a minute is slow on
+ * purpose: technical English as a second language, on a phone, at a bench.
+ */
+export function estimateMinutes(r: ReadingItem): number {
+  if (typeof r.minutes === 'number' && Number.isFinite(r.minutes)) return r.minutes
+  const extra = r.blocks.filter(b => b.kind === 'steps' || b.kind === 'table').length
+  return Math.max(2, Math.round(proseWords(r) / 90)) + extra
+}
+
+function plural(n: number, one: string): string {
+  return `${n} ${one}${n === 1 ? '' : 's'}`
+}
+
+/** Where a bench task lives: the last module of its `modules` list (R17). */
+function taskHome(t: PerformanceTask): string | undefined {
+  return t.modules[t.modules.length - 1]
+}
+
+/** Tasks that list this module but appear in a later one: "This module prepares you for". */
+export function preparesFor(m: Module, tasks: PerformanceTask[]): PerformanceTask[] {
+  return tasks.filter(t => t.modules.includes(m.id) && taskHome(t) !== m.id)
+}
+
+/** The competency for an outcome: its title exactly, or its title with the full stop the Budget of Work list carries. */
+function competencyFor(m: Module, o: LearningOutcome): string | undefined {
+  return m.competencies.find(c => c === o.title || c === `${o.title}.`)
+}
+
+/**
+ * The module's outline: "Get started" (pre-test), one section per outcome in
+ * order (its readings and labs, then its quiz), "Finish the module" (bench
+ * tasks placed here, then the post-test). `testLength` is the number of items
+ * in each test form.
+ */
+export function moduleOutline(m: Module, tasks: PerformanceTask[], testLength: number): CourseSection[] {
+  const base = `/m/${m.id}`
+  const testMeta = `Test ${DOT} ${plural(testLength, 'question')}`
+
+  const start: CourseSection = {
+    id: 'start',
+    name: 'Get started',
+    items: [{ key: 'pre', kind: 'pretest', title: 'Pre-test', meta: testMeta, minutes: null, counts: true, route: `${base}/test/pre` }],
+  }
+
+  const outcomes: CourseSection[] = m.outcomes.map(o => {
+    const items: CourseItem[] = outcomeItems(o).map(i => {
+      const minutes = i.kind === 'reading' ? estimateMinutes(i) : i.minutes
+      const label = i.kind === 'reading' ? 'Reading' : 'Lab'
+      return {
+        key: `${o.id}/${i.id}`,
+        kind: i.kind,
+        title: i.title,
+        meta: `${label} ${DOT} ${minutes} min`,
+        minutes,
+        counts: true,
+        route: `${base}/lo/${o.id}/${i.id}`,
+        outcomeId: o.id,
+      }
+    })
+    items.push({
+      key: `${o.id}/quiz`,
+      kind: 'quiz',
+      title: 'Practice quiz',
+      meta: `Practice quiz ${DOT} ${plural(o.quiz.length, 'question')}`,
+      minutes: Math.ceil(o.quiz.length * 1.5),
+      counts: true,
+      route: `${base}/lo/${o.id}/quiz`,
+      outcomeId: o.id,
+    })
+    const competency = competencyFor(m, o)
+    return { id: o.id, name: o.name ?? o.title, ...(competency === undefined ? {} : { competency }), items }
+  })
+
+  const finish: CourseSection = {
+    id: 'finish',
+    name: 'Finish the module',
+    items: [
+      ...tasks.filter(t => taskHome(t) === m.id).map((t): CourseItem => ({
+        key: `task/${t.id}`,
+        kind: 'task',
+        title: t.title,
+        meta: `Bench task ${DOT} ${t.kind === 'group' ? 'Group' : 'Individual'}`,
+        minutes: null,
+        counts: false,
+        route: `${base}/task/${t.id}`,
+      })),
+      { key: 'post', kind: 'posttest', title: 'Post-test', meta: testMeta, minutes: null, counts: true, route: `${base}/test/post` },
+    ],
+  }
+
+  return [start, ...outcomes, finish]
+}
+
+function marked(facts: ModuleFacts, key: string): boolean {
+  const done = facts.itemsDone
+  return Object.prototype.hasOwnProperty.call(done, key) && typeof done[key] === 'string'
+}
+
+function isDone(item: CourseItem, facts: ModuleFacts): boolean {
+  switch (item.kind) {
+    case 'pretest': return facts.preTaken
+    case 'posttest': return facts.postTaken
+    case 'quiz': return item.outcomeId !== undefined && facts.completedOutcomes.includes(item.outcomeId)
+    default: return marked(facts, item.key)
+  }
+}
+
+/**
+ * Done: tests by `preTaken`/`postTaken`, a quiz by `completedOutcomes`, a
+ * reading, lab or task by `itemsDone`. Locked: a reading, lab, quiz or the
+ * post-test before the pre-test. Done is never locked; the pre-test and bench
+ * tasks never lock.
+ */
+export function itemState(item: CourseItem, facts: ModuleFacts): ItemState {
+  if (isDone(item, facts)) return 'done'
+  if (!facts.preTaken && item.kind !== 'pretest' && item.kind !== 'task') return 'locked'
+  return 'todo'
+}
+
+function flat(outline: CourseSection[]): CourseItem[] {
+  return outline.flatMap(s => s.items)
+}
+
+/** Items done out of items that count. Minutes left sums the counted items not done; tests add nothing. */
+export function moduleProgress(outline: CourseSection[], facts: ModuleFacts): ModuleProgress {
+  let done = 0
+  let total = 0
+  let minutesLeft = 0
+  for (const i of flat(outline)) {
+    if (!i.counts) continue
+    total++
+    if (itemState(i, facts) === 'done') done++
+    else minutesLeft += i.minutes ?? 0
+  }
+  return { done, total, minutesLeft, complete: done === total }
+}
+
+/** The scale's ticks: one per counted item, in order; the current tick is the first counted item not done. */
+export function scaleTicks(outline: CourseSection[], facts: ModuleFacts): ScaleTick[] {
+  const ticks: ScaleTick[] = []
+  let current = false
+  for (const s of outline) {
+    let first = true
+    for (const i of s.items) {
+      if (!i.counts) continue
+      let state: ScaleTick['state'] = 'done'
+      if (itemState(i, facts) !== 'done') {
+        state = current ? 'todo' : 'current'
+        current = true
+      }
+      ticks.push({ state, sectionStart: first })
+      first = false
+    }
+  }
+  return ticks
+}
+
+/** The item with this key, or null. */
+export function findItem(outline: CourseSection[], key: string): CourseItem | null {
+  return flat(outline).find(i => i.key === key) ?? null
+}
+
+function step(outline: CourseSection[], key: string, by: 1 | -1): CourseItem | null {
+  const all = flat(outline)
+  const at = all.findIndex(i => i.key === key)
+  if (at < 0) return null
+  return all[at + by] ?? null
+}
+
+export function nextItem(outline: CourseSection[], key: string): CourseItem | null {
+  return step(outline, key, 1)
+}
+
+export function prevItem(outline: CourseSection[], key: string): CourseItem | null {
+  return step(outline, key, -1)
+}
+
+/**
+ * The first item in outline order that is neither done nor locked. Before
+ * the pre-test that is the pre-test, so this never points at a locked item.
+ * Bench tasks are reached in their place.
+ */
+export function firstOpenItem(outline: CourseSection[], facts: ModuleFacts): CourseItem | null {
+  return flat(outline).find(i => itemState(i, facts) === 'todo') ?? null
+}
+
+/**
+ * Where Home's "continue" card points. A module is started when one counted
+ * item is done (a ticked bench task alone does not start it).
+ * - first-run: no module started; the first module.
+ * - in-progress: the first module that is started and not complete.
+ * - next-module: none in progress, some not complete; the first of those.
+ * - complete: every module complete; the last module, no item.
+ */
+export function continueTarget(
+  all: { module: Module; outline: CourseSection[]; facts: ModuleFacts }[],
+): { moduleId: string; item: CourseItem | null; state: ContinueState } {
+  const rows = all.map(a => ({ ...a, p: moduleProgress(a.outline, a.facts) }))
+  type Row = (typeof rows)[number]
+  const pick = (r: Row, state: ContinueState) =>
+    ({ moduleId: r.module.id, item: state === 'complete' ? null : firstOpenItem(r.outline, r.facts), state })
+  const started = (r: Row) => r.p.done > 0
+
+  const first = rows[0]
+  if (!first) return { moduleId: '', item: null, state: 'first-run' }
+  if (rows.every(r => r.p.complete)) return pick(rows[rows.length - 1] ?? first, 'complete')
+  if (!rows.some(started)) return pick(first, 'first-run')
+  const current = rows.find(r => started(r) && !r.p.complete)
+  if (current) return pick(current, 'in-progress')
+  return pick(rows.find(r => !r.p.complete) ?? first, 'next-module')
+}
