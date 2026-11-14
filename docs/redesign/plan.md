@@ -135,7 +135,7 @@ Nothing visible changes. This phase makes every later mistake loud.
   stored snapshot (find whether `tests/export.test.ts` already does this; if so, do not duplicate).
 - **Browser check:** none.
 
-### [ ] 0.3 Inventory of tokens and classes · Sonnet
+### [x] 0.3 Inventory of tokens and classes · Sonnet
 
 - **Read:** `design-system.md` section 2.3 and 7.14.
 - **Do:** write `docs/redesign/inventory.md`: every custom property and every class in `src/index.css`
@@ -602,3 +602,28 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   "Correct" after the heading passed. It now reads text nodes one per line.
 - 0.2: `npm test` 704 of 704 passed on this run (the `analog-face` timeout did not occur this time; it
   is still intermittent). `npx tsc -b` clean. No browser check (the task has none).
+- 2026-11-14, task 0.3 (Sonnet 5.5): wrote `docs/redesign/inventory.md` and saved 24 baseline screenshots to
+  `docs/redesign/baseline/` (the browser tool's captures were copyable from its result folder). No code
+  changed. `src/index.css` is where the plan said (557 lines).
+- 0.3, findings task 0.4 and 1.1 must act on: **19 token names are missing from `design-system.md` 2.3**:
+  `--tape`, `--tape-ink`, `--steel-hi` (global, die with `.tape` and the board); ten `.service`-scoped
+  (`--night`, `--deep`, `--dusk`, `--teal`, `--amber`, `--sunset`, `--white`, `--grey`, `--phosphor`,
+  `--sv-danger`); six `.pcb`-scoped (`--pcb-board`, `--pcb-edge`, `--pcb-copper`, `--pcb-silk`, `--pcb-hole`,
+  `--pcb-rat`). The scoped ones belong in section 10 or 13, not the 2.3 table. Proposed values are in
+  inventory section 1.
+- 0.3, **a conflict for 1.1:** the plan says delete every `prefers-color-scheme` block outside `.instrument` and
+  `.service`, but `src/index.css` has a second one on `.pcb` (lines 484 to 493, dark `--pcb-*` values). The
+  test in 1.1 would fail on it. Suggested: delete it with the root one. Also `--fill` (inline on `.slot`,
+  board only) collides in name with the new `--fill` token; harmless, and the board goes in 3.5.
+- 0.3, two `matchMedia('(prefers-color-scheme: dark)')` listeners exist in TS (`meter/Scene3D.tsx`,
+  `workbench/Scene3D.tsx`). They only re-read tokens, so they are harmless once the tokens stop changing with
+  the scheme; `src/interactives/` is not edited.
+- 0.3, the app has a **real dark theme today**, and the dev browser's default is dark, so a screenshot taken
+  without forcing the scheme is dark. Baselines are 390 px light and dark, 1280 px light only (800 x 500 frame:
+  the top of each page). The multimeter's other three modes, the Workbench's other appliances and modes were
+  not opened. Class "used by" lists come from `className` text only; four of the five classes with no hit
+  (`.callout--note`, `.tape-heading--*`) are probably built by concatenation, only `.tile` is truly unused.
+- 0.3, 273 hard-coded colour literals under `src/interactives/` (list in inventory section 5). The plan's 1.3
+  "white on white" check should look at near-white object colours (`#EEEEE6`, `#F3F2EC`, `0xeef1f3`,
+  `0xf2f5f4`) against the new white scene ground. `.instrument` is used by `PowerSupplySim.tsx` only.
+- 0.3 had no tests; `npm test` and `npx tsc -b` run before the commit (see the commit report).
