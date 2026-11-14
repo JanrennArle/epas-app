@@ -347,7 +347,10 @@ to icons. Run the gate test. Drive every tab and every module at both widths.
   (find) for the traps about `simId` and success encoding.
 - **Do:** `LabFrame` and the lab item body; full screen as a class on the mounted frame.
 - **Files:** `src/ui/player/LabFrame.tsx` (new), `src/ui/player/LabBody.tsx` (new),
-  `src/interactives/registry.ts` (find, read only), `src/index.css` (find).
+  `src/interactives/registry.ts` (find, read only), `src/index.css` (find), and, for the white-on-white
+  fix only (Handover notes, 1.3), `src/interactives/workbench/Scene3D.tsx` and
+  `src/interactives/meter/Scene3D.tsx`: the line that reads the theme tokens moves from
+  `document.documentElement` to the canvas's parent element, and nothing else in either file changes.
 - **Tests first:** in `tests/player.test.tsx`: the lab component receives the `simId`, `config` and
   `moduleId` of the pinned list; toggling full screen does not remount it (a mount counter).
 - **Browser check:** a multimeter lab, a Service Mode scenario and a match activity from their lesson
@@ -851,3 +854,9 @@ rules), `docs/superpowers/plans/STATUS.md` (find) and `CARRY-FORWARD.md` (find).
   visible everywhere tried. No token value changed, so the mockups were not rebuilt.
 - 1.3, checks: `npm test` 772 of 772 (764 plus 8), `npx tsc -b` clean, `npm run verify:offline` passed
   (22 files, 9 fonts). The `analog-face` timeout did not occur.
+- 2026-11-15, Phase 1 coordinator (Opus 5.5), closing the phase: re-read the 1.3 diff and re-ran `npm test`
+  (772 of 772) and `npx tsc -b` (clean) on `488c462`; the `epas-before` worktree and launch entry are gone.
+  **Decision:** 4.3's Files list now names both `Scene3D.tsx` files, narrowly, so the white-on-white fix
+  1.3 found (lamp handle, fan base) lands with the lab frame instead of stalling on rule 8. The edit is
+  the token-read line only; scene geometry, colours and the danger and highlight logic stay untouched.
+  1.3 was cut off once by an API usage limit and resumed from its saved transcript; nothing was lost.
