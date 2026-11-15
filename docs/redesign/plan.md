@@ -249,7 +249,7 @@ No screen changes. All Opus: every later phase stands on this.
   equal those without it.
 - **Browser check:** none.
 
-### [ ] 2.4 The content guard · Opus
+### [x] 2.4 The content guard · Opus
 
 - **Read:** `data.md` section 7, `lessons.md` section 5.
 - **Do:** `tests/course-content.test.ts` in transition mode (an outcome may still have `lessons`).
@@ -1028,3 +1028,91 @@ unreviewed banner that 2.1 removed). No code.
   `dropCheckMarks(copy)` call and a private helper in `toBundle`; every store without `itemsDone` exports
   byte for byte as before, held by `tests/export-snapshot.test.ts`). The coordinator read the diff,
   re-ran `npm test` (872 of 872) and `npx tsc -b` (clean), and committed it.
+- 2026-11-15, task 2.4 (Opus 5.5): new `tests/course-content.test.ts` (111 tests) and
+  `tests/fixtures/course/` (`good.ts`, `bad.ts`). Nothing under `src/` changed. The guard is a function
+  `checkModule(module, context)` in the test file that returns violations, each tagged with one of 27
+  rule ids. It is proved four ways: (1) the nine modules as they are report nothing; (2) the
+  `lessons.md` 6 sample, put in as Module 1's `lo3` (the other two m1 outcomes stay legacy), reports
+  nothing against m1's quiz keys and the whole bank; (3) 62 bad fixtures each report **exactly** the
+  rules they name, so a rule that stops firing and a rule that fires on the wrong thing both fail;
+  (4) 21 edge fixtures sit on every limit and must pass. A meta-test fails if a rule has no bad
+  fixture. `good.ts`'s items array was cut straight out of the `lessons.md` code block, not retyped;
+  its quiz is m1 lo3's own.
+- 2.4, **transition mode.** Rules about how a new item is built (at least one reading, labs after a
+  reading, an example, no `interactive` block, unique ids, no `quiz` id, the reading and lab caps) apply
+  to outcomes with `items` only. Rules about what a student reads (dashes, answer surfaces, bank cases,
+  diagrams, section names, the competency line) apply to legacy outcomes too, through the readings and
+  labs `outcomeItems` derives, because that is what the outline shows until Phase 6. An outcome with
+  both `lessons` and `items` fails `shape` (2.2's note). 6.10 should make `shape` require `items` and
+  run the new-shape rules on every outcome.
+- 2.4, **decisions beyond the letter of data.md 7** (each has its own bad fixture):
+  1. `id-format`: an item id is lower-case letters, digits and single hyphens (`r1`, `lab1`,
+     `l1-lab1`). A slash or a space in an id breaks the route `<outcomeId>/<itemId>`.
+  2. `steps-title`: every `steps` block in a new reading has a non-blank `title` (lessons.md 3 lists
+     "Procedure: steps block with a title" among the parts the guard checks). `reading-blocks`: a reading
+     has at least one block (the explanation is required).
+  3. `sim` checks an **own** key of `SIMS`. `getSim('constructor')` returns `Object`'s constructor, so a
+     truthiness check would let `simId: 'constructor'` through (fixture, and mutation M18 below).
+  4. **Answer surfaces** are the section name as the outline shows it (`name ?? title`), every reading
+     and lab title, `learn` lines, lab briefs and diagram captions, against this module's formative mcq
+     keys and bank keys. Matching ignores case. A key under 12 characters counts only as a whole word:
+     a letter or digit on either side breaks it ("continuity" is not in "discontinuity", "270 ohms" is
+     not in "1270 ohms"); 12 or more is a substring. It is written with `indexOf`, with no RegExp built
+     from a string, so the backslash trap cannot happen in the guard itself; the trap was still
+     mutation-checked (M25a below).
+  5. **Bank cases** read every string of a derived reading (title, learn, summary, every block) against
+     **the whole bank**, not only the module's: a reading in one module must not turn another module's
+     post-test into recall. Stems and keyed options, verbatim, with the same matching. **Three bank keys
+     are exempt** (`BANK_TERM_KEYS`): "A thermistor", "The main board", "A shaded pole motor". They are
+     names of parts, not cases, and today's m3 lo1, m9 lo2, lo5 and lo6 lessons already say them; a
+     literal rule would forbid m3 and m9 from naming what they teach. They stay answer surfaces (no
+     title may say them). The bank is frozen, so the list cannot grow by accident, and a test holds that
+     each is a real keyed bank option of at most three words after its article, with no digit.
+     "270 ohms" and "10 kilohms" (numbers, so cases) are not exempt.
+  6. `name-unique` compares section names as shown (`name ?? title`), so a `name` equal to another
+     outcome's title also fails. `dash` also reads the outcome `title`, and skips `config` (passed to a
+     simulation, never shown, frozen).
+  7. **The competency line.** `competency-line`: what the module page prints is in
+     `module.competencies`. The engine guarantees it and content cannot break it, so its bad fixture is
+     a broken outline function. `competency-missing`: every outcome prints a line, except the pinned list
+     `NO_COMPETENCY_LINE = ['m2/lo1']`. Outcome titles are not frozen, so without this a Phase 6 title
+     edit would drop a line silently. A second test fails if m2 lo1 starts matching, so **6.2 may give
+     m2 lo1 the full Budget of Work wording** (the BoW and the competency both read "Discuss the
+     procedures for PCB designing, including design software and layout transfer techniques") **and
+     must then delete the entry**. `m2.ts` was not edited (not this task's file).
+- 2.4, **for 4.2 (the diagram registry):** the guard reads diagram ids from an export named
+  **`DIAGRAMS`** (an object keyed by `diagramId`) in `src/content/diagrams/index.ts`, through
+  `import.meta.glob`, so the file may be absent today. Until it exists every `diagramId` fails to
+  resolve. If 4.2 names the export differently, a test fails and says so. The guard also scans every
+  file under `src/content/diagrams/` for U+2014 and U+2013 (a drawing's labels are text a student reads).
+- 2.4, **handover 0.4's freeze hole is held:** an `interactive` block added to a new reading's `blocks`
+  fails `no-interactive` (two fixtures, one at the end and one at the start of a reading; mutation M5
+  fails both).
+- 2.4, the sample's outline lines are pinned as the engine computes them: "Reading • 4 min",
+  "Reading • 5 min", "Lab • 15 min", "Practice quiz • 3 questions" (2.2's note: `lessons.md` 6 says 5 and
+  7). If 6.1 wants 5 and 7 it must set `minutes`, and that test changes with it.
+- 2.4, red first: with `checkModule` returning `[]`, 63 of 111 failed (every bad fixture and the broken
+  engine). Then 111 of 111, after one fixture of mine was fixed (a caption that did not actually contain
+  its key).
+- 2.4, mutation checks (44, each restored from a copy; `git status` showed `src/` clean after): every
+  one killed. In the guard: neither shape passes (1 failed), has-reading off (2), a lab before a
+  reading allowed (1), example off (3), **interactive in a reading allowed (2)**, ids unique up to two
+  (2), `quiz` not reserved (2), id format `.*` (3), title 61 (1), learn floor 1 (1), learn cap 5 (1),
+  learn floor 3 (1 edge), summary floor 2 (1), summary cap 6 (1), prose 501 (1), prose `>=` 500 (1
+  edge), steps 10 (1), table 9 (1), minutes from the override only (1), minutes cap 11 (2), floor 3
+  (2), blank steps title allowed (1), reading-blocks off (1), `sim` by truthiness (1), blank brief
+  allowed (1), lab minutes 4 (1) and 21 (1), diagrams checked in the new shape only (1), em dash only
+  (4), dash skipping name and title (1), **plain `includes` with no word boundary (5)**, **a RegExp
+  boundary written as one backslash inside a template literal, the backspace trap (8)**, a correct
+  double-backslash RegExp with the key unescaped (1: "4.7" matched "4x7"), haystack not lower-cased
+  (6), every key whole-word (2), every key substring (5), learn not a surface (1), brief not a surface
+  (1), caption not a surface (1), section name not a surface (1), item titles not a surface (6), bank
+  stems of this module only (1), no term exemption (2: m3 and m9), names from `name` only (1), no m2
+  exception (1), competency-line off (1), competency-missing off (1), bank keys not read (2), bank-case
+  skipping steps blocks (1). In the engine: `competencyFor` returning the title (94), the section name
+  ignoring `name` (4). One equivalent mutant was found, and the code was simplified rather than tested:
+  walking a legacy outcome's `lessons` blocks for diagrams as well as its derived readings (the
+  readings already hold those blocks).
+- 2.4: no browser check (the task has none). `npm test` 983 of 983 (872 plus 111), `npx tsc -b` clean,
+  `tests/content-freeze.test.ts` untouched and passing. The new files are ASCII only; the dashes in
+  them are written as `—` and `–` escapes.
