@@ -259,7 +259,7 @@ No screen changes. All Opus: every later phase stands on this.
   the answer-surface rule with a title that contains a keyed option, and with the word-boundary case.
 - **Browser check:** none.
 
-### [ ] 2.5 Phase 2 review · Opus
+### [x] 2.5 Phase 2 review · Opus
 
 Read the engine against `product.md` and `data.md` line by line. Confirm nothing in `src/lib/` other
 than `store.ts` touches `localStorage`. `npm test`, `npx tsc -b`.
@@ -1116,3 +1116,84 @@ unreviewed banner that 2.1 removed). No code.
 - 2.4: no browser check (the task has none). `npm test` 983 of 983 (872 plus 111), `npx tsc -b` clean,
   `tests/content-freeze.test.ts` untouched and passing. The new files are ASCII only; the dashes in
   them are written as `\u2014` and `\u2013` escapes.
+- 2026-11-15, task 2.5 (Opus 5.5), the Phase 2 review. Read the whole phase diff (`e6214f7..HEAD`) and read
+  `src/lib/course.ts` line by line against `data.md` 3, `product.md` 2 and 4, `screens/home.md`,
+  `module.md`, `player.md` and `design-system.md` 7.3 and 7.12; `src/lib/store.ts` against `data.md` 5 and
+  CLAUDE.md "The service worker"; `src/lib/types.ts` against `data.md` 2; and 2.3's `src/lib/export.ts` edit
+  on its merits. **Nothing in `src/` but `src/lib/store.ts` names `localStorage`, `sessionStorage` or
+  `indexedDB`** (grep of all of `src/`, not only `src/lib/`), and that is now a guard (below).
+- 2.5, **the engine is right.** Every rule in `data.md` 3 is implemented as written: section and item order,
+  task placement (last module of the list), done (tests by `preTaken`/`postTaken`, a quiz by
+  `completedOutcomes`, the rest by own string entries of `itemsDone`), locked (before the pre-test, never
+  when done, never the pre-test or a task), counts (tasks excluded), `complete`, minutes (`max(2,
+  round(w/90))` plus steps and tables; quiz `ceil(n * 1.5)`; tests and tasks 0), the legacy derivation and
+  its lab table, and the key and route table (`/test/pre`, `/test/post`, matching `Assessment.tsx`).
+  `continueTarget` gives the five Home states of `home.md`. `firstOpenItem` cannot return null or a locked
+  item for an incomplete module (an incomplete module without its pre-test has the pre-test open). No
+  defect found in `course.ts` or `types.ts`.
+- 2.5, **2.3's `export.ts` edit is right.** `toBundle` deep-copies before `dropCheckMarks`, so the caller's
+  store is untouched; an entry with no `itemsDone` is never touched; and key order survives byte for byte:
+  an entry made by `markItemDone` gains `started` after `itemsDone`, so deleting `itemsDone` leaves
+  `completedOutcomes, started`, the order `markOutcomeComplete` writes on its own.
+- 2.5, **my own mutation checks** (not repeats of 2.2 to 2.4's lists; every one restored, `git status`
+  clean after each run). `course.ts`, 14: killed 12 (lab `config` defaulted to `{}`, quiz done by any
+  completed outcome, an uncounted task taking the section's first tick, `complete` by `some`, in-progress
+  ignoring started, competency by prefix, an unknown key stepping from -1, post-test route `pre`, locked
+  checked before done, post-test never locked, started counting ticked tasks, locked items left out of
+  minutes left); **survived 2**: the own-key check in `legacyLab` dropped, and the `minutes` override
+  tested by truthiness. `store.ts`, 6: killed 3; **survived 3**: `markItemDone` overwriting a damaged
+  entry, or a damaged `modules` map (both claimed by 2.3's decision 2, neither tested), and dropping the
+  own-key check on the `modules` map in `itemsDone()` (equivalent: `__proto__` and `constructor` fall to
+  `{}` either way). `export.ts`, 4: killed 2; **survived 2**: an entry of check marks alone kept as `{}`,
+  and a damaged `completedOutcomes` string dropped as if empty. The guard, 8: killed 5; **survived 3**:
+  `contains` stopping at the first occurrence, the surface rule reading form A bank keys only, and the
+  new-shape rules also run on an outcome with both shapes (equivalent until 6.10: `shape` already fires).
+- 2.5, **defects found and fixed** (tests written first; each survivor above except the two equivalents
+  now fails, re-run):
+  1. **The content guard never held the post-test.** Every bank fixture in `tests/fixtures/course/bad.ts`
+     used a form A item, so a guard reading only the pre-test form, for surfaces or for bank cases, passed
+     all of them, and the post-test (form B) is the measurement a surface must never answer. Four
+     fixtures added, each quoting Module 1's form B items from the bank so they cannot drift: a short
+     post-test key in a lab title (answer-surface), a long one in a `learn` line (answer-surface and
+     bank-case, since a `learn` line is both a surface and reading text), a short post-test key and a
+     post-test stem in a reading (bank-case). Killed: surface keys form A only (2 failed), bank-case form A
+     only (3).
+  2. **`contains` stopping at its first match** survived; a test now holds a whole-word key after an
+     earlier match inside a longer word ("a discontinuity to continuity", "1270 ohms, then 270 ohms").
+  3. **Untested claims in 2.2 and 2.3's decisions**, now tested: a `simId` named like a prototype member
+     (`constructor`, `toString`, `__proto__`, `hasOwnProperty`) gets the plain "Lab", 10 min fallback, not
+     a lab with no title and "undefined min"; an authored `minutes: 0` is kept (so the guard's 2 to 10
+     rule sees it) and `NaN` falls back; `markItemDone` over a null or array `modules` map, or a null,
+     string or array entry, leaves the stored string byte for byte and does not throw (assigning onto a
+     string entry would throw in strict mode); `toBundle` drops an entry holding nothing but `itemsDone`
+     and keeps a damaged entry as it would be without check marks.
+  4. **A store defect older than the redesign** (since `8b4e42a`): `loadState` replaced a payload that is
+     not JSON with a fresh state and **kept nothing**, while CLAUDE.md says an unreadable payload is
+     salvaged to `epas.v1.unreadable.<timestamp>` first. Only the unknown-version path salvaged. Fixed in
+     `src/lib/store.ts` with a private `salvage(raw)` used by both paths; the salvage write is also now in a
+     `try`, because on a full storage the old unguarded `setItem` made `loadState` throw on an unknown
+     version. A blocked storage (raw still null) salvages nothing, as before. Tests in
+     `tests/store.test.ts` (red first: 1 failed); mutation-checked by removing either call (1 failed each).
+     Browser, `epas-dev`: a truncated `epas.v1` at 390 px gave one salvage key holding the exact raw
+     string, a fresh participant code and the consent screen, `scrollWidth` 390; a reload at 1280 px kept
+     the same code and added no second salvage key. `SCHEMA_VERSION` and `migrate()` are untouched.
+  5. **A new guard: only `store.ts` touches browser storage.** `tests/store.test.ts` scans every
+     `.ts`, `.tsx`, `.js`, `.jsx` and `.mjs` file under `src/` for `localStorage`, `sessionStorage` or
+     `indexedDB` outside `src/lib/store.ts`. Mutation-checked: `sessionStorage` in `src/lib/pdfText.ts` and
+     `window.localStorage` in `src/ui/Shell.tsx` (1 failed each). It cannot see a name built from pieces.
+     **7.2: add it, `tests/course.test.ts`, `tests/course-content.test.ts`, `tests/content-freeze.test.ts`
+     and `tests/store-items.test.ts` to CLAUDE.md's guard and engine test lists** ("Twenty-three suites" is
+     out of date), and say there that a non-JSON payload is salvaged too. Not edited here (no code task
+     edits documents).
+- 2.5, **for the builders of Phases 3 and 4, from reading the engine:**
+  - `markItemDone(moduleId, item.key)` takes the **course key** (`lo1/r1`, `task/t1`), unprefixed; the store
+    tests use keys like `m1/lo1/r1`, which are only arbitrary strings there. A prefixed key never ticks a row.
+  - A bench task's row lives in its **home module** (the last of `task.modules`). The standalone
+    `/tasks/:taskId` sheet (4.6) must mark `task/<id>` under that module, not under the module it was opened
+    from, or the player's row never ticks.
+  - `outcomeItems` returns an authored outcome's `items` array itself, not a copy. Never mutate it.
+  - `markItemDone` accepts any key, but `pre`, `post` and `<outcome>/quiz` are never done by a check mark
+    (tested in `tests/course.test.ts`), so a screen cannot fake a test or a quiz by marking it.
+- 2.5: no browser check is listed for this task; the one above covers the only behaviour this review
+  changed. `npm test` 995 of 995 (983 plus 12), `npx tsc -b` clean, `tests/content-freeze.test.ts`
+  untouched and passing. Nothing under `src/` changed but `src/lib/store.ts`.
