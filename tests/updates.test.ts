@@ -43,6 +43,16 @@ describe('when an update may be offered', () => {
     expect(mayPrompt('/tasks/t1-test')).toBe(true)
   })
 
+  // The player's routes (product.md 3). A lost practice answer is a redo
+  // that costs nothing, as on the lesson route before them.
+  it('on the player routes', () => {
+    expect(mayPrompt('/m/m1/lo/lo1/r1')).toBe(true)
+    expect(mayPrompt('/m/m4/lo/lo2/l1-lab1')).toBe(true)
+    expect(mayPrompt('/m/m1/lo/lo3/quiz')).toBe(true)
+    expect(mayPrompt('/m/m2/task/t1')).toBe(true)
+    expect(mayPrompt('/m/m2/task/t1/')).toBe(true)
+  })
+
   it('allows an unknown route rather than blocking forever', () => {
     expect(mayPrompt('/nothing-here')).toBe(true)
   })

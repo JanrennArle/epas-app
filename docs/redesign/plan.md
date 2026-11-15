@@ -268,7 +268,7 @@ than `store.ts` touches `localStorage`. `npm test`, `npx tsc -b`.
 
 ## Phase 3: shell and navigation
 
-### [ ] 3.1 The shell · Opus
+### [x] 3.1 The shell · Opus
 
 - **Read:** `screens/shell.md`, `design-system.md` 7.1 and 7.2.
 - **Do:** the four chrome modes, the tabs, the bottom tab bar, the skip link. The consent gate keeps
@@ -1197,3 +1197,88 @@ unreviewed banner that 2.1 removed). No code.
 - 2.5: no browser check is listed for this task; the one above covers the only behaviour this review
   changed. `npm test` 995 of 995 (983 plus 12), `npx tsc -b` clean, `tests/content-freeze.test.ts`
   untouched and passing. Nothing under `src/` changed but `src/lib/store.ts`.
+- 2026-11-16, task 3.1 (Opus 5.5): `src/ui/Shell.tsx` now draws the four chrome modes of `shell.md`. Built
+  from `design-system.md` 6, 7.1, 7.2 and `mockups/_src/shared.css`: the `.topbar` (wordmark "EPAS Grade 12",
+  the `.tabs` from 768 px, the participant code from 768 px), the fixed `.tabbar` below 768 px (House, Flask,
+  ChartBar; the current icon `weight="fill"`), the `.playerbar` below 1024 px in player mode, the `.testbar`,
+  and bare mode (brand only) on `/consent`. Evaluate left the tab row (R15); it is reached from Progress's
+  existing link and marks Progress current. A "Skip to content" link is the first focusable element in every
+  mode and `main#main` is the only `main`. The gate is unchanged in substance (same `OPEN` list, exact
+  paths). The update prompt now sits under the bars, after the skip link; it is not restyled (5.5).
+- 3.1, **files beyond the plan's list, and why each was needed:**
+  1. `src/lib/chrome.ts` (new): `routeChrome`, `playerModuleId`, `currentTab`, pure, so the mode and tab
+     rules are held by a test (CLAUDE.md: behaviour worth testing goes in an engine).
+  2. `src/ui/chrome.ts` (new): the shell's context and three hooks. 4.1 and 4.5 do not list `Shell.tsx`
+     in their files, so the shell must already offer what they plug into. **For 4.1:**
+     `useOutlineDrawer()` returns `{ open, setOpen, focusButton }`; mounting it shows the player bar's
+     Outline button (`aria-controls="outline"`, so **the drawer element must have `id="outline"`**); the
+     button only opens, the Player closes it, and unmounting hides the button and closes the drawer.
+     `useShellRefresh()` re-reads the player bar's count after a write that does not change the route
+     ("Mark lab as done", a quiz completed in place); a route change re-reads it anyway. **For 4.5:**
+     `useTestMode(name | null, onLeave)`: pass the test's name while the sitting is in progress and the
+     shell shows only the test bar; pass `null` before Start and after Submit for app chrome. Leave calls
+     the newest `onLeave`; the "Leave the test?" dialog is Assessment's to draw. `Assessment.tsx` was
+     **not** wired here (it has no Before state yet, and a Leave without the dialog would lose answers), so
+     the test route shows app chrome until 4.5. Every hook is inert outside a `Shell`, so a Player test
+     without the shell still works.
+  3. `src/lib/store.ts`: `moduleFacts(moduleId)` (read only: both tests, completed outcomes filtered to
+     strings, `itemsDone`), because the player bar's "d of t items done" needs `ModuleFacts` and no reader
+     existed. **3.3, 3.4 and 4.1 should use it** rather than build facts again, so every count agrees. A
+     damaged entry reads as nothing done. `SCHEMA_VERSION`, `loadState` and every writer are untouched.
+  4. `src/App.tsx`: the route table is exported as `routes` (the gate test walks the real table, so a
+     route added without `Shell` fails it), and every screen is wrapped in a new `LegacyPage` (exported
+     from `Shell.tsx`), the old `.wrap` frame. The shell's `main` no longer sets a width, because the
+     rebuilt screens bring their own (`.page`, the player) and would otherwise get a double gutter. **A
+     task that rebuilds a screen drops `LegacyPage` on its route** (3.3: `<Shell><Home /></Shell>`); 7.1
+     deletes it once unused.
+- 3.1, decisions: player mode is `/m/<id>/lo/...` and `/m/<id>/task/...` (the outcome redirect included);
+  a player route for an unknown module falls back to app chrome, so the not-found card shows with tabs.
+  The player bar says "Module n" from the module's position in `MODULES`, and keeps a blank 44px space
+  where the Outline button goes until a page registers an outline. The skip link's `href="#main"` has its
+  default cancelled (the hash router owns the hash) and focuses `main` (`tabIndex=-1`, no ring on `main`).
+  **Tab focus rings are drawn inside** (`outline-offset: -5px`, radius 12) on `.tab` and `.tabbar a`,
+  against `design-system.md` 6's 2px outset: those links fill a bar that sits on the viewport edge, and
+  the outset ring was cut off at the top at 1280 px (seen in the browser). Every other stop keeps the
+  outset ring. `.iconbtn` (from `shared.css`) is now in `index.css`; 4.1 reuses it. `.nav-link` is used by
+  nothing now (left for 7.1).
+- 3.1, tests: `tests/shell.test.tsx` (55): the gate over the eight `shell.md` paths through the real route
+  table and through a mount-counting probe (never mounted, not even once), the open paths and lookalikes,
+  the mode and tab rules, each mode's chrome, the player count and its refresh, the Outline button, test
+  mode and its newest Leave handler, the skip link in each mode, one `main` on every routed screen,
+  `moduleFacts`, and no `prefers-color-scheme` or hex colour in `Shell.tsx`. **The real-route walk uses
+  `useRoutes` inside a `MemoryRouter`**, not `createMemoryRouter`: under jsdom a data router's navigation
+  builds a fetch Request whose AbortSignal undici rejects, so the redirect never lands (an unhandled
+  rejection and an empty body). `tests/updates.test.ts` gains one test (the reading, lab, quiz and task
+  paths are allowed); its existing tests are untouched and `mayPrompt` needed no change. The gate tests
+  passed against the old `Shell` too, since the gate already existed; the mutation checks are what prove
+  them.
+- 3.1, mutation checks (17 kept, each restored; the files compared byte for byte with saved copies after):
+  gate removed (17 failed), open paths matched by prefix (1), the `/progress` route without `Shell` (3),
+  the requested screen rendered beside the redirect (9), `/evaluate` not under Progress (2), tab bar in
+  player mode (1), skip link not first (5), skip default not cancelled (1, after adding the
+  `fireEvent.click(...) === false` assertion, since a MemoryRouter cannot show the hash jump), stale Leave
+  handler (1), Outline button always shown (1), `preTaken` reading the post-test (2), refresh a no-op (1),
+  a hex colour in `Shell.tsx` (1), `LegacyPage` rendering a second `main` (1), the player pattern without
+  its segment boundary (1), test mode ignored (3), `moduleFacts` dropping completed outcomes (4). One
+  mutation of mine changed nothing and was discarded. **Trap for the next mutation script on this
+  machine:** Python's text-mode write turns LF into CRLF, so restore from byte copies, not from the script.
+- 3.1, browser check (epas-dev, light scheme). **390 x 844:** cleared site data and opened
+  `#/m/m1/lo/lo3/r2`: landed on `#/consent` in bare mode (brand only, no tabs, no code, no tab bar), skip
+  link first; "I agree" landed on `#/` (Home), as today's gate does. Home: top bar 52px,
+  `rgba(245,243,238,0.82)` with `saturate(1.8) blur(16px)`, tabs and code hidden, tab bar fixed at y 786
+  and 58px tall, Learn current (ink, 700), Labs and Progress `--ink-3` at 500, shell padding-bottom 58px.
+  Real Tab presses: Skip to content (shows at 8,8 with its ring), the brand, then the page. `#/m/m1/lo/lo1`:
+  player mode, no tab bar, app bar hidden, player bar 52px on the white material reading "Module 1" over
+  "0 of 10 items done", close link 44 x 44 "Back to the module" to `#/m/m1`. Twelve routes (`/`, m1, m9,
+  labs, a lab, progress, evaluate, teacher, t1, the pre-test page, an m4 lesson, a 404): `scrollWidth`
+  390, one `main`, the right tab current. **1280 x 800:** cleared data, same deep link, consent, "Use the
+  app without taking part", Home. Tab: skip link, brand, Learn, Labs, Progress, each `:focus-visible` with
+  the accent ring fully visible (after the inset fix above); the code shows at the right. Enter on the
+  skip link focused `main#main` and left the hash at `#/progress`; the next Tab reached the first link in
+  the page. Player route: the app bar (`topbar--player`) with Learn current, player bar hidden, no tab
+  bar. Ten routes with no horizontal overflow. No console errors. **Not seen in the running app:** test
+  mode and the Outline button (nothing uses them until 4.5 and 4.1; the suite covers them), the update bar
+  with a real pending worker (component unchanged), and the translucent-bar scroll check on a phone (still
+  3.5's, handover 1.3).
+- 3.1 checks: `npm test` 1051 of 1051 (995 plus 56), `npx tsc -b` clean, `tests/content-freeze.test.ts`
+  untouched and passing.

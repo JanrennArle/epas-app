@@ -348,6 +348,122 @@ ul { list-style: disc; }
 .nav-link[aria-current="page"] { color: var(--ink); font-weight: 650; }
 @media (hover: hover) and (pointer: fine) { .nav-link:hover { color: var(--ink); } }
 
+/* ---------- the shell (screens/shell.md; design-system.md 6, 7.1, 7.2) ----------
+   Four modes on .shell: app (top bar, tab bar below 768 px), player (the player bar
+   below 1024 px, the app bar from 1024 px, no tab bar), test (the test bar alone) and
+   bare (the brand alone). The bars are the one translucent material; content scrolls
+   under them. */
+.shell { min-height: 100dvh; }
+.shell-main { display: block; }
+.shell-main:focus { outline: none; }
+.skip {
+  position: absolute; top: 8px; left: 8px; z-index: 60;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
+  border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-2);
+  font-size: var(--text-sm); font-weight: 600; text-decoration: none;
+  transform: translateY(calc(-100% - 16px));
+}
+.skip:focus { transform: none; }
+
+.topbar, .playerbar, .testbar, .tabbar {
+  -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px);
+}
+.topbar {
+  position: sticky; top: 0; z-index: 30; height: var(--topbar-h);
+  display: flex; align-items: center; gap: 28px; padding: 0 var(--gutter);
+  background: var(--bar); border-bottom: 1px solid var(--hairline);
+}
+.brand {
+  display: flex; align-items: center; gap: 6px; min-height: 44px;
+  font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); text-decoration: none;
+}
+.brand span { font-weight: 500; color: var(--ink-3); letter-spacing: -0.01em; }
+.tabs { display: none; align-self: stretch; gap: 4px; }
+.tab {
+  display: flex; align-items: center; padding: 0 10px;
+  font-size: var(--text-sm); font-weight: 500; color: var(--ink-3); text-decoration: none;
+  transition: color var(--dur-press) ease;
+}
+.tab[aria-current="page"] { color: var(--ink); font-weight: 650; }
+/* The tabs fill the bar's height, and the bars sit on the viewport's edge, so the usual
+   outset ring would be cut off by the edge: here it is drawn inside instead. */
+.tab:focus-visible, .tabbar a:focus-visible { outline-offset: -5px; border-radius: 12px; }
+.code { display: none; margin-left: auto; font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; color: var(--ink-3); }
+
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  height: calc(58px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  background: var(--bar); border-top: 1px solid var(--hairline);
+}
+.tabbar a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 44px;
+  font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--ink-3); text-decoration: none;
+}
+.tabbar a[aria-current="page"] { color: var(--ink); font-weight: 700; }
+.tabbar svg { flex: none; transition: transform var(--dur-press) var(--ease-out); }
+.tabbar a:active svg { transform: scale(0.92); }
+.shell--app { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+  .tabs { display: flex; }
+  .code { display: block; }
+  .tabbar { display: none; }
+  .shell--app { padding-bottom: 0; }
+}
+@media (hover: hover) and (pointer: fine) { .tab:hover { color: var(--ink); } }
+
+/* The player bar replaces the app bar below 1024 px; from 1024 px it is the other way round. */
+.topbar--player { display: none; }
+.playerbar {
+  position: sticky; top: 0; z-index: 30; height: 52px;
+  display: flex; align-items: center; gap: 4px; padding: 0 6px;
+  background: var(--bar-surface); border-bottom: 1px solid var(--hairline);
+}
+.playerbar .where {
+  flex: 1; min-width: 0; margin: 0; text-align: center;
+  font-size: var(--text-sm); font-weight: 650; letter-spacing: -0.01em; line-height: 1.2;
+}
+.playerbar .where > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playerbar .where small { display: block; margin-top: 1px; font-size: 0.75rem; font-weight: 500; color: var(--ink-3); letter-spacing: 0; }
+@media (min-width: 1024px) {
+  .topbar--player { display: flex; }
+  .playerbar { display: none; }
+}
+
+.iconbtn {
+  flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-pill); background: transparent;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  color: var(--ink); font: inherit; font-size: 1rem; font-weight: 500; text-decoration: none; cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-press) ease;
+}
+.iconbtn:active { transform: scale(0.94); background: var(--fill); }
+.iconbtn--label { width: auto; padding: 0 10px; }
+.iconbtn--label span { display: none; }
+@media (min-width: 480px) { .iconbtn--label span { display: inline; } }
+@media (hover: hover) and (pointer: fine) { .iconbtn:hover { background: var(--fill); } }
+
+.testbar {
+  position: sticky; top: 0; z-index: 30; height: var(--topbar-h);
+  display: flex; align-items: center; gap: 12px; padding: 0 8px 0 var(--gutter);
+  background: var(--bar-surface); border-bottom: 1px solid var(--hairline);
+  font-size: var(--text-sm); font-weight: 650; letter-spacing: -0.01em;
+}
+.testbar-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.testbar .btn { margin-left: auto; font-weight: 500; }
+
+/* Solid bars where the material is unwanted or unsupported (design-system.md 6). */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .topbar, .tabbar { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .playerbar, .testbar { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar, .tabbar { background: var(--paper); }
+  .playerbar, .testbar { background: var(--surface); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabbar a:active svg, .iconbtn:active { transform: none; }
+}
+
 /* ---------- inputs (7.14) ---------- */
 .input {
   min-height: 44px; width: 100%; padding: 0 14px; border: 0; border-radius: var(--radius-control);

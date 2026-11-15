@@ -1,5 +1,6 @@
 import { restoreBoard } from './pcb'
 import type { Board, CircuitId } from './pcb'
+import type { ModuleFacts } from './course'
 
 export const STORAGE_KEY = 'epas.v1'
 export const SCHEMA_VERSION = 1
@@ -280,6 +281,28 @@ export function attemptsFor(moduleId: string, context: AttemptContext): Attempt[
 
 export function hasTaken(moduleId: string, context: AttemptContext): boolean {
   return attemptsFor(moduleId, context).length > 0
+}
+
+/**
+ * What `course.ts` needs to know about one module, read from the store: whether each
+ * test has a recorded run, the outcomes whose quiz is complete, and the check marks.
+ * One reader, so every screen that shows a count (the player bar, Home, the module page,
+ * the outline) counts the same thing. A damaged entry reads as nothing done.
+ */
+export function moduleFacts(moduleId: string): ModuleFacts {
+  const modules: unknown = loadState().modules
+  const entry = isPlainObject(modules) && Object.prototype.hasOwnProperty.call(modules, moduleId)
+    ? modules[moduleId]
+    : undefined
+  const outcomes = isPlainObject(entry) && Array.isArray(entry.completedOutcomes)
+    ? entry.completedOutcomes.filter((o): o is string => typeof o === 'string')
+    : []
+  return {
+    preTaken: hasTaken(moduleId, 'pretest'),
+    postTaken: hasTaken(moduleId, 'posttest'),
+    completedOutcomes: outcomes,
+    itemsDone: itemsDone(moduleId),
+  }
 }
 
 /**
