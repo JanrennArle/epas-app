@@ -485,6 +485,12 @@ describe('matching a keyed option', () => {
     expect(contains('Continuityx', 'Continuity')).toBe(false)
   })
 
+  it('finds a whole-word key after an earlier match inside a longer word', () => {
+    // Phase 2 review: a matcher that stopped at the first occurrence passed every other case.
+    expect(contains('From a discontinuity to continuity', 'Continuity')).toBe(true)
+    expect(contains('1270 ohms, then 270 ohms', '270 ohms')).toBe(true)
+  })
+
   it('treats digits as word characters and a dot as a dot', () => {
     expect(contains('a 270 ohms part', '270 ohms')).toBe(true)
     expect(contains('up to 1270 ohms', '270 ohms')).toBe(false)

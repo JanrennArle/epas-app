@@ -121,16 +121,30 @@ export function loadState(): StoreV1 {
     }
     parsed = JSON.parse(raw)
   } catch {
+    // Storage blocked (raw is still null), or a payload that is not JSON. The second is a
+    // student's data in a form this bundle cannot read: keep the raw string, as for an unknown
+    // version below, before the fresh state replaces it.
+    salvage(raw)
     const s = freshState()
     saveState(s)
     return s
   }
   const migrated = migrate(parsed)
   if (migrated !== parsed) {
-    if (raw) localStorage.setItem(`${STORAGE_KEY}.unreadable.${Date.now()}`, raw)
+    salvage(raw)
     saveState(migrated)
   }
   return migrated
+}
+
+/** Keeps a payload this bundle cannot read under `epas.v1.unreadable.<timestamp>`, so a teacher can recover it. */
+function salvage(raw: string | null): void {
+  if (!raw) return
+  try {
+    localStorage.setItem(`${STORAGE_KEY}.unreadable.${Date.now()}`, raw)
+  } catch {
+    // Storage full or blocked. Nothing more can be kept; the app carries on rather than crashing.
+  }
 }
 
 export function saveState(s: StoreV1): void {

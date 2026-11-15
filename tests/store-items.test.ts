@@ -121,6 +121,27 @@ describe('itemsDone and markItemDone', () => {
     }
   })
 
+  it('marking over a damaged modules map or module entry writes nothing and does not throw', () => {
+    // Phase 2 review: a map or entry that is not an object was not written by store.ts. A check mark
+    // is not worth overwriting it (and assigning onto a string entry would throw in strict mode).
+    const cases: [string, () => void][] = [
+      ['a null map', () => localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 1, participant: { code: 'EPAS-ITEM11' }, modules: null, attempts: [], sims: [] }))],
+      ['an array map', () => localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 1, participant: { code: 'EPAS-ITEM11' }, modules: [], attempts: [], sims: [] }))],
+      ['a null entry', () => storeWith({ m1: null })],
+      ['a string entry', () => storeWith({ m1: 'lo1' })],
+      ['an array entry', () => storeWith({ m1: ['lo1'] })],
+    ]
+    for (const [label, seed] of cases) {
+      localStorage.clear()
+      seed()
+      const before = localStorage.getItem(STORAGE_KEY)
+      expect(() => markItemDone('m1', 'lo1/r1'), label).not.toThrow()
+      expect(localStorage.getItem(STORAGE_KEY), label).toBe(before)
+      expect(itemsDone('m1'), label).toEqual({})
+      expect(salvaged(), label).toEqual([])
+    }
+  })
+
   it('never reports an inherited key as done', () => {
     expect(itemsDone('m1')).toEqual({})
     expect(Object.keys(itemsDone('m1'))).toEqual([])

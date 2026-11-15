@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
 import {
   loadState, saveState, recordAttempt, recordSim,
   markOutcomeComplete, newRunId, attemptsFor, hasTaken, STORAGE_KEY,
@@ -295,5 +297,59 @@ describe('performance task progress', () => {
     setTaskProgress('t1', { checked: [0] })
     resetAll()
     expect(taskProgress('t1')).toEqual({ checked: [] })
+  })
+})
+
+describe('Phase 2 review: unreadable stored data and who owns storage', () => {
+  beforeEach(() => localStorage.clear())
+
+  const salvagedKeys = (): string[] => {
+    const out: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith(`${STORAGE_KEY}.unreadable.`)) out.push(k)
+    }
+    return out
+  }
+
+  // CLAUDE.md: on an unreadable payload the store salvages the raw string before overwriting it.
+  // A payload that is not JSON at all is the most unreadable kind, and it used to be overwritten
+  // with a fresh state and nothing kept.
+  it('salvages a payload that is not JSON before replacing it', () => {
+    const raw = '{"schemaVersion":1,"participant":{"code":"EPAS-TRUNC1"},"attempts":[{"itemId":"q1"'
+    localStorage.setItem(STORAGE_KEY, raw)
+    const s = loadState()
+    expect(s.schemaVersion).toBe(1)
+    const kept = salvagedKeys()
+    expect(kept).toHaveLength(1)
+    expect(localStorage.getItem(kept[0]!)).toBe(raw)
+    // Salvaged once: the replacement is readable, so the next load keeps nothing more.
+    loadState()
+    expect(salvagedKeys()).toHaveLength(1)
+  })
+
+  it('salvages nothing for an empty store or a readable one', () => {
+    loadState()
+    recordAttempt({ itemId: 'q1', moduleId: 'm1', competency: 'c1', correct: true, at: 'x', context: 'formative' })
+    loadState()
+    expect(salvagedKeys()).toEqual([])
+  })
+
+  // CLAUDE.md: persistence goes through src/lib/store.ts only. data.md 5: the outline's open state,
+  // open sections and a lab's full-screen flag are React state, never stored.
+  it('no file under src/ but src/lib/store.ts names a browser storage API', () => {
+    const offenders: string[] = []
+    const walk = (dir: string) => {
+      for (const n of readdirSync(dir)) {
+        const p = join(dir, n)
+        if (statSync(p).isDirectory()) { walk(p); continue }
+        if (!/\.(ts|tsx|js|jsx|mjs)$/.test(n)) continue
+        const rel = relative('.', p).split(sep).join('/')
+        if (rel === 'src/lib/store.ts') continue
+        if (/\b(localStorage|sessionStorage|indexedDB)\b/.test(readFileSync(p, 'utf8'))) offenders.push(rel)
+      }
+    }
+    walk('src')
+    expect(offenders).toEqual([])
   })
 })

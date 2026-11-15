@@ -675,6 +675,18 @@ describe('toBundle, csvRow and check marks', () => {
     expect(toBundle(s, '2026-11-15T00:00:00.000Z').state.modules).toEqual(modules)
   })
 
+  it('drops an entry holding nothing but check marks, and keeps a damaged entry as it would be without them', () => {
+    // Phase 2 review: the bundle is what it would have been without check marks. An entry of check
+    // marks alone would not exist without them; an entry whose outcome list is damaged would.
+    const s = state({
+      modules: {
+        m1: { itemsDone: { 'lo1/r1': 'x' } } as unknown as StoreV1['modules'][string],
+        m2: { completedOutcomes: '', itemsDone: { 'lo1/r1': 'x' } } as unknown as StoreV1['modules'][string],
+      },
+    })
+    expect(toBundle(s, '2026-11-15T00:00:00.000Z').state.modules).toEqual({ m2: { completedOutcomes: '' } })
+  })
+
   it('does not throw on a damaged modules map', () => {
     for (const modules of [null, [], 'm1', { m1: null, m2: 'x', m3: [] }]) {
       const s = state({ modules: modules as unknown as StoreV1['modules'] })

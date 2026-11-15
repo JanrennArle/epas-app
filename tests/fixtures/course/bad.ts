@@ -72,6 +72,22 @@ function padTo(r: ReadingItem, target: number): void {
 const BANK_M3_STEM = BANK.find(b => b.id === 'b-m3-c1-a')?.stem ?? ''
 if (!BANK_M3_STEM) throw new Error('bank item b-m3-c1-a is missing')
 
+/**
+ * Module 1 post-test (form B) keys and a form B stem, quoted from the bank. Phase 2 review: every
+ * other bank fixture used a form A item, so a guard that read only the pre-test form passed them all,
+ * and the post-test is the measurement a surface must never answer.
+ */
+function bankKey(id: string): string {
+  const b = BANK.find(x => x.id === id)
+  const k = b?.options[b.answer]
+  if (!b || b.form !== 'B' || !k) throw new Error(`bank item ${id} is missing or not form B`)
+  return k
+}
+const POST_SHORT_KEY = bankKey('b-m1-c2-b')
+const POST_LONG_KEY = bankKey('b-m1-c3-b')
+const POST_STEM = BANK.find(b => b.id === 'b-m1-c1-b')?.stem ?? ''
+if (!POST_STEM) throw new Error('bank item b-m1-c1-b is missing')
+
 const EM = '\u2014'
 const EN = '\u2013'
 
@@ -280,6 +296,18 @@ export const BAD: CourseFixture[] = [
   variant('a procedure step holding a long bank key', ['bank-case'], ({ r2 }) => {
     const s = block(r2, 'steps')
     s.items = [...s.items.slice(0, 8), 'If the meter shows OL, the path through the component is broken.']
+  }),
+  variant('a lab title holding a short post-test key', ['answer-surface'], ({ lab1 }) => {
+    lab1.title = `Multimeter lab: find the ${POST_SHORT_KEY} part`
+  }),
+  variant('a learn line holding a long post-test key', ['answer-surface', 'bank-case'], ({ r2 }) => {
+    r2.learn = [`Explain that ${POST_LONG_KEY.toLowerCase()}`, ...r2.learn.slice(1)]
+  }),
+  variant('a reading holding a short post-test key', ['bank-case'], ({ r2 }) => {
+    r2.blocks.push({ kind: 'text', md: `A part marked ${POST_SHORT_KEY} reads a little high.` })
+  }),
+  variant('a reading holding a post-test stem', ['bank-case'], ({ r1 }) => {
+    r1.blocks.push({ kind: 'note', md: POST_STEM })
   }),
   variant('a reading holding another module\'s bank stem', ['bank-case'], ({ r1 }) => {
     // b-m3-c1-a, a Module 3 stem: the post-test of any module must not be recall.

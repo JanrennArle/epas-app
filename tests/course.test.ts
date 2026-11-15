@@ -212,6 +212,15 @@ describe('moduleOutline: legacy derivation', () => {
     expect(lab('no-such-sim')).toMatchObject({ title: 'Lab', minutes: 10 })
   })
 
+  it('a simId named like an Object prototype member gets the plain fallback, never undefined', () => {
+    // Phase 2 review: `LEGACY_LABS['constructor']` is Object's constructor, so a plain lookup would
+    // give a lab with no title and "Lab • undefined min".
+    const lab = (simId: string) => outcomeItems({ id: 'o', title: 't', quiz: [], lessons: [{ id: 'l1', title: 'L', blocks: [{ kind: 'interactive', simId }] }] })[1]
+    for (const s of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(lab(s), s).toMatchObject({ title: 'Lab', minutes: 10 })
+    }
+  })
+
   it('ids are stable: the same module gives the same keys, and a later lesson does not renumber an earlier lab', () => {
     const grown: Module = {
       ...legacy,
@@ -664,5 +673,12 @@ describe('estimateMinutes and proseWords', () => {
 
   it('an authored minutes value overrides the estimate', () => {
     expect(estimateMinutes(reading([{ kind: 'text', md: TEN }], 9))).toBe(9)
+  })
+
+  it('an authored 0 is kept, so the content guard sees it, and a non-number falls back to the estimate', () => {
+    // Phase 2 review: a truthiness test would swap an authored 0 for the estimate, and the guard's
+    // 2 to 10 minute rule would never see the bad value.
+    expect(estimateMinutes(reading([{ kind: 'text', md: TEN }], 0))).toBe(0)
+    expect(estimateMinutes(reading([{ kind: 'text', md: TEN }], Number.NaN))).toBe(2)
   })
 })
