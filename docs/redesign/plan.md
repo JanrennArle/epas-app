@@ -1115,4 +1115,4 @@ unreviewed banner that 2.1 removed). No code.
   readings already hold those blocks).
 - 2.4: no browser check (the task has none). `npm test` 983 of 983 (872 plus 111), `npx tsc -b` clean,
   `tests/content-freeze.test.ts` untouched and passing. The new files are ASCII only; the dashes in
-  them are written as `—` and `–` escapes.
+  them are written as `\u2014` and `\u2013` escapes.
