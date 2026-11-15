@@ -620,3 +620,65 @@ describe('toBundle and saved PCB boards', () => {
     expect(s.pcb?.starter).toBeDefined()
   })
 })
+
+describe('toBundle, csvRow and check marks', () => {
+  // data.md section 5: `itemsDone` is the student's own check marks on readings, labs and bench
+  // tasks, a convenience on their phone and not a record, so the export leaves it out. A module entry
+  // that only check marks created goes with them, or a store with check marks would hand the teacher
+  // a module the student never completed an outcome in.
+  const without = (): StoreV1 => state({
+    participant: { code: 'EPAS-AAAA11', consentedAt: '2026-11-01T00:00:00.000Z', research: true },
+    modules: {
+      m1: { started: '2026-11-01T02:00:00.000Z', completedOutcomes: ['lo1', 'lo2'] },
+      m2: { started: '2026-11-02T02:00:00.000Z', completedOutcomes: [] },
+    },
+    attempts: [
+      { itemId: 'm1-lo1-q1', moduleId: 'm1', competency: 'c', correct: true, at: '2026-11-01T03:00:00.000Z', context: 'formative', runId: 'r1' },
+    ],
+  })
+  const withMarks = (): StoreV1 => {
+    const s = without()
+    s.modules.m1!.itemsDone = { 'm1/lo1/r1': '2026-11-01T02:30:00.000Z', 'm1/lo1/lab1': '2026-11-01T02:40:00.000Z' }
+    s.modules.m2!.itemsDone = { 'm2/lo1/r1': '2026-11-02T02:30:00.000Z' }
+    // A module the student has only ticked readings in: markItemDone creates this entry.
+    s.modules.m5 = { completedOutcomes: [], itemsDone: { 'm5/lo1/r1': '2026-11-03T02:30:00.000Z' } }
+    return s
+  }
+
+  it('the bundle from a store with itemsDone equals the bundle without it', () => {
+    const at = '2026-11-15T00:00:00.000Z'
+    const b = toBundle(withMarks(), at)
+    expect(b).toEqual(toBundle(without(), at))
+    expect(JSON.stringify(b)).toBe(JSON.stringify(toBundle(without(), at)))
+    expect(JSON.stringify(b)).not.toContain('itemsDone')
+  })
+
+  it('the csv row from a store with itemsDone equals the row without it', () => {
+    expect(csvRow(withMarks())).toEqual(csvRow(without()))
+  })
+
+  it('leaves the caller\'s check marks in place', () => {
+    const s = withMarks()
+    toBundle(s, '2026-11-15T00:00:00.000Z')
+    expect(s.modules.m1?.itemsDone).toBeDefined()
+    expect(s.modules.m5).toBeDefined()
+  })
+
+  it('keeps a module entry with outcomes or a start time when its check marks go', () => {
+    const s = state({ modules: { m3: { completedOutcomes: ['lo1'], itemsDone: { 'm3/lo1/r1': 'x' } } } })
+    expect(toBundle(s, '2026-11-15T00:00:00.000Z').state.modules).toEqual({ m3: { completedOutcomes: ['lo1'] } })
+  })
+
+  it('never touches a module entry that has no itemsDone, even an empty one', () => {
+    const modules = { m6: { completedOutcomes: [] }, m7: { started: 'x', completedOutcomes: [] } }
+    const s = state({ modules })
+    expect(toBundle(s, '2026-11-15T00:00:00.000Z').state.modules).toEqual(modules)
+  })
+
+  it('does not throw on a damaged modules map', () => {
+    for (const modules of [null, [], 'm1', { m1: null, m2: 'x', m3: [] }]) {
+      const s = state({ modules: modules as unknown as StoreV1['modules'] })
+      expect(() => toBundle(s, '2026-11-15T00:00:00.000Z')).not.toThrow()
+    }
+  })
+})

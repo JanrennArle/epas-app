@@ -29,8 +29,16 @@ export interface SimRecord {
 }
 
 export interface ModuleProgress {
+  /** When the module's first outcome was completed. Set by `markOutcomeComplete` only. */
   started?: string
   completedOutcomes: string[]
+  /**
+   * Items the student marked done, by course item key, with when. Readings, labs and bench tasks only:
+   * tests and quizzes are derived from attempts and completedOutcomes. A convenience for the student,
+   * not a record: the export leaves it out. Optional, so a store written before the redesign loads
+   * unchanged, and read through `itemsDone()` only.
+   */
+  itemsDone?: Record<string, string>
 }
 
 /**
@@ -151,7 +159,68 @@ export function recordSim(r: SimRecord): void {
 export function markOutcomeComplete(moduleId: string, outcomeId: string): void {
   update(s => {
     const m = s.modules[moduleId] ?? { completedOutcomes: [], started: new Date().toISOString() }
+    // An entry made by `markItemDone` has no start time, because a check mark is not the start
+    // `started` has always recorded. The first completed outcome still sets it, as it did before.
+    if (m.started === undefined) m.started = new Date().toISOString()
     if (!m.completedOutcomes.includes(outcomeId)) m.completedOutcomes.push(outcomeId)
+    s.modules[moduleId] = m
+  })
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+/**
+ * A clean copy of a stored `itemsDone`, or `{}` when it is missing, not an object, or holds any value
+ * that is not a string. All or nothing on purpose: a map with one bad value was written by something
+ * other than `markItemDone`, so none of it is trusted. Own keys only, built with `defineProperty` so a
+ * key such as `__proto__` stays an entry and never becomes a prototype.
+ */
+function cleanItemsDone(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!isPlainObject(v)) return out
+  for (const [k, at] of Object.entries(v)) {
+    if (typeof at !== 'string') return {}
+    Object.defineProperty(out, k, { value: at, enumerable: true, writable: true, configurable: true })
+  }
+  return out
+}
+
+/**
+ * The items of one module the student marked done, by course item key, with when. `{}` for a module
+ * with none, and for a missing or damaged field or module entry: a damaged field costs the check marks
+ * and never the store. The result is a copy.
+ */
+export function itemsDone(moduleId: string): Record<string, string> {
+  const modules: unknown = loadState().modules
+  if (!isPlainObject(modules) || !Object.prototype.hasOwnProperty.call(modules, moduleId)) return {}
+  const m = modules[moduleId]
+  return isPlainObject(m) ? cleanItemsDone(m.itemsDone) : {}
+}
+
+/**
+ * Marks a reading, lab or bench task done. Idempotent, and keeps the first timestamp: marking the same
+ * item again changes nothing. Creates the module's progress when there is none, with no outcome
+ * completed and no start time. A damaged field is replaced by a clean one. Never touches
+ * `completedOutcomes`, attempts, sims, tasks or consent.
+ */
+export function markItemDone(moduleId: string, key: string): void {
+  update(s => {
+    const modules: unknown = s.modules
+    // A modules map or entry that is not an object was not written by this file. Leave it for the
+    // salvage path rather than overwrite it for the sake of a check mark.
+    if (!isPlainObject(modules)) return
+    const existing: unknown = Object.prototype.hasOwnProperty.call(modules, moduleId) ? modules[moduleId] : undefined
+    if (existing !== undefined && !isPlainObject(existing)) return
+    const m = (existing ?? { completedOutcomes: [] }) as unknown as ModuleProgress
+    const done = cleanItemsDone(m.itemsDone)
+    if (!Object.prototype.hasOwnProperty.call(done, key)) {
+      Object.defineProperty(done, key, {
+        value: new Date().toISOString(), enumerable: true, writable: true, configurable: true,
+      })
+    }
+    m.itemsDone = done
     s.modules[moduleId] = m
   })
 }

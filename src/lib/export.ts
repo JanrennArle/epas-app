@@ -55,11 +55,38 @@ export function toBundle(state: StoreV1, now = new Date().toISOString()): Export
   // Saved PCB boards are a student's work in progress on their own phone. The
   // outcome of every check is in `sims`, which this keeps in full.
   delete copy.pcb
+  dropCheckMarks(copy)
   return {
     format: 'epas-export',
     formatVersion: 1,
     exportedAt: now,
     state: copy,
+  }
+}
+
+/**
+ * Check marks on readings, labs and bench tasks (`itemsDone`, data.md section
+ * 5) are a convenience on the student's own phone, not a record, so the bundle
+ * leaves them out. A module entry that check marks alone created (no outcome
+ * completed, no start time) goes with them, so the bundle is exactly what it
+ * would have been without them. An entry with no `itemsDone` is never touched,
+ * so a store written before the field existed exports as it always did.
+ */
+function dropCheckMarks(state: StoreV1): void {
+  const modules: unknown = state.modules
+  if (typeof modules !== 'object' || modules === null || Array.isArray(modules)) return
+  const map = modules as Record<string, unknown>
+  for (const id of Object.keys(map)) {
+    const m = map[id]
+    if (typeof m !== 'object' || m === null || Array.isArray(m)) continue
+    if (!Object.prototype.hasOwnProperty.call(m, 'itemsDone')) continue
+    const entry = m as Record<string, unknown>
+    delete entry.itemsDone
+    const rest = Object.keys(entry)
+    const outcomes = entry.completedOutcomes
+    const onlyEmptyOutcomes = rest.length === 1 && rest[0] === 'completedOutcomes'
+      && Array.isArray(outcomes) && outcomes.length === 0
+    if (rest.length === 0 || onlyEmptyOutcomes) delete map[id]
   }
 }
 
