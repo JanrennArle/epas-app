@@ -2,7 +2,7 @@ import { createHashRouter, RouterProvider, type RouteObject } from 'react-router
 import { LegacyPage, Shell } from './ui/Shell'
 import ModuleMap from './routes/ModuleMap'
 import ModuleOverview from './routes/ModuleOverview'
-import LessonReader from './routes/LessonReader'
+import Player, { OutcomeRedirect } from './routes/Player'
 import Consent from './routes/Consent'
 import Assessment from './routes/Assessment'
 import Evaluate from './routes/Evaluate'
@@ -31,7 +31,9 @@ function NotBuiltYet() {
 export const routes: RouteObject[] = [
   { path: '/', element: <Shell><LegacyPage><ModuleMap /></LegacyPage></Shell> },
   { path: '/m/:moduleId', element: <Shell><LegacyPage><ModuleOverview /></LegacyPage></Shell> },
-  { path: '/m/:moduleId/lo/:outcomeId', element: <Shell><LegacyPage><LessonReader /></LegacyPage></Shell> },
+  { path: '/m/:moduleId/lo/:outcomeId', element: <Shell><LegacyPage><OutcomeRedirect /></LegacyPage></Shell> },
+  { path: '/m/:moduleId/lo/:outcomeId/:itemId', element: <Shell><LegacyPage><Player /></LegacyPage></Shell> },
+  { path: '/m/:moduleId/task/:taskId', element: <Shell><LegacyPage><Player /></LegacyPage></Shell> },
   { path: '/m/:moduleId/test/:phase', element: <Shell><LegacyPage><Assessment /></LegacyPage></Shell> },
   { path: '/consent', element: <Shell><LegacyPage><Consent /></LegacyPage></Shell> },
   { path: '/evaluate', element: <Shell><LegacyPage><Evaluate /></LegacyPage></Shell> },

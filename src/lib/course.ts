@@ -322,6 +322,32 @@ export function firstOpenItem(outline: CourseSection[], facts: ModuleFacts): Cou
 }
 
 /**
+ * The reading, lab or practice quiz that `/m/:moduleId/lo/:outcomeId/:itemId`
+ * names, or null. The outcome must match as well as the key: a bench task's
+ * key is `task/<id>`, so a lookup by `<outcomeId>/<itemId>` alone would serve
+ * a task through an outcome route.
+ */
+export function outcomeItem(outline: CourseSection[], outcomeId: string, itemId: string): CourseItem | null {
+  return flat(outline).find(i => i.outcomeId === outcomeId && i.key === `${outcomeId}/${itemId}`) ?? null
+}
+
+/** The bench task that `/m/:moduleId/task/:taskId` names, or null when it does not live in this outline. */
+export function taskItem(outline: CourseSection[], taskId: string): CourseItem | null {
+  return flat(outline).find(i => i.kind === 'task' && i.key === `task/${taskId}`) ?? null
+}
+
+/**
+ * Where `/m/:moduleId/lo/:outcomeId` redirects: the outcome's first item that
+ * is not done, or its first item when all are. Locked counts as not done, so a
+ * student before the pre-test lands on the first item and the player shows its
+ * lock. Null when the id is not an outcome of this outline.
+ */
+export function outcomeEntry(outline: CourseSection[], outcomeId: string, facts: ModuleFacts): CourseItem | null {
+  const items = flat(outline).filter(i => i.outcomeId === outcomeId)
+  return items.find(i => itemState(i, facts) !== 'done') ?? items[0] ?? null
+}
+
+/**
  * Where Home's "continue" card points. A module is started when one counted
  * item is done (a ticked bench task alone does not start it).
  * - first-run: no module started; the first module.

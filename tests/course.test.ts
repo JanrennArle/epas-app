@@ -8,11 +8,14 @@ import {
   moduleOutline,
   moduleProgress,
   nextItem,
+  outcomeEntry,
+  outcomeItem,
   outcomeItems,
   preparesFor,
   prevItem,
   proseWords,
   scaleTicks,
+  taskItem,
   type CourseItem,
   type CourseSection,
   type ModuleFacts,
@@ -564,6 +567,84 @@ describe('firstOpenItem', () => {
     const all = facts({ preTaken: true, postTaken: true, completedOutcomes: ['lo1'], itemsDone: { 'lo1/r1': 'x', 'lo1/r2': 'x', 'lo1/lab1': 'x', 'task/tc': 'x' } })
     expect(firstOpenItem(freshOutline, all)).toBeNull()
     expect(firstOpenItem([], NONE)).toBeNull()
+  })
+})
+
+describe('outcomeEntry: where /m/:moduleId/lo/:outcomeId redirects', () => {
+  const pre = facts({ preTaken: true })
+
+  it("is the outcome's first item on fresh data, locked or not, so the player decides the lock", () => {
+    expect(outcomeEntry(legacyOutline, 'lo1', NONE)?.key).toBe('lo1/l1')
+    expect(outcomeEntry(legacyOutline, 'lo3', pre)?.key).toBe('lo3/l1')
+    expect(outcomeEntry(freshOutline, 'lo1', NONE)?.key).toBe('lo1/r1')
+  })
+
+  it('is the first item of that outcome that is not done, in outline order', () => {
+    expect(outcomeEntry(legacyOutline, 'lo2', facts({ preTaken: true, itemsDone: { 'lo2/l1': 'x' } }))?.key).toBe('lo2/l1-lab1')
+    const most = facts({ preTaken: true, itemsDone: { 'lo3/l1': 'x', 'lo3/l1-lab1': 'x', 'lo3/l1-lab2': 'x', 'lo3/l2': 'x', 'lo3/l2-lab1': 'x' } })
+    expect(outcomeEntry(legacyOutline, 'lo3', most)?.key).toBe('lo3/quiz')
+    // A gap behind a done item is found, not skipped.
+    expect(outcomeEntry(legacyOutline, 'lo3', facts({ preTaken: true, itemsDone: { 'lo3/l1': 'x', 'lo3/l1-lab2': 'x' } }))?.key).toBe('lo3/l1-lab1')
+  })
+
+  it('only looks inside that outcome: done items elsewhere, and later outcomes, do not move it', () => {
+    const f = facts({ preTaken: true, itemsDone: { 'lo1/l1': 'x' }, completedOutcomes: ['lo1'] })
+    expect(outcomeEntry(legacyOutline, 'lo2', f)?.key).toBe('lo2/l1')
+    expect(outcomeEntry(legacyOutline, 'lo1', facts({ preTaken: true, itemsDone: { 'lo2/l1': 'x' } }))?.key).toBe('lo1/l1')
+  })
+
+  it('counts a locked item as not done: old progress with no pre-test lands on the lock, not on a done item', () => {
+    const f = facts({ itemsDone: { 'lo2/l1': 'x' } })
+    expect(itemState(item(legacyOutline, 'lo2/l1-lab1'), f)).toBe('locked')
+    expect(outcomeEntry(legacyOutline, 'lo2', f)?.key).toBe('lo2/l1-lab1')
+  })
+
+  it("is the outcome's first item when every item of it is done", () => {
+    const f = facts({ preTaken: true, itemsDone: { 'lo1/l1': 'x' }, completedOutcomes: ['lo1'] })
+    expect(outcomeEntry(legacyOutline, 'lo1', f)?.key).toBe('lo1/l1')
+  })
+
+  it('is null for an id that is not an outcome, including the two section ids', () => {
+    for (const bad of ['', 'nope', 'start', 'finish', 'task', 'quiz', '__proto__', 'constructor']) {
+      expect(outcomeEntry(legacyOutline, bad, NONE)).toBeNull()
+    }
+    expect(outcomeEntry([], 'lo1', NONE)).toBeNull()
+  })
+})
+
+describe('outcomeItem and taskItem: what a player route names', () => {
+  it('finds a reading, a lab and the quiz of the named outcome', () => {
+    expect(outcomeItem(legacyOutline, 'lo1', 'l1')?.key).toBe('lo1/l1')
+    expect(outcomeItem(legacyOutline, 'lo3', 'l2-lab1')?.kind).toBe('lab')
+    expect(outcomeItem(legacyOutline, 'lo2', 'quiz')?.key).toBe('lo2/quiz')
+    expect(outcomeItem(freshOutline, 'lo1', 'lab1')?.route).toBe('/m/my/lo/lo1/lab1')
+  })
+
+  it('never reaches a bench task or a test through an outcome route', () => {
+    // The key of a task is "task/<id>", so a lookup by "<outcomeId>/<itemId>" alone would
+    // serve /m/mx/lo/task/ta as the bench task.
+    expect(outcomeItem(legacyOutline, 'task', 'ta')).toBeNull()
+    expect(outcomeItem(legacyOutline, 'task', 'tb')).toBeNull()
+    expect(outcomeItem(legacyOutline, 'start', 'pre')).toBeNull()
+    expect(outcomeItem(legacyOutline, 'finish', 'post')).toBeNull()
+  })
+
+  it('is null for an item of another outcome, an unknown id, or a prototype name', () => {
+    expect(outcomeItem(legacyOutline, 'lo1', 'l1-lab1')).toBeNull()
+    expect(outcomeItem(legacyOutline, 'lo2', 'l2')).toBeNull()
+    for (const bad of ['', 'nope', '__proto__', 'constructor']) {
+      expect(outcomeItem(legacyOutline, 'lo1', bad)).toBeNull()
+      expect(outcomeItem(legacyOutline, bad, 'quiz')).toBeNull()
+    }
+  })
+
+  it('finds a bench task only in its home module', () => {
+    expect(taskItem(legacyOutline, 'ta')?.key).toBe('task/ta')
+    expect(taskItem(legacyOutline, 'tb')?.kind).toBe('task')
+    // tc lists mx but lives in my.
+    expect(taskItem(legacyOutline, 'tc')).toBeNull()
+    expect(taskItem(freshOutline, 'tc')?.route).toBe('/m/my/task/tc')
+    for (const bad of ['', 'zz', 'quiz', '__proto__']) expect(taskItem(legacyOutline, bad)).toBeNull()
   })
 })
 

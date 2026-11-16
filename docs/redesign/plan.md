@@ -277,7 +277,7 @@ than `store.ts` touches `localStorage`. `npm test`, `npx tsc -b`.
 - **Tests first:** the gate test over the eight paths in `shell.md`, mutation-checked.
 - **Browser check:** as `shell.md`.
 
-### [ ] 3.2 Routes · Opus
+### [x] 3.2 Routes · Opus
 
 - **Read:** `product.md` section 3, `data.md` section 3 (keys and routes).
 - **Do:** add the player routes and the outcome redirect, each wrapped in `Shell`. The test path is
@@ -1281,4 +1281,71 @@ unreviewed banner that 2.1 removed). No code.
   with a real pending worker (component unchanged), and the translucent-bar scroll check on a phone (still
   3.5's, handover 1.3).
 - 3.1 checks: `npm test` 1051 of 1051 (995 plus 56), `npx tsc -b` clean, `tests/content-freeze.test.ts`
+  untouched and passing.
+- 2026-11-16, task 3.2 (Opus 5.5): `src/App.tsx` now has `/m/:moduleId/lo/:outcomeId` (the redirect),
+  `/m/:moduleId/lo/:outcomeId/:itemId` and `/m/:moduleId/task/:taskId`, each `<Shell><LegacyPage>`. The test
+  path and every other path are unchanged. `src/lib/updates.ts` needed no change. Files beyond the plan's list:
+  `src/routes/Player.tsx` (new: `Player`, the placeholder, and `OutcomeRedirect`), three pure lookups added to
+  `src/lib/course.ts`, `tests/routes.test.tsx` (new, 25 tests) and 10 tests in `tests/course.test.ts`.
+  `tests/updates.test.ts` gained 3 tests, one of which walks **every route `moduleOutline` builds** for all nine
+  modules (reading, lab, quiz, task may prompt, with and without a trailing slash; both tests never).
+- 3.2, the engine additions (CLAUDE.md: behaviour worth testing goes in an engine), **4.1 should use them**:
+  1. `outcomeItem(outline, outcomeId, itemId)`: the reading, lab or quiz a player route names. It checks
+     `item.outcomeId` as well as the key, because a task's key is `task/<id>`: a lookup by
+     `` `${outcomeId}/${itemId}` `` alone served the bench task at `/m/m2/lo/task/t1` (mutation C1 below).
+  2. `taskItem(outline, taskId)`: a bench task only in its **home** module, so `/m/m1/task/t1` is not found
+     (t1 lives in m2) and the row that ticks is always the one in the home module (2.5's note).
+  3. `outcomeEntry(outline, outcomeId, facts)`: the redirect target, "the outcome's first item that is not
+     done, or its first item" (`player.md`). **Locked counts as not done**, so before the pre-test the redirect
+     lands on the first item and the player shows its lock; with old progress and no pre-test it lands on the
+     first locked item, never back on a done one. Null for `start`, `finish`, `task` and any unknown id, so
+     those show the not-found card rather than redirecting to a test.
+- 3.2, **decision: the placeholder renders the real bodies**, so nothing became unreachable between this task
+  and Phase 4: a reading renders the derived reading's blocks through `BlockRenderer`; a lab renders one
+  `interactive` block with exactly the item's `simId` and `config` and the module's id (held by a test with
+  the registry mocked); the quiz is today's `Quiz`, whose `onFinish` still calls `markOutcomeComplete` and goes
+  to the module page; a task renders today's `TaskSheet` (its own `h1`, so the player prints no second one).
+  Three things in it are what `player.md` and the plan's traps require, and **4.1 must keep them**: the item is
+  looked up from the params on every render; the body is `key`ed by `item.route`; and a locked item renders only
+  the lock card ("This opens after the pre-test", primary "Take the pre-test" to `/m/<m>/test/pre`), so a
+  deep link mounts nothing of a lesson, a lab or a quiz before the pre-test. A done item is never locked. The
+  not-found card says "Not found" with "Back to the module page" (or "Back to home" for an unknown module).
+  There is no Next button yet, so nothing marks a reading done and the redirect keeps landing on the first
+  reading until 4.1. Styling is minimal (720px column, the kit's `Card` and `ButtonLink`); 4.1 owns the frame.
+- 3.2, **`src/routes/LessonReader.tsx` is no longer routed but is not deleted**: `tests/quiz-flow.test.tsx`
+  (0.2's characterisation of the quiz) still drives `Quiz` through it. 4.4 should move that suite onto the
+  player's quiz route, deliberately, and then delete `LessonReader.tsx` (7.1 at the latest). The old module page
+  still links `/m/:m/lo/:o`, which now redirects into the player (`replace`, so Back does not bounce).
+- 3.2, `tests/routes.test.tsx` walks the real route table with `useRoutes` in a `MemoryRouter` (3.1's reason).
+  It mocks `src/interactives/registry` so **every** `simId` returns **one shared probe component**: the keying
+  test only means something if two different labs would otherwise be the same element in the same place (a
+  probe per `simId` remounts anyway). 4.1's `tests/player.test.tsx` may absorb these tests; it should not drop
+  the lock, key, home-module and outcome-route ones.
+- 3.2, red first: the route suite failed 21 of 25 against the old table (then 23 of 25 once the catch-all
+  heading "Not built yet" was counted as unresolved, since two tests had passed on it), and the engine tests
+  failed 10 with the three functions removed. Mutation checks (each restored from byte copies; `git status`
+  clean after): `Player.tsx`: body not keyed (1 failed), never locked (4), lock ignoring done (2), body mounted
+  hidden under the lock card (3), redirect without `replace` (1), unknown outcome redirected to the module page
+  (1), lab `config` replaced by `{}` (1), ids seeded in a `useState` initialiser (3); `course.ts`: `outcomeItem`
+  by key only (2), entry always the first item (2), entry over the pre-test too (7), entry skipping locked items
+  (**survived at first**: on real data a locked item is never behind a done one before the pre-test unless old
+  progress exists; a test with old progress and no pre-test now kills it, 1), a task served outside its home
+  (1); `updates.ts`: silence by "contains /test/" (1), no trailing slash (3), the player silenced (3), `pre`
+  only (3).
+- 3.2, browser check (epas-dev, light scheme; the pane's screenshots lagged a navigation behind, so the
+  observations are JS reads of the live DOM). **390 x 844:** cleared site data, opened `#/m/m1/lo/lo1`: the gate
+  sent it to `#/consent` (bare chrome); "Use the app without taking part" led to Home. Then `#/m/m1/lo/lo1`
+  landed on `#/m/m1/lo/lo1/l1` with the lock card (no pre-test), `#/m/m4/lo/lo2` on `#/m/m4/lo/lo2/l1`, the
+  quiz route on its lock card; `#/m/m2/task/t1` shows the t1 sheet (never locked); `#/m/m1/task/t1`,
+  `#/m/m1/lo/nope`, `#/m/m1/lo/lo1/nope`, `#/m/zz/lo/lo1` and `#/m/m2/lo/task/t1` show "Not found";
+  `#/tasks/t1`, `#/m/m1/test/pre` and `#/m/m1` unchanged. Player routes get the player bar and no tab bar (3.1's
+  chrome), an unknown module's route app chrome. `#/progress` then `#/m/m1/lo/lo1` then Back returned to
+  `#/progress`. Lock card 342px wide at x 24, "Take the pre-test" `btn btn--primary` to `#/m/m1/test/pre`.
+  With a pre-test attempt added to the store by hand (debug only): the reading `m1/lo3/l1` shows its text, the
+  lab `m1/lo3/l1-lab1` mounts the multimeter canvas, `m1/lo1/quiz` shows the questions, `#/m/m1/lo/lo3` lands on
+  `l1`. `scrollWidth === clientWidth` on every one. **1280 x 800:** the same redirects (`m1/lo1`, `m4/lo1` to
+  `l1`), the lab with its canvas, `m9/task/t8` the t8 sheet, `m9/lo1/zz` "Not found", the quiz; the article at x
+  36, 720px wide; `topbar--player`, player bar hidden; `scrollWidth === clientWidth` (1265, the vertical
+  scrollbar). No console errors.
+- 3.2 checks: `npm test` 1089 of 1089 (1051 plus 38), `npx tsc -b` clean, `tests/content-freeze.test.ts`
   untouched and passing.

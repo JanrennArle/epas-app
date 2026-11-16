@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { MODULES } from '../src/content'
+import { bankFor } from '../src/content/bank'
+import { TASKS } from '../src/content/tasks'
+import { moduleOutline } from '../src/lib/course'
 import { mayPrompt } from '../src/lib/updates'
 
 describe('when an update may be offered', () => {
@@ -51,6 +55,40 @@ describe('when an update may be offered', () => {
     expect(mayPrompt('/m/m1/lo/lo3/quiz')).toBe(true)
     expect(mayPrompt('/m/m2/task/t1')).toBe(true)
     expect(mayPrompt('/m/m2/task/t1/')).toBe(true)
+  })
+
+  // Task 3.2. The routes the course engine actually builds, not a hand-written copy: every
+  // reading, lab, quiz and task route of every module may prompt, with or without a trailing
+  // slash, and the two test routes of every module never do. A test route that moved, or a
+  // silence pattern that grew to cover the player, fails here.
+  it('on every player route the outline builds, and never on its two tests', () => {
+    let player = 0
+    let tests = 0
+    for (const m of MODULES) {
+      for (const item of moduleOutline(m, TASKS, bankFor(m.id, 'A').length).flatMap(s => s.items)) {
+        const isTest = item.kind === 'pretest' || item.kind === 'posttest'
+        expect(mayPrompt(item.route), item.route).toBe(!isTest)
+        expect(mayPrompt(`${item.route}/`), `${item.route}/`).toBe(!isTest)
+        if (isTest) tests++
+        else player++
+      }
+    }
+    expect(tests).toBe(MODULES.length * 2)
+    expect(player).toBeGreaterThan(MODULES.length * 3)
+  })
+
+  it('on player routes whose ids look like the test route', () => {
+    expect(mayPrompt('/m/m1/lo/lo1/test')).toBe(true)
+    expect(mayPrompt('/m/m1/lo/test/pre')).toBe(true)
+    expect(mayPrompt('/m/m1/task/test')).toBe(true)
+    expect(mayPrompt('/m/m1/lo/lo1/r1/')).toBe(true)
+    expect(mayPrompt('/m/m1/lo/lo3/quiz/')).toBe(true)
+  })
+
+  it('still never on a test, with or without a trailing slash, nor on consent', () => {
+    for (const p of ['/m/m1/test/pre', '/m/m1/test/pre/', '/m/m9/test/post', '/m/m9/test/post/', '/consent', '/consent/']) {
+      expect(mayPrompt(p), p).toBe(false)
+    }
   })
 
   it('allows an unknown route rather than blocking forever', () => {
