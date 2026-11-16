@@ -454,3 +454,83 @@ describe('a true/false item in the formative quiz, as it is before the redesign'
     expect(screen.getByText('You scored 3 out of 3.')).toBeInTheDocument()
   })
 })
+
+// Added (4.7, the Phase 4 review): where the keyboard is left after each press that removes the
+// button it was on. Before this, "Check answers", a pool step, "Remove" and "Start over" each
+// unmounted the pressed button and focus fell to the page body, so a keyboard user had to Tab
+// from the top of the page after every step of an order item. Nothing here changes what is
+// revealed, graded or recorded; the suite above holds that.
+describe('the formative quiz keeps the keyboard where the student was', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setConsent(undefined, true)
+    recordAttempt(SEED)
+  })
+
+  const orderItem = () => {
+    const q3 = ITEMS[2]
+    if (q3?.kind !== 'order') throw new Error('unexpected items')
+    return q3
+  }
+  const poolNames = () => within(group(orderItem())).getAllByRole('button')
+    .map(b => b.textContent ?? '')
+    .filter(t => t !== 'Start over' && t !== 'Remove')
+  const press = (name: string) => {
+    const b = within(group(orderItem())).getByRole('button', { name })
+    b.focus()
+    fireEvent.click(b)
+  }
+
+  it('after "Check answers", focus is on the score line', () => {
+    openOutcome()
+    answerAll()
+    const check = screen.getByRole('button', { name: 'Check answers' })
+    check.focus()
+    fireEvent.click(check)
+    expect(document.activeElement).toBe(screen.getByText('You scored 2 out of 3.'))
+  })
+
+  it('after a pool step is chosen, focus is on the step that took its place in the pool', () => {
+    openOutcome()
+    const drawn = poolNames()
+    const [first, second] = drawn
+    if (!first || !second) throw new Error('short pool')
+    press(first)
+    expect(document.activeElement?.textContent).toBe(second)
+    // The last step in the pool: focus moves back one.
+    const rest = poolNames()
+    const last = rest[rest.length - 1]
+    const before = rest[rest.length - 2]
+    if (!last || !before) throw new Error('short pool')
+    press(last)
+    expect(document.activeElement?.textContent).toBe(before)
+  })
+
+  it('after the last pool step is chosen, focus is on that step\'s "Remove"', () => {
+    openOutcome()
+    for (const s of poolNames()) press(s)
+    const chosen = Array.from(group(orderItem()).querySelectorAll('ol.chosen > li:not(.slot) > span')).map(s => s.textContent)
+    expect(document.activeElement).toBe(within(group(orderItem())).getByRole('button', { name: `Remove ${chosen[chosen.length - 1]}` }))
+  })
+
+  it('after "Remove", focus is on the next chosen step\'s "Remove", or the pool when none is left', () => {
+    openOutcome()
+    const [a, b] = poolNames()
+    if (!a || !b) throw new Error('short pool')
+    press(a)
+    press(b)
+    press(`Remove ${a}`)
+    expect(document.activeElement).toBe(within(group(orderItem())).getByRole('button', { name: `Remove ${b}` }))
+    press(`Remove ${b}`)
+    expect(document.activeElement?.textContent).toBe(poolNames()[0])
+  })
+
+  it('after "Start over", focus is on the first step of the pool', () => {
+    openOutcome()
+    const [a] = poolNames()
+    if (!a) throw new Error('short pool')
+    press(a)
+    press('Start over')
+    expect(document.activeElement?.textContent).toBe(poolNames()[0])
+  })
+})

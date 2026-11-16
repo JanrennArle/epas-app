@@ -117,7 +117,7 @@ function Sheet({ task, onMarked }: { task: PerformanceTask; onMarked?: () => voi
         <p>{task.brief}</p>
       </blockquote>
 
-      <div role="note" className="callout callout--safety">
+      <div role="note" aria-label="Safety" className="callout callout--safety">
         <strong><Warning weight="fill" aria-hidden />Safety</strong>
         <ul>
           {task.safety.map(s => <li key={s}>{s}</li>)}

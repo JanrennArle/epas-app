@@ -175,6 +175,23 @@ describe('playerView: Previous and where an item leads', () => {
     }
   })
 
+  // Added (4.7): a bench task is open before the pre-test, and the item before it was a locked
+  // quiz, so Previous led to the lock card. Previous only ever leads to an item that opens.
+  it('Previous never leads to a locked item', () => {
+    const t1 = itemsOf(m2).find(i => i.kind === 'task')
+    if (!t1) throw new Error('no task in m2')
+    expect(playerView(m2, MODULES, outlineOf(m2), NONE, t1, null).prev).toBeNull()
+    for (const m of MODULES) {
+      for (const i of itemsOf(m)) {
+        const v = playerView(m, MODULES, outlineOf(m), NONE, i, null)
+        if (v.prev === null) continue
+        const before = itemsOf(m).find(x => x.route === v.prev)
+        const row = v.sections.flatMap(s => s.rows).find(r => r.key === before?.key)
+        expect(row?.state, `${m.id} ${i.key}`).not.toBe('locked')
+      }
+    }
+  })
+
   it('after: the next item\'s route, used when a quiz is finished in its own body', () => {
     expect(view(m1, 'lo1/quiz', PRE).after).toBe(item(m1, 'lo2/l1').route)
   })

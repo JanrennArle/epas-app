@@ -382,7 +382,7 @@ to icons. Run the gate test. Drive every tab and every module at both widths.
 - **Tests first:** extend the existing suite to the player route.
 - **Browser check:** as `task-sheet.md`.
 
-### [ ] 4.7 Phase 4 review · Opus
+### [x] 4.7 Phase 4 review · Opus
 
 Walk Module 1 from a fresh store to a submitted post-test on a 390 px viewport, then again at 1280 px
 with the keyboard only. Hunt the exploit family across the outline, the Next box and every label.
@@ -1919,3 +1919,99 @@ unreviewed banner that 2.1 removed). No code.
   the player bar still "0 of 11 items done" (a task never counts). **1280 x 800:** article 656 at x 474 beside the 340 outline, brief
   and step rows 576 wide, next bar present; `#/tasks/t3` standalone: the top bar and tabs, a 656 column, one `main`, no lab link
   (t3 has none), `scrollWidth` 1265 (the scrollbar). **Not seen:** the sheet on a real phone, the step press scale in motion.
+- 2026-11-17, task 4.7 (Opus 5.5), the Phase 4 review. Read the whole phase diff (`b2b35ab..HEAD`, 4.1 to 4.6) against
+  `screens/player.md`, `test-runner.md`, `task-sheet.md`, `design-system.md` 7.3 to 7.14, 11, 12 and 14, and `lessons.md` 3
+  and 4. Every file was where the plan said. **The research layer reads clean:** `Assessment.tsx`'s submit loop is `master`'s
+  (one `runId`, one `at`, the `written` ref, bank order, `gradeForm`, the form keyed by `moduleId/phase`), it imports nothing of
+  the quiz, no feedback class or colour is reachable before or after submit, and the post-test cannot mount before the
+  pre-test; `Quiz.tsx` grades and records exactly as before (`ready`, `gradeItem`, one formative run, the outcome completed
+  only by the bar's finish); a lab gets its block's `simId`, `config` and `moduleId`; `itemsDone` stays out of the bundle.
+- 4.7, **Module 1 walked twice from a fresh store** (epas-dev, light scheme; figures are JS reads of the live DOM).
+  **390 x 844, by pointer (real clicks except where said):** consent agreed, Home "Start", the pre-test Before, Start, three
+  picks (1 right, 2 wrong), Submit: "You answered 1 of 3 correctly.", one landed tick, three `pretest` attempts under one run,
+  no element with a feedback class, no radio, nothing in the pass, caution or danger colours. "Start the first lesson"; the
+  drawer (dialog, `body.outline-open`, 14 real Tabs stayed inside, Escape closed it and focus went to "Open the outline"); the
+  reading's last block ends at 704 against the bar's top at 777; "Go to next item" stored `lo1/l1` alone and landed one tick;
+  the quiz (real picks, the pool by script), "Check answers", 2 of 3, the bar's finish completed `lo1` and wrote no attempt;
+  both labs, and `lo3`'s "Test the parts" mid-run (dial on 20 V DC, a part judged) went full screen by real click (same frame
+  and canvas, 0,0 390 x 844, dialog, focus on "Exit full screen") and back by real Escape with the run kept; all three quizzes;
+  the post-test all right: "3 of 3", "2 of the 3 competencies moved from wrong to right", every tick in `--pass` (a finished
+  module, not the score). **1280 x 800, keyboard only** (real Tab, Space, arrows, Enter, Escape; JS only to read): a second
+  fresh store, the same path, pre-test 2 of 3, quizzes 2, 3 and 2 of 3, post-test 3 of 3, "1 of the 3 competencies"; no
+  landing tick on any keyboard press; the focus ring visible at every stop; full screen and Escape on the lab frame.
+  **The export from both runs, through `/src/lib/export.ts` in the page:** 141 header cells and 141 row cells; the pre, post
+  and gain cells equal the answers given (run 1: pre 1,0,0, post 1,1,1, gain 0,1,1; run 2: pre 1,0,1, post 1,1,1, gain 0,1,0,
+  matching the screen's sentence); `lessons_completed` 3; `formative_attempted` 9 with `formative_correct` 8 and 7 (the scores
+  shown); `in_study` "yes"; the bundle parses, holds no `itemsDone` and only `schemaVersion`, `participant`, `modules`,
+  `attempts` and `sims`, as `tests/export.test.ts` and `tests/export-snapshot.test.ts` expect. `sims_run` 0: neither run
+  finished "Test the parts" (its Submit waits for readings; 4.3 already matched a `SimRecord` with `master`).
+- 4.7, **defects found and fixed** (tests first, each red before the fix and killed when the defect was put back):
+  1. **Scroll carried across routes** (4.5's note 2). A link pressed low on one page opened the next part way down: the
+     post-test Before page arrived at `scrollY` 58 with its back link under the top bar, and the player's first reading the
+     same. `Shell` now scrolls to the top when the path changes by a push or a replace, never on POP (back and forward keep
+     the browser's restore; seen: Home at 600, the module page at 0, back to 600). Test in `tests/shell.test.tsx`. Mutations:
+     no scroll (1 failed), scroll on POP too (1). Equivalent: the ref seeded empty (the router's first entry is a POP anyway).
+     A hash typed or assigned by hand is a POP to the router and is not reset (seen once, left).
+  2. **"Mark lab as done" by keyboard dropped focus to the page body** (a button replaced by a link). The player now puts
+     focus on the new "Go to next item" (`NextBar` takes a `primaryRef`). Test in `tests/player.test.tsx`; seen with a real
+     Enter at 1280. Mutations: flag never set (1), ref not attached (1).
+  3. **The quiz dropped focus to the body** after "Check answers", a pool step, "Remove" and "Start over" (4.4's note 1).
+     Focus now goes to the score line (`tabIndex -1`), to the pool step that took the chosen one's place (the one before it
+     when it was last), to that step's "Remove" when the pool empties, to the next chosen step's "Remove" (the pool's first
+     step when none is left), and to the pool's first step after "Start over". Five tests added to
+     `tests/quiz-flow.test.tsx` as "Added (4.7)"; the 0.2 and 0.4 assertions are untouched, and nothing revealed, graded or
+     recorded moved. Exploit check: holding Enter picks the pool in its drawn order, which tapping down the list always did,
+     and the drawn order is guarded against the key and its reverse. Mutations: no score focus (1), always pool 0 after a
+     pick (1), pool 0 after Remove (1). Equivalent: "Start over" asking for a Remove (none exist then, so the pool is the
+     fallback), and the fallback order swapped.
+  4. **A card inside the lab frame** (4.3's note 1; banned by section 11). The match, hotspot and sequence activities and the
+     power supply draw their whole body as a `.sign`. `.lab-frame-body > .sign` now drops the card's shadow, radius and
+     padding and sets no colour (7.13); a `.sign` deeper inside a lab (the meter's panels) and the Labs gallery are
+     untouched. Seen at 1280 on `m4/lo3/l1-lab1`: no inner card, the activity's text at the frame head's x (400). Guard in
+     `tests/tokens.test.ts` (fails with the rule removed).
+  5. **The bench task sheet scrolled sideways at 200 percent text** (533 at 390 px). "Lay out the board on your phone" kept
+     the capsule's no-wrap. `.task-sheet .btn` wraps now (350 x 100 at 200 percent; 276 x 44 and 193 x 44 at 100). Guard in
+     `tests/tokens.test.ts`.
+  6. **Previous led to a locked item.** A bench task opens before the pre-test, and on `m2/task/t1` Previous went to the
+     `lo4` quiz's lock card. `playerView` no longer offers Previous to a locked item; test in `tests/player-view.test.ts`
+     over every item of every module with no pre-test (red on the old code). Seen after the fix: no Previous on t1.
+  7. The task sheet's safety callout had `role="note"` and no name; it is `aria-label="Safety"` now, as the reading's (7.9).
+     Assertion added to `tests/task-sheet.test.tsx`.
+- 4.7, **exploit family on the new surfaces.** I collected every string `playerView` and `testView` draw for every item of the
+  nine modules, before and after a pre-test, with the quiz submitted and not (149 distinct: titles, metas, section names and
+  counts, lock reasons, bar labels, test names, metas and after-labels, and every lab frame head `labName` gives), and searched
+  them for all 56 bank keys and every formative option key (whole word under 12 characters, substring from 12, with and
+  without a leading article): **no hit**. The fixed copy (the test intro lines, the practice line, "Question i of n", "a of n
+  answered", the lock card) names no answer. Lists: the outline is teaching order; the quiz pool is `shuffleSteps` less what
+  is chosen (guarded); the test options are the bank's own order (held by `tests/bank.test.ts`); the scale shows done or not
+  done; a test row says "Test • Done" with no score; the recorded screen's green ticks mark a finished module whatever the
+  score. The scan was a throwaway test file, deleted before the commit.
+- 4.7, **items left by earlier tasks, decided:** (a) "Your work in this lab is saved on this device" (4.3's note 2) is **kept**:
+  it is the spec's line (7.13 and the `player-lab.html` mockup), and only a finished run is ever recorded, so the risk is a
+  student losing a half-done run, never research data. **7.2 or 7.3 should put the wording to the teacher** ("Your results are
+  saved on this device when you finish" would be true of every lab). (b) "try again if you want" with no retry button (4.4's
+  note 2) is **kept**: the line is mandated by `lessons.md` 4 and 7.10, a retry is possible by Previous and back, and a
+  prominent retry button would put inflating `formative_correct` (an export column) one tap away. (c) No visible heading
+  while sitting (4.5's note 1) is **kept**: the mockup draws the name in the test bar, and the hidden `h1` takes focus on
+  Start. (d) On arrival at the player from another route focus is on the body, and the next Tab at 1280 enters the outline
+  (16 stops before the reading on m1). That is the DOM order the layout gives (outline first); item changes inside the player
+  focus the `h1`. Left.
+- 4.7, design checklist (section 14), Phase 4 screens (reading, lab, quiz, bench task, the three test states, the lock card,
+  the drawer). **Pass:** what to do next without scrolling at both widths (the bar's primary, the test's Start and Submit);
+  one primary per screen (a lab's own primary inside the frame counts; the unmarked lab's bar action is secondary); meta under
+  every title; the reading at 576 inside a 656 article, the lab frame up to 845; only section 3 sizes in the phase's CSS;
+  tabular counts; the same outline row on the module page and in the player, the same scale in the outline, the module page
+  and the recorded test; red only in safety callouts (a scan of five player and test screens at 390 found no danger colour
+  outside `.callout--safety`); the lock card says why and offers the pre-test; 44 px targets on every control measured (the
+  bar's Previous 44 x 44, primaries 50 tall, pool buttons 44, option rows 54); no sideways scroll at 320 px on nine player,
+  test and task routes, or at 200 percent text at 390 px on six (after fix 5); the keyboard alone completes Module 1 with a
+  visible ring at every stop. **Not checked, and why:** reduced motion, reduced transparency, more contrast and forced colours
+  (the pane cannot emulate those media features; the rules exist and `tests/tokens.test.ts` holds them); hover and pressed
+  states by hand and every motion in flight (the pane lags; the landing tick was confirmed by class only); 320 px and 200
+  percent text together, where the test page reaches 347 px (the Start capsule in a 160 px-equivalent column, beyond what the
+  checklist asks); `mockups/components.html` was not rebuilt (no token changed).
+- 4.7, **still owed to the teacher:** the translucent-bar scroll check on the oldest Android phone the class uses, now for the
+  player's top bar and next-item bar as well as Home and the module page (1.3, 3.5). No phone was available; the bars were not
+  made solid. Also owed: a full "Test the parts" run inside the player on a phone, and full screen on a phone with a notch.
+- 4.7 checks: `npm test` 1280 of 1280 (1270 plus 10), `npx tsc -b` clean, `npm run verify:offline` passed (22 files, 9 fonts),
+  `tests/content-freeze.test.ts` untouched and passing. No em or en dash in any new user-visible string.

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CheckCircle, Info } from '@phosphor-icons/react'
 import type { QuizItem } from '../lib/types'
 import { gradeItem, scoreQuiz } from '../lib/quiz'
@@ -25,6 +25,13 @@ export function Quiz({ items, moduleId, onSubmit }: {
 }) {
   const [responses, setResponses] = useState<Record<string, unknown>>({})
   const [submitted, setSubmitted] = useState(false)
+  const scoreRef = useRef<HTMLParagraphElement>(null)
+
+  // "Check answers" unmounts when it is pressed; the score line takes its place, and the
+  // keyboard with it, rather than falling back to the top of the page.
+  useEffect(() => {
+    if (submitted) scoreRef.current?.focus()
+  }, [submitted])
 
   function submit() {
     const runId = newRunId()
@@ -113,7 +120,7 @@ export function Quiz({ items, moduleId, onSubmit }: {
           {!ready && <p className="q-hint">Answer every question to check your answers.</p>}
         </div>
       ) : (
-        <p className="score">You scored {result!.correct} out of {result!.total}.</p>
+        <p ref={scoreRef} tabIndex={-1} className="score">You scored {result!.correct} out of {result!.total}.</p>
       )}
     </div>
   )
@@ -169,21 +176,40 @@ function OrderInput({ item, disabled, onChange }: {
   const [drawn] = useState<string[]>(() => shuffleSteps(item.steps))
   const [chosen, setChosen] = useState<string[]>([])
   const pool = drawn.filter(s => !chosen.includes(s))
+  const rootRef = useRef<HTMLDivElement>(null)
+  // Every press here unmounts the button it was on. Where the keyboard goes next, as a list
+  // and a position in it: the pool step that took the chosen one's place, the next chosen
+  // step's "Remove", or the first pool step after "Start over". Read once the list has
+  // re-rendered, and only after a press, so it never moves focus on its own.
+  const refocus = useRef<['pool' | 'remove', number] | null>(null)
+  useEffect(() => {
+    const want = refocus.current
+    const root = rootRef.current
+    if (!want || !root) return
+    refocus.current = null
+    const poolButtons = [...root.querySelectorAll<HTMLButtonElement>('.pool button')]
+    const removes = [...root.querySelectorAll<HTMLButtonElement>('ol.chosen button')]
+    const [list, at] = want
+    const own = list === 'pool' ? poolButtons : removes
+    const target = own[Math.min(at, own.length - 1)] ?? poolButtons[0] ?? removes[removes.length - 1]
+    target?.focus()
+  }, [chosen])
 
-  function set(next: string[]) {
+  function set(next: string[], focus: ['pool' | 'remove', number]) {
+    refocus.current = focus
     setChosen(next)
     onChange(next)
   }
 
   return (
-    <div className="order">
+    <div className="order" ref={rootRef}>
       <ol className="chosen">
-        {chosen.map(s => (
+        {chosen.map((s, i) => (
           <li key={s}>
             <span>{s}</span>
             {!disabled && (
               <button type="button" className="btn btn--quiet" aria-label={`Remove ${s}`}
-                onClick={() => set(chosen.filter(c => c !== s))}>Remove</button>
+                onClick={() => set(chosen.filter(c => c !== s), ['remove', i])}>Remove</button>
             )}
           </li>
         ))}
@@ -193,13 +219,13 @@ function OrderInput({ item, disabled, onChange }: {
       </ol>
       {!disabled && pool.length > 0 && (
         <div className="pool">
-          {pool.map(s => (
-            <button key={s} type="button" className="btn btn--secondary" onClick={() => set([...chosen, s])}>{s}</button>
+          {pool.map((s, i) => (
+            <button key={s} type="button" className="btn btn--secondary" onClick={() => set([...chosen, s], ['pool', i])}>{s}</button>
           ))}
         </div>
       )}
       {!disabled && chosen.length > 0 && (
-        <button type="button" className="btn btn--quiet start-over" onClick={() => set([])}>Start over</button>
+        <button type="button" className="btn btn--quiet start-over" onClick={() => set([], ['pool', 0])}>Start over</button>
       )}
     </div>
   )

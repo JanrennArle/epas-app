@@ -731,7 +731,8 @@ export interface PlayerView {
  *
  * Previous never leads into a test: the item before a module's first reading is its
  * pre-test, and a pre-test sat again after the lesson replaces the measurement the gain
- * is computed from.
+ * is computed from. Nor does it lead to a locked item (a bench task is open before the
+ * pre-test; the quiz before it is not).
  */
 export function playerView(
   m: Module,
@@ -767,7 +768,10 @@ export function playerView(
   const currentSection = outline.find(s => s.items.some(i => i.key === item.key))?.id ?? ''
 
   const before = prevItem(outline, item.key)
-  const prev = before && before.kind !== 'pretest' && before.kind !== 'posttest' ? before.route : null
+  // Nor to a locked item: a bench task opens before the pre-test, and the item before it does not.
+  const prev = before && before.kind !== 'pretest' && before.kind !== 'posttest' && itemState(before, facts) !== 'locked'
+    ? before.route
+    : null
 
   const next = nextItem(outline, item.key)
   const modulePage = `/m/${m.id}`

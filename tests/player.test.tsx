@@ -304,6 +304,17 @@ describe('the next-item bar', () => {
     expect(sims.mounts).toHaveLength(1)
   })
 
+  // Added (4.7): "Mark lab as done" is a button and "Go to next item" a link, so the press
+  // replaced the element focus was on and the keyboard fell to the page body.
+  it('after "Mark lab as done", focus is on the "Go to next item" that replaced it', () => {
+    preTest('m1')
+    renderApp(find(m1, 'lo2/l1-lab1').route)
+    const mark = screen.getByRole('button', { name: 'Mark lab as done' })
+    mark.focus()
+    fireEvent.click(mark, { detail: 0 })
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: /Go to next item/ }))
+  })
+
   it('the lab gets exactly the simId, config and moduleId of its block', () => {
     preTest('m1')
     renderApp(find(m1, 'lo3/l1-lab1').route)

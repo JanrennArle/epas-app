@@ -458,3 +458,36 @@ describe('Shell.tsx source', () => {
     expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
 })
+
+// Added (4.7, the Phase 4 review): a page opened from a link starts at the top. The router keeps
+// the window's scroll across a navigation, so a link pressed low on one page (the last quiz's "Go
+// to next item", Home's module list) opened the next page part way down, with the test page's
+// back link under the top bar. Back and forward are left to the browser.
+describe('a new page starts at the top', () => {
+  beforeEach(() => setConsent(undefined, true))
+
+  let nav: ReturnType<typeof useNavigate> = () => {}
+  function Routed() {
+    nav = useNavigate()
+    return useRoutes(routes)
+  }
+
+  it('scrolls to the top on a link to another route, not on arrival, and not on going back', () => {
+    const spy = vi.fn()
+    const real = window.scrollTo
+    window.scrollTo = spy as unknown as typeof window.scrollTo
+    try {
+      render(<MemoryRouter initialEntries={['/']}><Routed /></MemoryRouter>)
+      expect(spy).not.toHaveBeenCalled()
+      fireEvent.click(screen.getAllByRole('link', { name: 'Labs' })[0]!)
+      expect(spy).toHaveBeenCalledWith(0, 0)
+      expect(spy).toHaveBeenCalledTimes(1)
+      act(() => { nav('/m/m1/test/pre') })
+      expect(spy).toHaveBeenCalledTimes(2)
+      act(() => { nav(-1) })
+      expect(spy).toHaveBeenCalledTimes(2)
+    } finally {
+      window.scrollTo = real
+    }
+  })
+})

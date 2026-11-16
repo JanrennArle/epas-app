@@ -1,6 +1,6 @@
 import { ChartBar, Flask, House, List, X, type Icon } from '@phosphor-icons/react'
-import { useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, Navigate, useLocation } from 'react-router'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Link, Navigate, useLocation, useNavigationType } from 'react-router'
 import { MODULES } from '../content'
 import { bankFor } from '../content/bank'
 import { TASKS } from '../content/tasks'
@@ -58,6 +58,18 @@ export function Shell({ children }: { children: ReactNode }) {
     () => ({ outlineOpen, setOutlineOpen, registerOutline, focusOutlineButton, enterTest, refresh }),
     [outlineOpen, registerOutline, focusOutlineButton, enterTest, refresh],
   )
+
+  // A page opened from a link starts at the top. The router keeps the window's scroll across a
+  // navigation, so a link pressed low on one page opened the next part way down, with the test
+  // page's back link under the top bar. Back and forward (POP) are left to the browser. The
+  // player and the test screen also scroll on their own moves inside one route.
+  const navigationType = useNavigationType()
+  const shownPath = useRef(pathname)
+  useEffect(() => {
+    if (shownPath.current === pathname) return
+    shownPath.current = pathname
+    if (navigationType !== 'POP') window.scrollTo(0, 0)
+  }, [pathname, navigationType])
 
   // Every route is wrapped in the Shell, so this is the only place that can
   // gate all of them. Gating the module map alone let a typed or restored URL

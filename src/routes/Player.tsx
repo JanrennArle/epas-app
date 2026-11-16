@@ -100,6 +100,11 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
   const showRef = useRef<HTMLButtonElement>(null)
   const articleRef = useRef<HTMLElement>(null)
   const pendingFocus = useRef<'outline-button' | 'show' | 'close' | null>(null)
+  // "Mark lab as done" is a button and the "Go to next item" that replaces it is a link, so
+  // the press removes the element the keyboard was on. Once the bar has changed, focus goes
+  // to the new primary rather than to the page body.
+  const primaryRef = useRef<HTMLElement>(null)
+  const focusPrimary = useRef(false)
   // The history state this page was opened with. A reload restores it, and an old
   // "landed" must not play again then: only a state set by a move made here counts.
   const arrivedWith = useRef(location.state)
@@ -142,6 +147,13 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
     pendingFocus.current = null
   }, [drawer.open, hidden, focusButton])
 
+  const primaryEffect = view.primary?.effect
+  useEffect(() => {
+    if (!focusPrimary.current) return
+    focusPrimary.current = false
+    primaryRef.current?.focus()
+  }, [primaryEffect])
+
   function closeOutline(returnFocus: boolean) {
     if (wide) {
       outlineHiddenThisSession = true
@@ -170,6 +182,7 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
     if (action.effect === 'mark') {
       markItemDone(m.id, item.key)
       if (pointer) setLabLanded({ route: item.route, key: item.key })
+      focusPrimary.current = true
       setReads(n => n + 1)
       refreshShell()
       return
@@ -213,7 +226,8 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
               onTaskMarked={() => { setReads(n => n + 1); refreshShell() }} />}
         </article>
         {!locked && (
-          <NextBar prev={view.prev} primary={view.primary} quiet={view.quiet} wide={isLab} onAction={onAction} />
+          <NextBar prev={view.prev} primary={view.primary} quiet={view.quiet} wide={isLab} onAction={onAction}
+            primaryRef={primaryRef} />
         )}
       </div>
     </div>

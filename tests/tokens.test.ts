@@ -328,3 +328,29 @@ describe('4.3: a simulation inside the reading column is drawn as on the Labs pa
     for (const s of generic) expect(s).toContain(':not(.lab-frame *)')
   })
 })
+
+describe('4.7: no card inside the lab frame', () => {
+  // The match, hotspot and sequence activities and the power supply draw their whole body as a
+  // `.sign`, which is a white card with a shadow; in the player that put a card inside the white
+  // lab frame (design-system.md 11 bans a card inside a card). The frame takes the card's shadow,
+  // radius and padding off a simulation's own root, and sets no colour (7.13).
+  it('flattens a simulation root drawn as a card inside the frame, without colouring it', () => {
+    const block = blockOf(css, '.lab-frame-body > .sign')
+    expect(block).not.toBeNull()
+    expect(block).toMatch(/box-shadow:\s*none/)
+    expect(block).toMatch(/border-radius:\s*0/)
+    expect(block).toMatch(/padding:\s*0/)
+    expect(block).not.toMatch(/(^|[;\s])(background|color)\s*:/)
+  })
+})
+
+describe('4.7: the bench task sheet at 200 percent text', () => {
+  // "Lay out the board on your phone" kept the capsule's no-wrap and pushed a 390 px page 143 px
+  // sideways at 200 percent text (design-system.md 12: text zooms to 200 percent without loss).
+  it('lets the sheet\'s buttons wrap inside the column', () => {
+    const block = blockOf(css, '.task-sheet .btn')
+    expect(block).not.toBeNull()
+    expect(block).toMatch(/white-space:\s*normal/)
+    expect(block).toMatch(/max-width:\s*100%/)
+  })
+})

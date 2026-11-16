@@ -834,6 +834,8 @@ body.outline-open { overflow: hidden; }
 .task-sheet h2:first-of-type { margin-top: 40px; }
 .task-sheet .task-help { color: var(--ink-3); font-size: var(--text-sm); line-height: var(--text-sm-lh); }
 .task-sheet .task-help a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+/* The lab link and "I have done this task" wrap rather than push the page sideways at 200 percent text. */
+.task-sheet .btn { white-space: normal; text-align: center; padding-block: 10px; max-width: 100%; }
 .task-steps { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 8px; }
 .task-step {
   display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 14px; align-items: start;
@@ -939,6 +941,9 @@ body.dialog-open { overflow: hidden; }
 .lab-frame-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lab-frame-head .btn { flex: none; margin-left: auto; font-size: var(--text-sm); font-weight: 500; }
 .lab-frame-body { padding: 16px var(--gutter) 20px; }
+/* A simulation whose whole body is a `.sign` card (the activities, the power supply) would be a card
+   inside the frame (11). The frame takes off the card's shape, never its colour (7.13). */
+.lab-frame-body > .sign { box-shadow: none; border-radius: 0; padding: 0; }
 @media (min-width: 768px) {
   .lab-frame { margin-left: 0; margin-right: 0; border: 0; border-radius: var(--radius-card); box-shadow: 0 0 0 1px var(--line), var(--shadow-2); }
   .lab-frame-head { padding-left: 20px; }

@@ -245,6 +245,8 @@ describe('the bench task item, in the player and standalone (task 4.6)', () => {
     expect(screen.getByText('From the Budget of Work')).toBeInTheDocument()
     expect(screen.getByText(TASKS[0]!.brief)).toBeInTheDocument()
     expect(screen.getAllByRole('note').some(n => n.className.includes('callout--safety'))).toBe(true)
+    // Added (4.7): named "Safety", as the reading's safety callout is (design-system.md 7.9).
+    expect(screen.getByRole('note', { name: 'Safety' })).toHaveClass('callout--safety')
     expect(screen.getByRole('table')).toBeInTheDocument()
     const kind = TASKS[0]!.kind === 'group' ? 'Group' : 'Individual'
     expect(within(screen.getByRole('article')).getByText(`Bench task • ${kind}`)).toBeInTheDocument()

@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
-import type { MouseEvent } from 'react'
+import type { MouseEvent, RefObject } from 'react'
 import { Link } from 'react-router'
 import type { PlayerAction } from '../../lib/course'
 
@@ -11,13 +11,17 @@ import type { PlayerAction } from '../../lib/course'
  * `onAction` runs before the navigation of a `mark-and-go` action and is the whole of a
  * `mark` one. It gets the click, so the caller can tell a pointer press from a keyboard
  * one (the landing tick plays only for a pointer).
+ *
+ * `primaryRef` is set to the primary, so the caller can put the keyboard on it when a press
+ * has swapped one primary for another ("Mark lab as done" for "Go to next item").
  */
-export function NextBar({ prev, primary, quiet, wide, onAction }: {
+export function NextBar({ prev, primary, quiet, wide, onAction, primaryRef }: {
   prev: string | null
   primary: PlayerAction | null
   quiet: PlayerAction | null
   wide: boolean
   onAction: (action: PlayerAction, e: MouseEvent) => void
+  primaryRef?: RefObject<HTMLElement | null>
 }) {
   return (
     <div className={`nextbar${wide ? ' nextbar--wide' : ''}`}>
@@ -30,21 +34,29 @@ export function NextBar({ prev, primary, quiet, wide, onAction }: {
           )
           : <span className="prev-none" aria-hidden="true" />}
         {quiet && <Action action={quiet} onAction={onAction} />}
-        {primary && <Action action={primary} onAction={onAction} />}
+        {primary && <Action action={primary} onAction={onAction} actionRef={primaryRef} />}
       </div>
     </div>
   )
 }
 
-function Action({ action, onAction }: { action: PlayerAction; onAction: (a: PlayerAction, e: MouseEvent) => void }) {
+function Action({ action, onAction, actionRef }: {
+  action: PlayerAction
+  onAction: (a: PlayerAction, e: MouseEvent) => void
+  actionRef?: RefObject<HTMLElement | null>
+}) {
   const cls = action.variant === 'quiet'
     ? 'btn btn--quiet grow'
     : `btn btn--${action.variant} btn--lg grow`
   if (action.effect === 'mark') {
-    return <button type="button" className={cls} onClick={e => onAction(action, e)}>{action.label}</button>
+    return (
+      <button ref={actionRef as RefObject<HTMLButtonElement | null> | undefined} type="button" className={cls}
+        onClick={e => onAction(action, e)}>{action.label}</button>
+    )
   }
   return (
-    <Link className={cls} to={action.to} onClick={e => onAction(action, e)}>
+    <Link ref={actionRef as RefObject<HTMLAnchorElement | null> | undefined} className={cls} to={action.to}
+      onClick={e => onAction(action, e)}>
       {action.label}
       {action.label === 'Go to next item' && <ArrowRight className="fwd" aria-hidden="true" />}
     </Link>
