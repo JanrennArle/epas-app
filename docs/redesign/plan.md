@@ -449,14 +449,14 @@ For every safety read:
 | Task | Module | Outcomes | Labs it carries | Watch for |
 |---|---|---|---|---|
 | [ ] 6.1 write, [ ] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
-| [ ] 6.2, [ ] 6.2s | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive |
+| [ ] 6.2, [ ] 6.2s | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
 | [ ] 6.3, [ ] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
-| [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect |
+| [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [ ] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [ ] 6.6, [ ] 6.6s | M6 | 2 | activity | |
 | [ ] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
 | [ ] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
-| [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6 |
+| [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
 
 ### [ ] 6.10 Remove the legacy path Â· Opus
 Delete `Lesson`, `lessons?`, the `interactive` block kind and the derivation in `course.ts`; make
@@ -1362,7 +1362,7 @@ unreviewed banner that 2.1 removed). No code.
   `ModuleMap.tsx` is where it lived and 3.5 deletes that file; losing it would let two students on a shared phone
   share one participant record (the comment in the old file says why). Nothing else in the app calls `resetAll`.
   If the design wants it elsewhere (Progress?) move it then; do not drop it. (2) **Lead card, not started:** the
-  words read "Not started • t items • about m min" and the lead's scale shows no blue tick, same as a not-started
+  words read "Not started â€¢ t items â€¢ about m min" and the lead's scale shows no blue tick, same as a not-started
   row (`home.md`: "every tick short"). A module is started when one counted item is done (the pre-test counts), so
   taking only the pre-test already shows a blue tick. (3) **"Take the pre-test"** only when the lead module is
   `in-progress` and its next item is the pre-test (old progress, no pre-test); first run and between modules say
@@ -1383,14 +1383,14 @@ unreviewed banner that 2.1 removed). No code.
 - 3.3, browser check (epas-dev, light scheme; screenshots lag one navigation behind in the pane, so figures are JS
   reads of the live DOM, and the images were taken after a pause). **390 x 844:** cleared storage, consent
   ("Use the app without taking part") landed on Home: `h1` "Start your course", the sub line, the lead card for
-  Module 1 ("Not started • 10 items • about 55 min", Next box "Pre-test / Next • Test • 3 questions"), one primary
+  Module 1 ("Not started â€¢ 10 items â€¢ about 55 min", Next box "Pre-test / Next â€¢ Test â€¢ 3 questions"), one primary
   "Start" to `#/m/m1/test/pre`, nine rows, "0 of 9 started". `scrollWidth === clientWidth` (390). At the end of
   the scroll the "Working as" foot bottom is at 714 and the tab bar top at 786, so the bar does not cover the last
   row. Start opened the Module 1 pre-test (today's page: there is no intro state until 4.5, so "intro" is the
   existing test page with its instructions and "Answer all 3 to submit"); answering the three and submitting
   recorded 3 attempts. With the first reading marked in the store by hand (nothing in the UI marks a reading until
-  4.1): `h1` "Pick up where you left off", "2 of 10 items done • about 52 min left", `aria-valuenow` 2 of 10 with
-  2 long ticks and 1 blue, row 1 "Week 1 • 2 of 10 items done", "1 of 9 started", primary "Continue" to
+  4.1): `h1` "Pick up where you left off", "2 of 10 items done â€¢ about 52 min left", `aria-valuenow` 2 of 10 with
+  2 long ticks and 1 blue, row 1 "Week 1 â€¢ 2 of 10 items done", "1 of 9 started", primary "Continue" to
   `#/m/m1/lo/lo1/quiz`, and clicking it landed there. **1280 x 800:** two columns (443 and 621 px), `.split-aside`
   `position: sticky`; scrolled 500 px the statement and lead card stayed (top 96, bottom 686 of 800) while the
   rows scrolled away; tab bar hidden, top tabs with Learn current; `h1` 56px. With every module completed by hand:
