@@ -690,6 +690,19 @@ body.outline-open { overflow: hidden; }
 :is(div, main, article, section).reading p { margin-bottom: 18px; }
 :is(div, main, article, section).reading h2 { margin: 52px 0 12px; }
 :is(div, main, article, section).reading h3 { margin: 40px 0 14px; }
+/* Reading type (7.8): body at --text-md, h2 and h3 sized by the scale; the heading sits closer to what it introduces than to what came before. */
+:is(div, main, article, section).reading :is(p:not(.item-meta), li, dd) { font-size: var(--text-md); line-height: var(--text-md-lh); }
+:is(div, main, article, section).reading h2 { font-size: var(--text-xl); line-height: var(--text-xl-lh); font-weight: 650; letter-spacing: -0.015em; text-wrap: balance; }
+:is(div, main, article, section).reading h3 { font-size: var(--text-lg); line-height: var(--text-lg-lh); font-weight: 650; letter-spacing: -0.012em; text-wrap: balance; }
+.reading .learn h2 { font-size: var(--text-sm); line-height: var(--text-sm-lh); }
+.reading .callout > p { margin-bottom: 0; }
+.terms { margin: 8px 0 28px; }
+.terms > div { padding: 12px 0; border-top: 1px solid var(--line); }
+.terms > div:last-child { border-bottom: 1px solid var(--line); }
+.terms dt { font-size: var(--text-md); line-height: var(--text-md-lh); font-weight: 650; color: var(--ink); }
+.reading .terms dd { margin: 2px 0 0; color: var(--ink-2); }
+.diagram div[role="img"] { display: block; }
+
 .learn { border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); padding: 18px 0 22px; margin-bottom: 32px; }
 .reading .learn h2 { font-size: var(--text-sm); line-height: var(--text-sm-lh); font-weight: 650; letter-spacing: -0.005em; color: var(--ink); margin: 0 0 12px; }
 .learn li { position: relative; padding-left: 28px; list-style: none; }

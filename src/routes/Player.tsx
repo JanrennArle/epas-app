@@ -19,6 +19,7 @@ import {
 import { markItemDone, markOutcomeComplete, moduleFacts } from '../lib/store'
 import type { Module } from '../lib/types'
 import { BlockRenderer } from '../ui/blocks/BlockRenderer'
+import { ReadingBody } from '../ui/player/ReadingBody'
 import { useOutlineDrawer, useShellRefresh } from '../ui/chrome'
 import { Quiz } from '../ui/Quiz'
 import { ButtonLink, Card } from '../ui/kit'
@@ -256,7 +257,7 @@ function ItemBody({ module: m, item, onQuizFinished }: {
 
   const body = outcomeItems(outcome).find(i => `${outcome.id}/${i.id}` === item.key)
   if (!body) return null
-  if (body.kind === 'reading') return <BlockRenderer blocks={body.blocks} moduleId={m.id} />
+  if (body.kind === 'reading') return <ReadingBody reading={body} moduleId={m.id} />
   return (
     <>
       {body.brief && <p className="narrow">{body.brief}</p>}
