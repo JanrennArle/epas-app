@@ -276,3 +276,55 @@ describe('Phase 1 review', () => {
     expect(css).toMatch(/\.btn--primary:not\(\[disabled\]\):not\(\[aria-disabled="true"\]\):hover/)
   })
 })
+
+describe('4.3: the 3D scene ground (white on white, 1.3)', () => {
+  // The lamp's handle and the fan's base are near white and lose their top edge on a
+  // white ground. Both scenes read --surface for their clear colour; reading it from the
+  // canvas's parent lets .wb-view give the scene a warm grey without greying the page.
+  const scenes = ['workbench', 'meter'].map(dir => ({
+    dir,
+    src: readFileSync(join(__dirname, '..', 'src', 'interactives', dir, 'Scene3D.tsx'), 'utf8'),
+  }))
+
+  it('gives the canvas wrapper a scoped --surface of --surface-2', () => {
+    const block = blockOf(css, '.wb-view')
+    expect(block).not.toBeNull()
+    expect(declarations(block!).get('--surface')).toBe('var(--surface-2)')
+  })
+
+  it('reads the scene theme from the canvas\'s parent, not the document root', () => {
+    for (const { dir, src } of scenes) {
+      expect(src, dir).not.toMatch(/getComputedStyle\(\s*document\.documentElement/)
+      expect(src, dir).toMatch(/getComputedStyle\(\s*canvas\.parentElement/)
+      // Both places the theme is read (on creation and on a scheme change) pass the canvas.
+      expect(src.match(/readTheme\(canvas\)/g), dir).toHaveLength(2)
+    }
+  })
+})
+
+describe('4.3: a simulation inside the reading column is drawn as on the Labs page', () => {
+  /** Every selector in the sheet, split on top-level commas only. */
+  function selectors(source: string): string[] {
+    const out: string[] = []
+    for (const m of source.matchAll(/([^{}]+)\{/g)) {
+      let depth = 0
+      let cur = ''
+      for (const ch of m[1]!) {
+        if (ch === '(') depth++
+        else if (ch === ')') depth--
+        if (ch === ',' && depth === 0) { out.push(cur.trim()); cur = '' } else cur += ch
+      }
+      out.push(cur.trim())
+    }
+    return out
+  }
+
+  it('keeps every element rule of .reading out of a .lab-frame', () => {
+    // 4.2 sized p, li, dd, h2 and h3 under .reading; a lab sits in the same article, and
+    // Service Mode's text went from 18px to 17px and the activities' h3 from 500 to 650.
+    const generic = selectors(css).filter(s =>
+      /\.reading\s+(?:(?:p|li|dd|h[2-6]|table|th|td|tr)(?![\w.-])|:is\()/.test(s))
+    expect(generic.length).toBeGreaterThanOrEqual(10)
+    for (const s of generic) expect(s).toContain(':not(.lab-frame *)')
+  })
+})

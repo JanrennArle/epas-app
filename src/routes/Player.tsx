@@ -18,7 +18,7 @@ import {
 } from '../lib/course'
 import { markItemDone, markOutcomeComplete, moduleFacts } from '../lib/store'
 import type { Module } from '../lib/types'
-import { BlockRenderer } from '../ui/blocks/BlockRenderer'
+import { LabBody } from '../ui/player/LabBody'
 import { ReadingBody } from '../ui/player/ReadingBody'
 import { useOutlineDrawer, useShellRefresh } from '../ui/chrome'
 import { Quiz } from '../ui/Quiz'
@@ -240,7 +240,7 @@ function Locked({ moduleId }: { moduleId: string }) {
   )
 }
 
-/** One item's body. Mounted fresh for every item (see the key above). Bodies are stubs until 4.2 to 4.6. */
+/** One item's body. Mounted fresh for every item (see the key above), so a lab's run and its full-screen flag end with it. */
 function ItemBody({ module: m, item, onQuizFinished }: {
   module: Module
   item: CourseItem
@@ -258,13 +258,5 @@ function ItemBody({ module: m, item, onQuizFinished }: {
   const body = outcomeItems(outcome).find(i => `${outcome.id}/${i.id}` === item.key)
   if (!body) return null
   if (body.kind === 'reading') return <ReadingBody reading={body} moduleId={m.id} />
-  return (
-    <>
-      {body.brief && <p className="narrow">{body.brief}</p>}
-      <BlockRenderer
-        blocks={[{ kind: 'interactive', simId: body.simId, ...(body.config === undefined ? {} : { config: body.config }) }]}
-        moduleId={m.id}
-      />
-    </>
-  )
+  return <LabBody lab={body} moduleId={m.id} />
 }

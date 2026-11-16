@@ -341,7 +341,7 @@ to icons. Run the gate test. Drive every tab and every module at both widths.
 - **Browser check:** paste the `lessons.md` sample into `m1.ts` locally for the check **and do not
   commit it** (Module 1 is rewritten in 6.1). Compare against `mockups/player-reading.html`.
 
-### [ ] 4.3 The lab item and the frame · Opus
+### [x] 4.3 The lab item and the frame · Opus
 
 - **Read:** `design-system.md` 7.13, `screens/player.md`, `docs/superpowers/plans/CARRY-FORWARD.md`
   (find) for the traps about `simId` and success encoding.
@@ -1606,3 +1606,83 @@ unreviewed banner that 2.1 removed). No code.
 - 4.2, tests: `tests/reading-body.test.tsx` (13). Red first (the modules did not exist). **Mutation checks, each restored from a byte copy (`diff` clean):** heading as `h3` (2 failed), callout without `role` (1), `learn` always drawn (1), `summary` always drawn (1), steps title dropped (1), terms as a `ul` (1), unregistered diagram drawing a stray `p` (**survived at first**: the test only looked for an `svg`; it now asserts `innerHTML` is empty, and kills it).
 - 4.2, browser check (epas-dev, light scheme; screenshots come back cropped at 390, so figures are JS reads of the live DOM). The `lessons.md` sample was put into m1 locally through `tests/fixtures/course/good.ts` (`sampleOutcome()`), the pre-test sat through the page, and `m1.ts` was restored (`git status` does not list it). **390 x 844:** `m1/lo3/r2` and `r1`: one `h1`; `h2`s "What you'll learn", the three authored headings, "Key points"; learn has the 1px ink rule above and a hairline below (padding 18/22); body 17px, `h2` 22px, `h3` 19px (650), `h2` margin 52/12, `h3` 40/14; safety `role="note"`, `aria-label="Safety"`, fill `rgb(251,238,235)`, 14px radius, label 13px in `rgb(179,55,42)`; note and example on the paper fill, radii 14 and 18; example head "Worked example. A capacitor..."; steps numerals via counters, 40px in; the table's wrapper scrolls on its own (520 in 350) and the page does not (`scrollWidth` 390); th 13px over a 1px ink rule, first column 600. A legacy lesson (`m1/lo1/l1`) shows no learn box, no "Key points" and no `h2`. **1280 x 800:** outline and next bar present, article 656 wide with the paragraph column at 576, `h1` 40px, meta 15px, `h2` 24px, no sideways scroll beyond the existing 1265. **Not seen:** a `diagram` block and a `terms` block on screen (no content uses them until Phase 6; the unit tests render both), the safety icon against `mockups/player-reading.html` side by side (Phosphor `Warning` fill rather than the mockup's hand-drawn triangle), hover or focus states.
 - 4.2 checks: `npm test` 1204 of 1204 (1191 plus 13), `npx tsc -b` clean, `tests/content-freeze.test.ts` and `tests/course-content.test.ts` untouched and passing.
+- 2026-11-17, task 4.3 (Opus 5.5): the lab item and its frame. `src/ui/player/LabFrame.tsx` (new: the `.lab-frame`
+  section, a 48px head with the lab's name and a quiet "Full screen" / "Exit full screen" button with Phosphor
+  `ArrowsOutSimple` / `ArrowsInSimple`, and the body). `src/ui/player/LabBody.tsx` (new: the brief, the frame
+  holding `getSim(simId)` with the item's `config` and the module's id, then "Your work in this lab is saved on
+  this device."). `Player.tsx` calls `LabBody` instead of building an `interactive` block for `BlockRenderer`
+  (no `onEvent`, as on `master`'s `LessonReader`). `registry.ts` was only read. **Files beyond the plan's list:**
+  `src/lib/course.ts` gained `labName(simId)`, which returns the existing `LEGACY_LABS` title ("Multimeter lab",
+  "Fault finding lab", "Activity" for match, hotspot and sequence...), so the frame head adds no new copy and can
+  never name an exercise's answers; `tests/tokens.test.ts` (two new blocks).
+- 4.3, decisions:
+  1. **Full screen** is `is-fullscreen` on the same mounted `section` (`position: fixed; inset: 0; z-index: 50`,
+     radius 0, the body scrolls on its own). The flag is `useState` inside `LabFrame`, which lives inside the item
+     body keyed by `item.route`, so it ends with the item. While full screen the frame is `role="dialog"`
+     `aria-modal="true"` (it covers everything, so the rest of the page must not be reachable), `Escape` on the
+     document leaves (skipped if something already handled it; no simulation uses Escape today), a `focusin`
+     listener pulls focus back to the toggle, Tab and Shift+Tab wrap, and `body.lab-fullscreen` stops the page
+     scrolling; all of it is undone on exit and on unmount. Focus stays on the toggle across the switch.
+  2. **The body has padding** (16px and the gutter below 768 px, 20px from 768): 7.13 says "at full frame width",
+     which I read as no inner max-width; with no padding every simulation's text touched the frame edge.
+  3. **White on white (1.3), done as the coordinator decided:** in both `Scene3D.tsx` files `readTheme` now takes
+     the canvas and calls `getComputedStyle(canvas.parentElement ?? document.documentElement)`; its two call sites
+     pass `canvas`. That is the whole edit (3 lines each, `git diff` shows nothing else). `.wb-view` sets
+     `--surface: var(--surface-2)` (`#EEEBE5`), so the 3D ground and the view's own background are the warm grey.
+     The "Reset view" button sat on `var(--surface)` and would have vanished into that grey: it is `--paper` now
+     with its hairline and shadow, hover `--surface-3`. No colour literal added.
+  4. **Found and fixed: the reading column's type leaked into every simulation.** 4.2's `.reading p`, `h2`, `h3`,
+     `:is(p, li, dd)`, table and link rules reach anything inside the article, and the lab sits in the same
+     article. A computed-style dump against the same exercise on its Labs page showed 28 of 449 elements of
+     Service Mode changed (18px text to 17px, line heights) and the activities' `h3.label` going from 500 to 650.
+     Every element rule of `.reading` now ends in `:where(:not(.lab-frame *))` (`:where` so no rule's specificity
+     moves; `.reading .learn h2` and `.reading .example h3` still win as before). After it: 0 differences over
+     Service Mode (449 elements), the hotspot (21) and the match (48). Guarded in `tests/tokens.test.ts`.
+- 4.3, tests, written first: `tests/player.test.tsx` (5 new; the shared probe now also counts unmounts) and
+  `tests/tokens.test.ts` (3 new). Red: the 4 frame tests and the 3 CSS/scene tests failed; **the pinned-list test
+  passed at once**, because the 3.2 placeholder already passed the right props, so it was proved by mutation
+  instead. It renders all 18 labs from their player routes and compares (simId, config, moduleId) per outcome with
+  the raw content collected exactly as the freeze test does, plus the count of 18. **Mutation checks (all killed,
+  each file restored and compared byte for byte):** `config={{}}` (2 failed), `moduleId 'labs'` (2), only the
+  troubleshoot config emptied (1, the pinned list only), `match` served as `hotspot` (1, the pinned list only),
+  the simulation wrapped in an extra element when full (2), the body keyed by the flag (2), Escape ignored (1),
+  no `focusin` pull-back (1), scroll lock never released (2), the flag kept across items in a module global (1),
+  the saved line moved inside the frame (1), each `Scene3D` reading `documentElement` again (1 each), the
+  `.wb-view` token dropped (1), the CSS before the exclusion (1), the exclusion dropped from one rule (1, tried on
+  two rules). One first attempt at the global-flag mutation was invalid (a `ReferenceError` failed 9 tests); it
+  was rewritten so only the behaviour changed.
+- 4.3, browser check (epas-dev, light scheme; screenshots lag a step and come back scaled, so figures are JS reads of
+  the live DOM, clicks and keys real). Cleared storage, declined consent; **pre-tests for m1 and m4 were added to the
+  store by hand (debug only)**. **390 x 844:** `m1/lo3/l1-lab1` (multimeter, Test the parts): frame edge to edge
+  (0 to 390), hairlines above and below, no radius or shadow, head 48px "Multimeter lab" 15px 600 with the blue
+  quiet "Full screen", body padding 16/20/20, the saved line 13px `--ink-3` under the frame, `scrollWidth` 390,
+  scene ground `rgb(238,235,229)`. Mid-run (dial on DCV 20, sample 2 of 5, 1 answered) a real click on Full screen:
+  the same frame element and the same canvas, fixed at 0,0 390 x 844, z 50, dialog and modal, body overflow hidden,
+  focus on "Exit full screen", run state unchanged; real Escape: back, same canvas, focus on "Full screen", body
+  class gone. Answered all five, went full screen again and submitted there: one `SimRecord` `{simId:
+  'multimeter', moduleId: 'm1', score, at, evidence}` with evidence keys `version` (2), `mode`, `size`, `seed`,
+  `samples`, `mistakes`, `wrong`, the same fields `master`'s `evidenceOf` and `MeterLab` write (`git show master:`).
+  `m4/lo2/l1-lab1` (Service Mode, flat iron): three checks ticked and two tests run, full screen by real click,
+  readings and ticks kept; real Shift+Tab from the toggle went to the last button inside ("Open heating element"),
+  Tab from there back to the toggle; Escape; then an accusation wrote `{simId: 'troubleshoot', moduleId: 'm4'}`
+  with evidence `scenario`, `testsUsed`, `answered`, `correct`, as on `master`. `m4/lo3/l1-lab1` (match, lighting
+  parts): two selects chosen, full screen and back by the button, same select elements and values; finishing wrote
+  `{simId: 'match', moduleId: 'm4'}` with `activity`, `responses`, `wrong`, as on `master`. **1280 x 800:** frame a
+  white card (radius 18, 1px `--line` ring plus `--shadow-2`) 845 wide at x 380, the h1 576 wide above it, the
+  next bar's row 845 wide; full screen covered the app bar, the outline and the next bar (hit tests at three
+  points), the scene canvas widened to 743, and Escape returned with the dial and sample kept. Service Mode and
+  the match in their frames, no sideways scroll. **No WebGL** (`getContext('webgl*')` patched): the flat meter and
+  "Try 3D" inside the same frame. **White on white, `/labs/workbench` at 1280:** the lamp's handle and the fan's
+  base now show their top edges against the grey; the Reset button reads as a light capsule on it. No console
+  errors other than Vite's HMR websocket.
+- 4.3, **for 4.7 and 5.1, not changed here:** (1) the match, hotspot and sequence activities draw their own
+  `.sign` card, so in the player they are a white card inside the white frame (a card in a card); fixing it means
+  editing those components or scoping `.sign` inside `.lab-frame-body`, which 7.13's "the frame sets no colours
+  inside it" argues against without a design call. (2) "Your work in this lab is saved on this device" is the
+  spec's line, but no simulation keeps a run across a reload or a move to another item; only a submitted result is
+  recorded (and the PCB lab's board). A student could read it as "my half-done run is kept". Worth a look by
+  whoever reviews copy. (3) The Labs gallery route does not use `LabFrame` yet (5.1). (4) Not seen: the Workbench
+  and the PSU inside the frame (no lesson embeds the Workbench; the PSU is m2's), and full screen on a real phone
+  with a notch (the head and body add the safe-area insets, untested).
+- 4.3 checks: `npm test` 1212 of 1212 (1204 plus 8), `npx tsc -b` clean, `npm run verify:offline` passed (22 files,
+  9 fonts), `tests/content-freeze.test.ts` untouched and passing.

@@ -82,6 +82,14 @@ function legacyLab(simId: string): { title: string; minutes: number } {
 }
 
 /**
+ * The name a lab frame's head shows for a simulation (design-system.md 7.13). The
+ * simulation's kind and nothing more, so it can never name an exercise's answers.
+ */
+export function labName(simId: string): string {
+  return legacyLab(simId).title
+}
+
+/**
  * An outcome's readings and labs, in order. The new shape is returned as
  * authored. A legacy outcome becomes, for each lesson, a reading of its
  * blocks without the `interactive` ones, followed by one lab per

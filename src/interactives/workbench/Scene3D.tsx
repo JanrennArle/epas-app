@@ -3,8 +3,8 @@ import type { Appliance } from '../../lib/workbench'
 import { createScene } from './scene'
 import type { SceneHandle, SceneState, SceneTheme } from './scene'
 
-function readTheme(): SceneTheme {
-  const css = getComputedStyle(document.documentElement)
+function readTheme(canvas: HTMLCanvasElement): SceneTheme {
+  const css = getComputedStyle(canvas.parentElement ?? document.documentElement)
   const get = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback
   return {
     background: get('--surface', '#EEF2EF'),
@@ -41,7 +41,7 @@ export default function Scene3D({ appliance, state, onPick, onFail, resetSignal 
         onContextLost: () => fail.current(),
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         lowPower: ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4,
-        theme: readTheme(),
+        theme: readTheme(canvas),
       })
     } catch {
       fail.current()
@@ -51,7 +51,7 @@ export default function Scene3D({ appliance, state, onPick, onFail, resetSignal 
     const ro = new ResizeObserver(() => h.resize())
     ro.observe(canvas)
     const mq = matchMedia('(prefers-color-scheme: dark)')
-    const onScheme = () => h.setTheme(readTheme())
+    const onScheme = () => h.setTheme(readTheme(canvas))
     mq.addEventListener('change', onScheme)
     return () => {
       ro.disconnect()

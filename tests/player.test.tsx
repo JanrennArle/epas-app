@@ -33,12 +33,16 @@ vi.mock('virtual:pwa-register/react', () => ({
 const sims = vi.hoisted(() => ({
   requested: [] as string[],
   mounts: [] as { moduleId: string; config: unknown }[],
+  unmounts: 0,
 }))
 vi.mock('../src/interactives/registry', async importOriginal => {
   const real = await importOriginal<typeof import('../src/interactives/registry')>()
   const { createElement, useEffect: useMountEffect } = await import('react')
   function SimProbe({ moduleId, config }: { moduleId: string; config?: unknown }) {
-    useMountEffect(() => { sims.mounts.push({ moduleId, config }) }, [])
+    useMountEffect(() => {
+      sims.mounts.push({ moduleId, config })
+      return () => { sims.unmounts += 1 }
+    }, [])
     return createElement('p', null, 'simulation probe')
   }
   return {
@@ -140,6 +144,7 @@ const m2 = mod('m2')
 beforeEach(() => {
   sims.requested.length = 0
   sims.mounts.length = 0
+  sims.unmounts = 0
   setConsent(undefined, false)
   document.body.className = ''
 })
@@ -443,5 +448,117 @@ describe('the outline itself', () => {
     const quizRoute = find(m1, 'lo1/quiz').route
     expect(nav.querySelector(`a[href="${quizRoute}"]`)).toBeNull()
     expect(within(nav).getAllByText('Opens after the pre-test').length).toBeGreaterThan(0)
+  })
+})
+
+/** Every lab an outcome carries in the raw content, either shape, as the freeze test collects them. */
+function pinnedLabs(o: unknown): string[] {
+  type Loose = Record<string, unknown>
+  const list = (v: unknown): Loose[] => (Array.isArray(v) ? (v as Loose[]) : [])
+  const out: string[] = []
+  for (const lesson of list((o as Loose).lessons)) {
+    for (const b of list(lesson.blocks)) {
+      if (b.kind === 'interactive') out.push(JSON.stringify({ simId: b.simId, config: b.config ?? null }))
+    }
+  }
+  for (const i of list((o as Loose).items)) {
+    if (i.kind === 'lab') out.push(JSON.stringify({ simId: i.simId, config: i.config ?? null }))
+  }
+  return out.sort()
+}
+
+describe('the lab item and its frame (task 4.3)', () => {
+  it('every lab in the course gets the simId, config and moduleId of the pinned list', () => {
+    let seen = 0
+    for (const m of MODULES) {
+      preTest(m.id)
+      for (const o of m.outcomes) {
+        const served: string[] = []
+        for (const lab of items(m).filter(i => i.kind === 'lab' && i.outcomeId === o.id)) {
+          sims.requested.length = 0
+          sims.mounts.length = 0
+          const { unmount } = renderApp(lab.route)
+          expect(new Set(sims.requested).size, lab.route).toBe(1)
+          expect(sims.mounts, lab.route).toHaveLength(1)
+          expect(sims.mounts[0]!.moduleId, lab.route).toBe(m.id)
+          served.push(JSON.stringify({ simId: sims.requested[0], config: sims.mounts[0]!.config ?? null }))
+          unmount()
+        }
+        expect(served.sort(), `${m.id}/${o.id}`).toEqual(pinnedLabs(o))
+        seen += served.length
+      }
+    }
+    expect(seen).toBe(18)
+  }, 60_000)
+
+  it('frames the lab under its name, with the saved-on-this-device line under the frame', () => {
+    preTest('m1')
+    renderApp(find(m1, 'lo2/l1-lab1').route)
+    const frame = screen.getByRole('region', { name: 'Multimeter lab' })
+    expect(frame).toHaveClass('lab-frame')
+    expect(within(frame).getByText('simulation probe')).toBeInTheDocument()
+    expect(within(frame).getByRole('button', { name: 'Full screen' })).toBeInTheDocument()
+    const note = screen.getByText('Your work in this lab is saved on this device.')
+    expect(frame.contains(note)).toBe(false)
+    expect(frame.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('full screen and back is a class on the same mounted frame and never remounts the lab', () => {
+    preTest('m1')
+    const lab = find(m1, 'lo2/l1-lab1')
+    renderApp(lab.route)
+    const frame = document.querySelector<HTMLElement>('.lab-frame')!
+    expect(sims.mounts).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    expect(document.querySelector('.lab-frame')).toBe(frame)
+    expect(frame).toHaveClass('is-fullscreen')
+    expect(document.body).toHaveClass('lab-fullscreen')
+    expect(screen.queryByRole('button', { name: 'Full screen' })).toBeNull()
+    const exit = screen.getByRole('button', { name: 'Exit full screen' })
+    expect(sims.mounts).toHaveLength(1)
+    expect(sims.unmounts).toBe(0)
+
+    // Escape returns.
+    fireEvent.keyDown(exit, { key: 'Escape' })
+    expect(frame).not.toHaveClass('is-fullscreen')
+    expect(document.body).not.toHaveClass('lab-fullscreen')
+
+    // And so does the button.
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    expect(frame).toHaveClass('is-fullscreen')
+    fireEvent.click(screen.getByRole('button', { name: 'Exit full screen' }))
+    expect(frame).not.toHaveClass('is-fullscreen')
+
+    expect(document.querySelector('.lab-frame')).toBe(frame)
+    expect(sims.mounts).toHaveLength(1)
+    expect(sims.unmounts).toBe(0)
+    expect(here).toBe(lab.route)
+  })
+
+  it('while full screen, focus that leaves the frame is brought back to it', () => {
+    preTest('m1')
+    renderApp(find(m1, 'lo2/l1-lab1').route)
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    const exit = screen.getByRole('button', { name: 'Exit full screen' })
+    screen.getByRole('button', { name: 'Mark lab as done' }).focus()
+    expect(document.activeElement).toBe(exit)
+    fireEvent.click(exit)
+    // Not once it is back in the page.
+    const mark = screen.getByRole('button', { name: 'Mark lab as done' })
+    mark.focus()
+    expect(document.activeElement).toBe(mark)
+  })
+
+  it('full screen does not survive a move to another lab, and leaves no scroll lock behind', () => {
+    preTest('m1')
+    renderApp(find(m1, 'lo2/l1-lab1').route)
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    expect(document.body).toHaveClass('lab-fullscreen')
+    go(find(m1, 'lo3/l1-lab1').route)
+    expect(sims.mounts).toHaveLength(2)
+    expect(document.querySelector('.lab-frame')).not.toHaveClass('is-fullscreen')
+    expect(document.body).not.toHaveClass('lab-fullscreen')
+    expect(screen.getByRole('button', { name: 'Full screen' })).toBeInTheDocument()
   })
 })
