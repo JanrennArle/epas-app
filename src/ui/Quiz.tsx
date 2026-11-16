@@ -1,14 +1,27 @@
 import { useState } from 'react'
+import { CheckCircle, Info } from '@phosphor-icons/react'
 import type { QuizItem } from '../lib/types'
 import { gradeItem, scoreQuiz } from '../lib/quiz'
 import { newRunId, recordAttempt } from '../lib/store'
-import { Tape } from './board/Tape'
-import { PlateButton } from './board/Plate'
 
-export function Quiz({ items, moduleId, onFinish }: {
+/**
+ * The practice quiz at the end of an outcome (design-system.md 7.10).
+ *
+ * The redesign restyled this and changed nothing of what it does: "Check answers" stays
+ * disabled until every question has an answer; pressing it writes one `formative` attempt
+ * per item under one run and does not complete the outcome; then, and only then, each
+ * question shows the chosen option's rationale ("Not quite." before a wrong one), the
+ * keyed option outlined, and the answers locked, with the score under them. Held by
+ * `tests/quiz-flow.test.tsx`.
+ *
+ * Finishing is not here: the player's next-item bar offers "Go to next item" once
+ * `onSubmit` has been called, and that completes the outcome (today's "Mark this outcome
+ * complete").
+ */
+export function Quiz({ items, moduleId, onSubmit }: {
   items: QuizItem[]
   moduleId: string
-  onFinish: () => void
+  onSubmit: () => void
 }) {
   const [responses, setResponses] = useState<Record<string, unknown>>({})
   const [submitted, setSubmitted] = useState(false)
@@ -28,55 +41,51 @@ export function Quiz({ items, moduleId, onFinish }: {
       })
     }
     setSubmitted(true)
+    onSubmit()
   }
 
   const result = submitted ? scoreQuiz(items, responses) : null
   const ready = items.every(i => responses[i.id] !== undefined)
+  const total = items.length
 
   return (
-    <section className="sign" style={{ maxWidth: '62ch' }}>
-      <Tape as="h2" size="section">Check your understanding</Tape>
-
-      {items.map(item => {
+    <div className="quiz">
+      {items.map((item, n) => {
         const answered = responses[item.id]
         const correct = submitted && gradeItem(item, answered)
         return (
-          <fieldset key={item.id} style={{ border: 0, padding: 0, margin: '0 0 20px' }}>
-            <legend style={{ fontSize: '1.0625rem', fontWeight: 600, lineHeight: 1.5, padding: 0, marginBottom: 8, color: 'var(--ink)' }}>
-              {item.stem}
+          <fieldset key={item.id} className="q">
+            {/* The group is named by its stem; the count is for the eye. */}
+            <legend>
+              <span className="qn" aria-hidden="true">Question {n + 1} of {total}</span>
+              <span className="stem">{item.stem}</span>
             </legend>
 
-            {item.kind === 'mcq' && item.options.map((opt, i) => (
-              <label key={i} style={{
-                display: 'flex', gap: 9, alignItems: 'flex-start', minHeight: 44,
-                padding: '8px 10px', borderRadius: 3, cursor: 'pointer',
-                fontSize: '1rem', lineHeight: 1.5, color: 'var(--ink)',
-                border: `2px solid ${submitted && i === item.answer ? 'var(--pass)' : 'transparent'}`,
-                background: answered === i ? 'color-mix(in srgb, var(--chrome) 8%, transparent)' : undefined,
-              }}>
-                <input type="radio" name={item.id} disabled={submitted}
-                  checked={answered === i}
-                  onChange={() => setResponses(r => ({ ...r, [item.id]: i }))}
-                  style={{ marginTop: 3, accentColor: 'var(--chrome)' }} />
-                <span>{opt}</span>
-              </label>
-            ))}
+            {item.kind === 'mcq' && (
+              <div className="options">
+                {item.options.map((opt, i) => (
+                  <label key={i} className={optionClass(submitted, i === item.answer, answered === i)}>
+                    <input type="radio" name={item.id} disabled={submitted}
+                      checked={answered === i}
+                      onChange={() => setResponses(r => ({ ...r, [item.id]: i }))} />
+                    <span>{opt}</span>
+                  </label>
+                ))}
+              </div>
+            )}
 
-            {item.kind === 'truefalse' && [true, false].map(v => (
-              <label key={String(v)} style={{
-                display: 'flex', gap: 9, alignItems: 'center', minHeight: 44,
-                padding: '8px 10px', borderRadius: 3, cursor: 'pointer', fontSize: '1rem',
-                color: 'var(--ink)',
-                border: `2px solid ${submitted && v === item.answer ? 'var(--pass)' : 'transparent'}`,
-                background: answered === v ? 'color-mix(in srgb, var(--chrome) 8%, transparent)' : undefined,
-              }}>
-                <input type="radio" name={item.id} disabled={submitted}
-                  checked={answered === v}
-                  onChange={() => setResponses(r => ({ ...r, [item.id]: v }))}
-                  style={{ accentColor: 'var(--chrome)' }} />
-                <span>{v ? 'True' : 'False'}</span>
-              </label>
-            ))}
+            {item.kind === 'truefalse' && (
+              <div className="options options--tf">
+                {[true, false].map(v => (
+                  <label key={String(v)} className={optionClass(submitted, v === item.answer, answered === v)}>
+                    <input type="radio" name={item.id} disabled={submitted}
+                      checked={answered === v}
+                      onChange={() => setResponses(r => ({ ...r, [item.id]: v }))} />
+                    <span>{v ? 'True' : 'False'}</span>
+                  </label>
+                ))}
+              </div>
+            )}
 
             {item.kind === 'order' && (
               <OrderInput item={item} disabled={submitted}
@@ -84,32 +93,56 @@ export function Quiz({ items, moduleId, onFinish }: {
             )}
 
             {submitted && (
-              <p style={{
-                fontSize: 15, lineHeight: 1.55, marginTop: 8,
-                color: correct ? 'var(--pass)' : 'var(--caution)',
-              }}>
-                {correct ? '' : 'Not quite. '}
-                {item.kind === 'mcq' ? item.rationale[typeof answered === 'number' ? answered : item.answer]
-                  : item.kind === 'truefalse' ? item.rationale
-                  : `The correct order is: ${item.steps.join(', ')}.`}
-              </p>
+              <div className={`feedback feedback--${correct ? 'pass' : 'caution'}`}>
+                {correct
+                  ? <CheckCircle weight="fill" aria-hidden="true" />
+                  : <Info weight="fill" aria-hidden="true" />}
+                <Verdict correct={correct} text={
+                  item.kind === 'mcq' ? item.rationale[typeof answered === 'number' ? answered : item.answer] ?? ''
+                    : item.kind === 'truefalse' ? item.rationale
+                    : `The correct order is: ${item.steps.join(', ')}.`} />
+              </div>
             )}
           </fieldset>
         )
       })}
 
       {!submitted ? (
-        <PlateButton variant="primary" onClick={submit} disabled={!ready}>Check answers</PlateButton>
-      ) : (
-        <div>
-          <p style={{ fontSize: 14, fontWeight: 620, margin: '0 0 12px' }}>
-            You scored {result!.correct} out of {result!.total}.
-          </p>
-          <PlateButton variant="primary" onClick={onFinish}>Mark this outcome complete</PlateButton>
+        <div className="q-check">
+          <button type="button" className="btn btn--primary btn--lg" onClick={submit} disabled={!ready}>Check answers</button>
+          {!ready && <p className="q-hint">Answer every question to check your answers.</p>}
         </div>
+      ) : (
+        <p className="score">You scored {result!.correct} out of {result!.total}.</p>
       )}
-    </section>
+    </div>
   )
+}
+
+const RIGHT = 'Correct.'
+const WRONG = 'Not quite.'
+
+/**
+ * The feedback line: the verdict word in bold, then the text. The keyed option's
+ * rationale is authored to open with "Correct." already, so that word is the one made
+ * bold rather than a second one added; a true/false rationale and the order line do not
+ * open with it, and get it in front (design-system.md 7.10: colour never carries the
+ * result alone). A wrong answer gets "Not quite." in front, as before the redesign.
+ */
+function Verdict({ correct, text }: { correct: boolean; text: string }) {
+  const rest = correct && text.startsWith(RIGHT) ? text.slice(RIGHT.length).trimStart() : text
+  return <p><b>{correct ? RIGHT : WRONG}</b>{' '}{rest}</p>
+}
+
+/**
+ * An option row's classes. After submit the keyed option is outlined in the pass colour
+ * whatever was chosen (as before the redesign), and a wrong choice is ringed in caution.
+ */
+function optionClass(submitted: boolean, isKey: boolean, chosen: boolean): string {
+  if (!submitted) return 'option'
+  if (isKey) return 'option is-key'
+  if (chosen) return 'option is-wrong'
+  return 'option'
 }
 
 /**
@@ -130,42 +163,43 @@ function OrderInput({ item, disabled, onChange }: {
   disabled: boolean
   onChange: (seq: string[]) => void
 }) {
-  // Deterministic shuffle via shuffleSteps: reproducible for every student
-  // without presenting the pool as the plain inverse of the answer.
-  const [pool, setPool] = useState<string[]>(() => shuffleSteps(item.steps))
+  // The pool is always the order drawn by shuffleSteps less what is chosen, so a step
+  // taken out by "Remove" or "Start over" goes back to its own place in it, never to a
+  // new order and never to the key's.
+  const [drawn] = useState<string[]>(() => shuffleSteps(item.steps))
   const [chosen, setChosen] = useState<string[]>([])
+  const pool = drawn.filter(s => !chosen.includes(s))
 
-  function pick(step: string) {
-    const nextChosen = [...chosen, step]
-    setChosen(nextChosen)
-    setPool(p => p.filter(s => s !== step))
-    onChange(nextChosen)
-  }
-
-  function reset() {
-    setPool(shuffleSteps(item.steps))
-    setChosen([])
-    onChange([])
+  function set(next: string[]) {
+    setChosen(next)
+    onChange(next)
   }
 
   return (
-    <div>
-      <ol style={{ paddingLeft: 20, margin: '0 0 8px', fontSize: 13.5, color: 'var(--ink)' }}>
-        {chosen.map(s => <li key={s} style={{ marginBottom: 4 }}>{s}</li>)}
+    <div className="order">
+      <ol className="chosen">
+        {chosen.map(s => (
+          <li key={s}>
+            <span>{s}</span>
+            {!disabled && (
+              <button type="button" className="btn btn--quiet" aria-label={`Remove ${s}`}
+                onClick={() => set(chosen.filter(c => c !== s))}>Remove</button>
+            )}
+          </li>
+        ))}
+        {!disabled && pool.length > 0 && (
+          <li className="slot" aria-hidden="true"><span>Tap the next step below</span></li>
+        )}
       </ol>
-      {!disabled && pool.map(s => (
-        <button key={s} onClick={() => pick(s)} className="press" style={{
-          display: 'block', width: '100%', textAlign: 'left', minHeight: 44,
-          background: 'var(--paper)', border: '2px solid var(--line)', borderRadius: 3,
-          padding: '9px 11px', marginBottom: 6, fontSize: 13.5, color: 'var(--ink-2)',
-          cursor: 'pointer', font: 'inherit',
-        }}>{s}</button>
-      ))}
+      {!disabled && pool.length > 0 && (
+        <div className="pool">
+          {pool.map(s => (
+            <button key={s} type="button" className="btn btn--secondary" onClick={() => set([...chosen, s])}>{s}</button>
+          ))}
+        </div>
+      )}
       {!disabled && chosen.length > 0 && (
-        <button onClick={reset} style={{
-          background: 'none', border: 0, color: 'var(--chrome)', fontSize: 12,
-          cursor: 'pointer', padding: '8px 0', minHeight: 44,
-        }}>Start over</button>
+        <button type="button" className="btn btn--quiet start-over" onClick={() => set([])}>Start over</button>
       )}
     </div>
   )

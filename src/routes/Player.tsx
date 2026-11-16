@@ -21,10 +21,10 @@ import type { Module } from '../lib/types'
 import { LabBody } from '../ui/player/LabBody'
 import { ReadingBody } from '../ui/player/ReadingBody'
 import { useOutlineDrawer, useShellRefresh } from '../ui/chrome'
-import { Quiz } from '../ui/Quiz'
 import { ButtonLink, Card } from '../ui/kit'
 import { Outline, useWide } from '../ui/outline/Outline'
 import { NextBar } from '../ui/player/NextBar'
+import { QuizBody } from '../ui/player/QuizBody'
 import TaskSheet from './TaskSheet'
 
 /**
@@ -108,6 +108,10 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
   const [, setReads] = useState(0)
   const [hidden, setHidden] = useState(outlineHiddenThisSession)
   const [labLanded, setLabLanded] = useState<{ route: string; key: string } | null>(null)
+  // The route of a practice quiz submitted in its current mount. Cleared on every item change,
+  // and compared with the route, so a quiz left and opened again (a fresh mount, unsubmitted)
+  // never offers the bar's finish before its own "Check answers".
+  const [quizSubmitted, setQuizSubmitted] = useState<string | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const showRef = useRef<HTMLButtonElement>(null)
   const articleRef = useRef<HTMLElement>(null)
@@ -119,7 +123,7 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
   const facts = moduleFacts(m.id)
   const fromMove = location.state !== arrivedWith.current ? landedFrom(location.state) : null
   const landedKey = labLanded && labLanded.route === item.route ? labLanded.key : fromMove
-  const view = playerView(m, MODULES, outline, facts, item, landedKey)
+  const view = playerView(m, MODULES, outline, facts, item, landedKey, quizSubmitted === item.route)
   const locked = view.state === 'locked'
   const isLab = item.kind === 'lab'
 
@@ -129,6 +133,7 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
   useEffect(() => {
     if (shownRoute.current === item.route) return
     shownRoute.current = item.route
+    setQuizSubmitted(null)
     setOpen(false)
     window.scrollTo(0, 0)
     const h = articleRef.current?.querySelector('h1')
@@ -191,14 +196,13 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
       markItemDone(m.id, item.key)
       if (pointer) landed = item.key
       refreshShell()
+    } else if (action.effect === 'complete-and-go' && item.outcomeId !== undefined) {
+      // Today's "Mark this outcome complete": completes the outcome and writes no attempt.
+      markOutcomeComplete(m.id, item.outcomeId)
+      if (pointer) landed = item.key
+      refreshShell()
     }
     navigate(action.to, landed ? { state: { landed } } : undefined)
-  }
-
-  function finishQuiz(outcomeId: string) {
-    markOutcomeComplete(m.id, outcomeId)
-    refreshShell()
-    navigate(view.after)
   }
 
   return (
@@ -220,7 +224,7 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
           )}
           {locked
             ? <Locked moduleId={m.id} />
-            : <ItemBody key={item.route} module={m} item={item} onQuizFinished={finishQuiz} />}
+            : <ItemBody key={item.route} module={m} item={item} onQuizSubmitted={() => setQuizSubmitted(item.route)} />}
         </article>
         {!locked && (
           <NextBar prev={view.prev} primary={view.primary} quiet={view.quiet} wide={isLab} onAction={onAction} />
@@ -241,10 +245,10 @@ function Locked({ moduleId }: { moduleId: string }) {
 }
 
 /** One item's body. Mounted fresh for every item (see the key above), so a lab's run and its full-screen flag end with it. */
-function ItemBody({ module: m, item, onQuizFinished }: {
+function ItemBody({ module: m, item, onQuizSubmitted }: {
   module: Module
   item: CourseItem
-  onQuizFinished: (outcomeId: string) => void
+  onQuizSubmitted: () => void
 }) {
   if (item.kind === 'task') return <TaskSheet />
 
@@ -252,7 +256,7 @@ function ItemBody({ module: m, item, onQuizFinished }: {
   if (!outcome) return null
 
   if (item.kind === 'quiz') {
-    return <Quiz items={outcome.quiz} moduleId={m.id} onFinish={() => onQuizFinished(outcome.id)} />
+    return <QuizBody items={outcome.quiz} moduleId={m.id} onSubmit={onQuizSubmitted} />
   }
 
   const body = outcomeItems(outcome).find(i => `${outcome.id}/${i.id}` === item.key)

@@ -324,6 +324,66 @@ describe('the next-item bar', () => {
     expect(JSON.stringify(loadState())).toBe(before)
   })
 
+  /** Answers every question of an outcome's quiz with its key, then presses "Check answers". */
+  function submitQuiz(m: Module, outcomeId: string) {
+    for (const q of m.outcomes.find(o => o.id === outcomeId)!.quiz) {
+      const g = screen.getByRole('group', { name: q.stem })
+      if (q.kind === 'mcq') fireEvent.click(within(g).getAllByRole('radio')[q.answer]!)
+      else if (q.kind === 'truefalse') fireEvent.click(within(g).getByRole('radio', { name: q.answer ? 'True' : 'False' }))
+      else for (const s of q.steps) fireEvent.click(within(g).getByRole('button', { name: s }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Check answers' }))
+  }
+
+  it('a submitted quiz: "Go to next item" completes the outcome, writes no attempt, moves on and lands the tick', () => {
+    preTest('m2')
+    const quiz = find(m2, 'lo1/quiz')
+    renderApp(quiz.route)
+    expect(screen.queryByRole('link', { name: /Go to next item/ })).toBeNull()
+    submitQuiz(m2, 'lo1')
+    expect(screen.queryByRole('link', { name: 'Skip for now' })).toBeNull()
+    const before = loadState()
+    expect(before.modules.m2).toBeUndefined()
+
+    fireEvent.click(screen.getByRole('link', { name: /Go to next item/ }), { detail: 1 })
+
+    const after = loadState()
+    expect(after.attempts).toEqual(before.attempts)
+    expect(after.modules.m2?.completedOutcomes).toEqual(['lo1'])
+    expect(after.modules.m2?.itemsDone).toBeUndefined()
+    expect(here).toBe(find(m2, 'lo2/l1').route)
+    expect(document.querySelectorAll('.scale i.land')).toHaveLength(1)
+  })
+
+  it('a submitted quiz left and opened again is a fresh quiz: no answers, "Skip for now", no finish', () => {
+    preTest('m2')
+    const quiz = find(m2, 'lo1/quiz')
+    renderApp(quiz.route)
+    submitQuiz(m2, 'lo1')
+    expect(screen.getByRole('link', { name: /Go to next item/ })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Previous item' }))
+    expect(here).not.toBe(quiz.route)
+    go(quiz.route)
+
+    expect(here).toBe(quiz.route)
+    expect(screen.getByRole('button', { name: 'Check answers' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: /Go to next item/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Skip for now' })).toBeInTheDocument()
+    expect(loadState().modules.m2?.completedOutcomes ?? []).toEqual([])
+  })
+
+  it('a submitted quiz does not carry its finish into the next quiz', () => {
+    preTest('m2')
+    renderApp(find(m2, 'lo1/quiz').route)
+    submitQuiz(m2, 'lo1')
+    const b = find(m2, 'lo2/quiz')
+    chooseRow(outlineNav(), b.route)
+    expect(here).toBe(b.route)
+    expect(screen.queryByRole('link', { name: /Go to next item/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Skip for now' })).toBeInTheDocument()
+  })
+
   it('the player bar\'s count follows a lab marked in place', () => {
     preTest('m1')
     renderApp(find(m1, 'lo2/l1-lab1').route)

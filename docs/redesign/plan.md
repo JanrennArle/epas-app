@@ -357,7 +357,7 @@ to icons. Run the gate test. Drive every tab and every module at both widths.
   items; full screen and back mid-run; the `SimRecord` written has the same `moduleId` and evidence
   shape as on `master`.
 
-### [ ] 4.4 The practice quiz item · Opus
+### [x] 4.4 The practice quiz item · Opus
 
 - **Read:** `design-system.md` 7.10, `mockups/player-quiz.html`.
 - **Do:** restyle `Quiz.tsx`. No change to what is revealed, graded, recorded or when.
@@ -1686,3 +1686,93 @@ unreviewed banner that 2.1 removed). No code.
   with a notch (the head and body add the safe-area insets, untested).
 - 4.3 checks: `npm test` 1212 of 1212 (1204 plus 8), `npx tsc -b` clean, `npm run verify:offline` passed (22 files,
   9 fonts), `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-17, task 4.4 (Opus 5.5): the practice quiz. `src/ui/Quiz.tsx` restyled to 7.10 (`.quiz`, `fieldset.q`
+  with no card and a hairline between questions, "Question n of m" over a 20px 650 stem, `.option` rows, the
+  true/false pair side by side from 480 px, `.feedback--pass` / `--caution` boxes with Phosphor `CheckCircle` /
+  `Info` fill, the chosen order as numbered `--paper` rows with an empty "Tap the next step below" row and a
+  quiet "Remove", the pool as wrapping secondary buttons, "Check answers" as the `btn--lg` primary with "Answer
+  every question to check your answers." while it is disabled, the score 24px 700). `src/ui/player/QuizBody.tsx`
+  (new: the practice line, then the quiz). CSS in `src/index.css` after `.summary`. `src/routes/LessonReader.tsx`
+  **deleted** (`tests/quiz-flow.test.tsx` was its last importer). **Files beyond the plan's list:**
+  `src/lib/course.ts` (`playerView` takes `quizSubmitted`; `PlayerEffect` gains `'complete-and-go'`),
+  `src/routes/Player.tsx` (the wiring below), `src/lib/updates.ts` (one comment line: it named the deleted
+  reader's route, now the quiz route; no code), `tests/player-view.test.ts` and `tests/player.test.tsx`.
+- 4.4, **what is revealed, graded, recorded and when: unchanged**, with three deliberate differences the spec
+  asks for, none of which reveals, grades or records anything new:
+  1. **Finishing moved into the bar.** The quiz's own "Mark this outcome complete" is gone; once the quiz in this
+     mount has been checked, the bar's primary is "Go to next item" with effect `complete-and-go`
+     (`markOutcomeComplete`, no attempt, then the next item; the tick lands on a pointer press). Before "Check
+     answers" the bar offers only the quiet "Skip for now", as in 4.1. The frame keeps the submitted route in
+     state, cleared on every item change and compared with the route, so a quiz left and opened again (a fresh
+     mount) never offers the finish before its own "Check answers". `Quiz`'s prop is now `onSubmit`, not
+     `onFinish`. A quiz already complete and checked again only navigates.
+  2. **"Correct."** Every one of the 45 keyed option rationales is authored to open with "Correct." (checked
+     across all nine modules), so the word is that one made bold, never a second one: my first version doubled
+     it ("Correct. Correct.") and my first test pinned the doubling; found in the browser, fixed, and the test now
+     reads each feedback line whole. A true/false rationale and the order line do not open with it and gain it.
+     "Not quite." before a wrong one is as before.
+  3. **"Remove"** on a chosen step (7.10). The pool is derived: the order `shuffleSteps` drew on mount, less what
+     is chosen, so a removed step goes back to its own place and the pool is never a new order or the key's. "Start
+     over" is kept (today's, and the 0.4 pool guard uses it). The interleave itself is unchanged.
+  The keyed option is still outlined in `--pass` whatever was chosen (`is-key`), which the mockup's q2 does not
+  show; the student's wrong choice is additionally ringed in `--caution` (`is-wrong`).
+- 4.4, **the legend:** the group is still named by its stem (the suite's `getByRole('group', { name: stem })`
+  unchanged): the legend holds the count `aria-hidden` and the stem, so a screen reader hears the stem, not
+  "Question 1 of 3". **The legend is floated** (`float: left; width: 100%`, the next sibling clears): as the
+  fieldset's rendered legend it sat in the top border, which hid the hairline between questions and put the
+  32px padding under the stem (50px gap). Found in the browser at 390.
+- 4.4, `tests/quiz-flow.test.tsx` **moved, deliberately**, onto `/m/m2/lo/<o>/quiz` through the real route table
+  (the PWA hook mocked, as in `player.test.tsx`). Every assertion changed is marked in the file and said here:
+  (a) a pre-test attempt is seeded so the player opens the quiz; attempt checks read what came after it and
+  check the seed is still first and alone; (b) the `h2` "Check your understanding" became the `h1` "Practice
+  quiz" plus the practice line; (c) finishing is the bar's "Go to next item", not offered before submit, and goes
+  to the next item (`/m/m2/lo/lo2/l1`) instead of the module page; (d) the keyed outline and the feedback colours
+  are read from the classes `is-key`, `is-wrong`, `feedback--pass`, `feedback--caution`, and the stylesheet rules
+  behind each are read from `src/index.css` (pass in `--pass`; caution in `--caution`, never `--danger` or
+  `--pass`), replacing the inline `var(...)` checks; (e) the right line's lookup is by role, since its text is
+  split by the bold word. **Added:** each feedback line whole (no doubled word), the true/false right line, a
+  "Remove" test, and "Skip for now" writing nothing. `tests/quiz-keys.test.ts` untouched.
+- 4.4, tests first: red was 2 engine, 6 quiz-flow and 2 player tests. **Mutation checks (27; each file restored
+  byte for byte by the runner and then re-checked against every mutation's text):** key outline on the chosen
+  option (3 failed), feedback always pass (1), caution feedback in `--danger-bg` (1), key ring in `--caution` (1),
+  pool in key order (2), pool in key order once a step is chosen (1), no reset of the submitted flag on item
+  change (1), finish offered before submit (8), submitted quiz finish only navigating (4), finish also marking
+  `itemsDone` (1), `Quiz` reporting submitted on mount (4), no "Correct." word (1), "Correct." doubled (1), no
+  added "Correct." where the text lacks it (2), "Remove" left after submit (1), no landing tick (1), wrong choice
+  ringed in `--danger` (1), "Check answers" enabled early (1), true/false key inverted (1), "Remove" dropping the
+  wrong step (1); and 0.2's and 0.4's against the moved suite: `runId` per item (1), context `pretest` (2), radios
+  left enabled (1), the key's rationale instead of the choice (1), score showing the total (3), finish not
+  completing (1). **Survived, equivalent:** the submitted flag not compared with the route (the item-change reset
+  already clears it before any click can land; the comparison only covers one transient render).
+- 4.4, browser check (epas-dev, light scheme; storage cleared, the deep link went to consent, declined; **pre-tests
+  for m1 and m2 added to the store by hand, debug only**; figures are JS reads of the live DOM, clicks real unless
+  said). **390 x 844**, `m2/lo1/quiz`: h1 "Practice quiz", meta, the practice line 17px `--ink-2`; questions 32px
+  over a 1px `--line` hairline (none above the first), "Question 1 of 3" 15px `--ink-3`, stem 20px 650 18px above
+  the options; option rows 14px radius, white with the inset `--line` ring, 22px radio in `--control-line`;
+  selected: 2px accent ring, `--accent-soft`, accent radio. Pool drawn [Clean, Inspect, Drill, Print, Transfer,
+  Etch] (the interleave, neither key nor reverse); two picks and a real "Remove" put Print back in its place; the
+  slot row and the pool vanish when all are chosen. Bar before submit: Previous and quiet "Skip for now". Real
+  click on "Check answers": key `rgb(24,106,63)` ring on `--pass-bg` with a pass radio, the wrong choice
+  `rgb(138,80,10)` ring on `--caution-bg`, feedback boxes `--pass-bg` / `--caution-bg` with the icon in their
+  colour, "Correct." once, "Not quite." on the wrong one, score 24px 700 "You scored 2 out of 3.", three
+  formative attempts under one run, `modules.m2` still absent, no element in the danger colours, bar "Go to next
+  item". Real click on it: `#/m/m2/lo/lo2/l1`, `completedOutcomes ['lo1']`, no new attempt, one landed tick,
+  focus on the new `h1`, "2 of 11 items done". `scrollWidth` 390 throughout. **1280 x 800**, `m2/lo2/quiz`: the
+  article at x 474, 656 wide, questions 576 wide, the true/false pair side by side (284 px each), next bar row 576.
+  False by real click, Enter on "Check answers": True outlined pass as the key, False ringed caution, "Not quite.
+  Braid lifts...". Previous and back to the quiz: a fresh mount, nothing checked, the same drawn pool, "Skip for
+  now", lo2 not completed. No sideways scroll (1265, the scrollbar). `npm run verify:offline` passed and the
+  built CSS keeps both `@starting-style` rules. **Console:** "Verdict is not defined" from the HMR moment between
+  two of my edits (its module timestamp predates the reload; everything after rendered), and Vite's websocket
+  after the server restart; nothing else.
+- 4.4, **for 4.7, not changed here:** (1) after "Check answers", "Remove" or a pool pick the pressed button
+  unmounts and focus falls to `body`, as it did before the redesign; a keyboard user has to Tab from the top.
+  Moving focus to the first feedback or the score would be an a11y addition worth a decision. (2) The practice
+  line says "try again if you want", but nothing on the submitted quiz offers a retry; a student must leave and
+  reopen the item (choosing its own outline row does not remount it). Copy or a button, a review call. (3) The
+  feedback's fade under reduced motion is restored past the blanket rule (`transition-duration: var(--dur-fade)
+  !important`), so it does fade; not seen with the OS setting on. (4) The option press scale and the transitions
+  were not seen in motion (the pane was hidden at times: the first read after submit caught the rings mid-
+  transition, still blue).
+- 4.4 checks: `npm test` 1222 of 1222 (1212 plus 10), `npx tsc -b` clean, `npm run verify:offline` passed (22
+  files, 9 fonts), `tests/content-freeze.test.ts` and `tests/quiz-keys.test.ts` untouched and passing.

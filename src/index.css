@@ -737,6 +737,91 @@ body.outline-open { overflow: hidden; }
 .summary li + li { margin-top: 10px; }
 .summary li::before { content: ""; position: absolute; left: 4px; top: 0.68em; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-3); }
 
+/* ---------- the practice quiz (7.10) ----------
+   A restyle only: what is revealed and when is Quiz.tsx's. No card per question; a
+   hairline between them. Right is --pass and wrong is --caution, each with its word,
+   never red: red is the safety callout's alone. */
+.reading p.quiz-intro { color: var(--ink-2); margin-bottom: 40px; }
+.quiz .q { min-width: 0; margin: 32px 0 0; padding: 32px 0 0; border: 0; border-top: 1px solid var(--line); }
+.quiz .q:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Floated, so it is not the fieldset's rendered legend: that one sits in the top border,
+   cutting the hairline, and puts the padding under itself instead of above. */
+.quiz .q legend { float: left; width: 100%; margin: 0 0 18px; padding: 0; }
+.quiz .q legend + * { clear: both; }
+.quiz .qn { display: block; font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.quiz .stem {
+  display: block; margin-top: 6px; color: var(--ink);
+  font-size: 1.25rem; line-height: 1.6875rem; font-weight: 650; letter-spacing: -0.012em; text-wrap: balance;
+}
+.options { display: grid; gap: 8px; }
+@media (min-width: 480px) { .options--tf { grid-template-columns: 1fr 1fr; } }
+.option {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 14px; align-items: start;
+  min-height: 54px; padding: 14px 16px; border-radius: 14px; cursor: pointer;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink);
+  font-size: var(--text-md); line-height: var(--text-md-lh);
+  transition: box-shadow var(--dur-press) ease, background-color var(--dur-press) ease, transform var(--dur-press) var(--ease-out);
+}
+.option:active { transform: scale(0.99); }
+.option:has(input:disabled) { cursor: default; }
+.option:has(input:disabled):active { transform: none; }
+.option input {
+  appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 2px 0 0;
+  border-radius: 50%; border: 1.5px solid var(--control-line); background: var(--surface);
+  display: grid; place-items: center;
+  transition: background-color var(--dur-press) ease, border-color var(--dur-press) ease;
+}
+.option input:checked { border-color: var(--accent); background: var(--accent); }
+.option input:checked::after {
+  content: ""; width: 9px; height: 5px; margin-top: -2px;
+  border-left: 2px solid var(--surface); border-bottom: 2px solid var(--surface); transform: rotate(-45deg);
+}
+.option:has(input:checked) { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.option input:focus-visible { outline: none; }
+@media (hover: hover) and (pointer: fine) {
+  .option:not(:has(input:checked)):not(:has(input:disabled)):hover { box-shadow: inset 0 0 0 1px var(--control-line); }
+}
+/* After "Check answers": the keyed option, chosen or not, and a wrong choice. */
+.quiz .option.is-key { box-shadow: inset 0 0 0 2px var(--pass); background: var(--pass-bg); }
+.quiz .option.is-key input:checked { border-color: var(--pass); background: var(--pass); }
+.quiz .option.is-wrong { box-shadow: inset 0 0 0 2px var(--caution); background: var(--caution-bg); }
+.quiz .option.is-wrong input:checked { border-color: var(--caution); background: var(--caution); }
+.feedback {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; margin-top: 12px;
+  padding: 14px 16px; border-radius: 14px;
+  transition: opacity var(--dur-fade) ease, transform var(--dur-fade) var(--ease-out);
+}
+@starting-style { .feedback { opacity: 0; transform: translateY(4px); } }
+.feedback svg { width: 22px; height: 22px; margin-top: 2px; }
+.reading .quiz .feedback p { margin: 0; }
+.feedback b { font-weight: 650; }
+.feedback--pass { background: var(--pass-bg); }
+.feedback--pass svg { color: var(--pass); }
+.feedback--caution { background: var(--caution-bg); }
+.feedback--caution svg { color: var(--caution); }
+/* Put in order: the chosen steps as numbered paper rows, an empty row where the next goes, and the pool. */
+.order .chosen { counter-reset: ch; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.order .chosen li {
+  counter-increment: ch; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  min-height: 54px; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--paper);
+}
+.order .chosen li:not(:has(button)) { padding-right: 16px; }
+.order .chosen li::before { content: counter(ch); font-size: var(--text-lg); font-weight: 300; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.order .chosen li.slot { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-3); }
+.pool { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.pool .btn { white-space: normal; text-align: left; min-height: 44px; padding: 10px 16px; border-radius: 14px; font-size: var(--text-sm); line-height: var(--text-sm-lh); font-weight: 500; }
+.order .start-over { margin: 8px 0 0 -12px; }
+.q-check { margin-top: 40px; }
+.reading .quiz p.q-hint { margin: 8px 0 0; font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--ink-3); }
+.reading .quiz p.score { margin: 40px 0 0; font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  /* Feedback fades without rising (design-system.md 5), past the blanket rule. */
+  .feedback { transition-property: opacity; transition-duration: var(--dur-fade) !important; }
+  @starting-style { .feedback { transform: none; } }
+  .option:active { transform: none; }
+}
+
 /* ---------- the frame around a simulation (7.13) ----------
    Edge to edge with a hairline above and below on a phone; a white card from 768 px.
    It sets no colours inside the body: the simulation is drawn as it always was.
@@ -995,7 +1080,7 @@ body.lab-fullscreen { overflow: hidden; }
 
 /* ---------- forced colours (design-system.md 6): the system draws the edges ---------- */
 @media (forced-colors: active) {
-  .btn, .plate, .chip, .wb-chip, .card, .sign, .callout { border: 1px solid CanvasText; }
+  .btn, .plate, .chip, .wb-chip, .card, .sign, .callout, .option, .feedback { border: 1px solid CanvasText; }
   .chip[aria-pressed="true"], .wb-chip[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .scale i { background: CanvasText; }
   .scale i.c { background: Highlight; }

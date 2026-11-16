@@ -676,8 +676,11 @@ export function moduleView(
 // tests hold it: the outline beside the item, and the one way forward from it.
 // ---------------------------------------------------------------------------
 
-/** What pressing a bar action does: navigate, mark the item done then navigate, or mark it done and stay. */
-export type PlayerEffect = 'go' | 'mark-and-go' | 'mark'
+/**
+ * What pressing a bar action does: navigate, mark the item done then navigate, mark it done and
+ * stay, or (a practice quiz submitted in this mount only) complete its outcome then navigate.
+ */
+export type PlayerEffect = 'go' | 'mark-and-go' | 'mark' | 'complete-and-go'
 
 export interface PlayerAction {
   label: string
@@ -722,6 +725,10 @@ export interface PlayerView {
  * Everything the player frame draws around `item` (design-system.md 7.5's table).
  * `landedKey` is the item the student has just finished, whose tick lands.
  *
+ * `quizSubmitted` says the practice quiz on screen has been submitted in this mount. Only then does
+ * the bar offer "Go to next item" on a quiz not yet complete, and pressing it completes the outcome:
+ * it is today's "Mark this outcome complete", which appeared after "Check answers" and not before.
+ *
  * Previous never leads into a test: the item before a module's first reading is its
  * pre-test, and a pre-test sat again after the lesson replaces the measurement the gain
  * is computed from.
@@ -733,6 +740,7 @@ export function playerView(
   facts: ModuleFacts,
   item: CourseItem,
   landedKey: string | null = null,
+  quizSubmitted = false,
 ): PlayerView {
   const progress = moduleProgress(outline, facts)
   const number = modules.findIndex(x => x.id === m.id) + 1
@@ -770,10 +778,13 @@ export function playerView(
   if (state !== 'locked') {
     if (item.kind === 'lab' && !done) {
       primary = { label: 'Mark lab as done', to: item.route, variant: 'secondary', effect: 'mark' }
-    } else if (item.kind === 'quiz' && !done) {
+    } else if (item.kind === 'quiz' && !done && !quizSubmitted) {
       quiet = { label: 'Skip for now', to: after, variant: 'quiet', effect: 'go' }
     } else {
-      const effect: PlayerEffect = item.kind === 'reading' && !done ? 'mark-and-go' : 'go'
+      const effect: PlayerEffect = done ? 'go'
+        : item.kind === 'reading' ? 'mark-and-go'
+        : item.kind === 'quiz' ? 'complete-and-go'
+        : 'go'
       if (!next) primary = { label: 'Back to the module', to: modulePage, variant: 'primary', effect }
       else if (itemState(next, facts) === 'locked') primary = { label: 'Take the pre-test first', to: `${modulePage}/test/pre`, variant: 'primary', effect }
       else primary = { label: 'Go to next item', to: next.route, variant: 'primary', effect }

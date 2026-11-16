@@ -68,6 +68,49 @@ describe('playerView: the next-item bar (design-system.md 7.5)', () => {
     expect(v.quiet).toBeNull()
   })
 
+  // Task 4.4: the bar's "Go to next item" on a submitted quiz is today's "Mark this outcome
+  // complete" (design-system.md 7.5), so it is offered only once the quiz in this mount is submitted.
+  const submitted = (m: Module, key: string, f: ModuleFacts) =>
+    playerView(m, MODULES, outlineOf(m), f, item(m, key), null, true)
+
+  it('a practice quiz just submitted: "Go to next item", which completes the outcome and goes on', () => {
+    const v = submitted(m1, 'lo1/quiz', PRE)
+    expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo2/l1').route, variant: 'primary', effect: 'complete-and-go' })
+    expect(v.quiet).toBeNull()
+  })
+
+  it('the last quiz just submitted leads to the post-test and completes its outcome', () => {
+    const v = submitted(m1, 'lo3/quiz', PRE)
+    expect(v.primary).toEqual({ label: 'Go to next item', to: '/m/m1/test/post', variant: 'primary', effect: 'complete-and-go' })
+  })
+
+  it('a quiz already complete and submitted again only navigates', () => {
+    const v = submitted(m1, 'lo1/quiz', { ...PRE, completedOutcomes: ['lo1'] })
+    expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo2/l1').route, variant: 'primary', effect: 'go' })
+  })
+
+  it('"submitted" changes nothing for a reading, a lab, a task or a locked quiz', () => {
+    expect(submitted(m1, 'lo1/l1', PRE).primary).toEqual(view(m1, 'lo1/l1', PRE).primary)
+    expect(submitted(m1, 'lo2/l1-lab1', PRE).primary).toEqual(view(m1, 'lo2/l1-lab1', PRE).primary)
+    expect(submitted(m2, 'task/t1', PRE).primary).toEqual(view(m2, 'task/t1', PRE).primary)
+    const locked = submitted(m1, 'lo1/quiz', NONE)
+    expect(locked.primary).toBeNull()
+    expect(locked.quiet).toBeNull()
+  })
+
+  it('no action but a submitted quiz\'s completes an outcome', () => {
+    for (const m of MODULES) {
+      for (const i of itemsOf(m)) {
+        for (const s of [false, true]) {
+          const v = playerView(m, MODULES, outlineOf(m), PRE, i, null, s)
+          for (const a of [v.primary, v.quiet]) {
+            if (a?.effect === 'complete-and-go') expect(`${i.kind} ${s}`, `${m.id} ${i.key}`).toBe('quiz true')
+          }
+        }
+      }
+    }
+  })
+
   it('a bench task goes on to the next item and marks nothing (its own button does that, 4.6)', () => {
     const v = view(m2, 'task/t1', PRE)
     expect(v.primary).toEqual({ label: 'Go to next item', to: item(m2, 'task/t2').route, variant: 'primary', effect: 'go' })
@@ -107,8 +150,10 @@ describe('playerView: the next-item bar (design-system.md 7.5)', () => {
   it('every reading, lab, quiz and task of every module has exactly one way forward once the pre-test is in', () => {
     for (const m of MODULES) {
       for (const i of itemsOf(m).filter(x => x.kind !== 'pretest' && x.kind !== 'posttest')) {
-        const v = playerView(m, MODULES, outlineOf(m), PRE, i, null)
-        expect((v.primary ? 1 : 0) + (v.quiet ? 1 : 0), `${m.id} ${i.key}`).toBe(1)
+        for (const s of [false, true]) {
+          const v = playerView(m, MODULES, outlineOf(m), PRE, i, null, s)
+          expect((v.primary ? 1 : 0) + (v.quiet ? 1 : 0), `${m.id} ${i.key} ${s}`).toBe(1)
+        }
       }
     }
   })
