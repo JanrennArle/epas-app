@@ -40,7 +40,7 @@ export default function Home() {
           <p className="sub">Grade 12 Electronics Products Assembly and Servicing.</p>
         </div>
 
-        <Card lead aria-label="Continue">
+        <Card lead role="group" aria-label="Continue">
           <h2>{lead.title}</h2>
           <p className="meta">Module {lead.number} • {lead.week}</p>
           <ProgressBar ticks={lead.ticks} size="large" label={`Module ${lead.number} progress`} />

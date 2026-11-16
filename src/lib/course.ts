@@ -597,7 +597,9 @@ export function moduleView(
   tasks: PerformanceTask[],
 ): ModuleView {
   const progress = moduleProgress(outline, facts)
-  const target = firstOpenItem(outline, facts)
+  // A complete module has nothing next, even when one of its bench tasks is still unticked:
+  // tasks do not count (R18), and module.md puts no primary on a complete module's page.
+  const target = progress.complete ? null : firstOpenItem(outline, facts)
   const currentKey = target?.key ?? null
 
   const sections: ModuleViewSection[] = outline.map(s => {
@@ -643,7 +645,8 @@ export function moduleView(
     title: m.title,
     week: m.week,
     progress,
-    ticks: scaleTicks(outline, facts),
+    // The same scale Home draws for this module: no blue tick until the module is started.
+    ticks: railTicks(outline, facts, state !== 'not-started'),
     words,
     next: target ? { title: target.title, meta: `Next ${DOT} ${target.meta}` } : null,
     action,

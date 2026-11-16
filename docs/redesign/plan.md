@@ -304,7 +304,7 @@ than `store.ts` touches `localStorage`. `npm test`, `npx tsc -b`.
 - **Tests first:** the competency-line rule in `tests/course-content.test.ts`.
 - **Browser check:** as `module.md`.
 
-### [ ] 3.5 Phase 3 review, and deleting the board · Opus
+### [x] 3.5 Phase 3 review, and deleting the board · Opus
 
 Delete `src/routes/ModuleMap.tsx` (find), `src/ui/board/ToolBoard.tsx` (find), `src/lib/board.ts` (find)
 and its tests (find), once nothing imports them; keep `src/ui/board/tools.ts` (find), which maps modules
@@ -1406,3 +1406,104 @@ unreviewed banner that 2.1 removed). No code.
 - 3.4, mutation checks (each restored from byte copies, `git diff` clean): lock reason nulled (2 failed), reason on open rows instead of locked (2), "prepares you for" listing every task including this module's (2), "Review the module" made primary (2), "Start the first lesson" renamed (2), current row never set (5), section counts over all items (1), locked row drawn as a link (3), competency line replaced by the section name (1). **One survived at first**: rows sorted by state in the route (the test only had the pre-test done, a section of one row); the order test now marks a reading done as well, and kills it.
 - 3.4, browser check (epas-dev, light scheme; screenshots come back cropped in the pane, so figures are JS reads of the live DOM). **390 x 844**, cleared storage and declined research: Module 1 `h1` at 36px, "Module 1 • Week 1", scale and "0 of 10 items done • about 55 min left", lead card "Pre-test / Next • Test • 3 questions" with one primary "Start the pre-test" to `#/m/m1/test/pre`; five sections with counts "0 of 1", "0 of 2", "0 of 3", "0 of 3", "0 of 1"; nine rows locked, each `aria-disabled` with "Opens after the pre-test", the only link the pre-test (current ring); three competency lines; "prepares you for" with Tasks 1 and 2 (`#/tasks/t1`, `#/tasks/t2`, "in Module 2"); `scrollWidth` 390, tab bar shown. After submitting the three pre-test questions and returning with no reload: 0 locked, 10 open rows, pre-test "Done. Pre-test / Test • Done", primary "Start the first lesson" to `#/m/m1/lo/lo1/l1`, that row current, "1 of 10 items done". Module 2: "Finish the module" holds Task 1 and Task 2 as open links to `#/m/m2/task/t1` and `t2` and the post-test locked; no "prepares you for". **1280 x 800:** two columns (443 and 621 px), the statement column `position: sticky` (top 128 to 96 after scrolling 600 px), `h1` 56px, tab bar hidden, `scrollWidth` 1265, the "prepares you for" rows read as in the mockup. **Not seen:** the complete state in the browser (the page test covers it), dark scheme (none exists), a real phone.
 - 3.4 checks: `npm test` 1148 of 1148 (1122 plus 26), `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-16, task 3.5 (Opus 5.5), the Phase 3 review. Read the whole phase diff (`9c40c2e..HEAD`: 3.1 to 3.4)
+  against `screens/shell.md`, `home.md`, `module.md`, `product.md` 3 to 6, `data.md` 3 and `design-system.md` 1,
+  6, 7.1 to 7.6, 7.12, 11, 12 and 14. Every file was where the plan said.
+- 3.5, **deleted:** `src/routes/ModuleMap.tsx`, `src/ui/board/ToolBoard.tsx`, `src/lib/board.ts` and
+  `tests/board.test.ts` (nothing imported any of them), and the board CSS in `src/index.css` (`.board`, `.lamp`,
+  `.slot`, `.board-opening`, the `lamp-on` and `outline-in` keyframes, `.map-hero`, `.map-lede`), so the bare
+  `.outline` name is free for 4.1 (1.2's note). **Kept:** `src/ui/board/tools.ts` (the lesson reader still draws
+  it); its two tests moved unchanged to `tests/tools.test.ts`. `.rack` and `.rack--labs` stay, because
+  `Labs.tsx` still uses them (5.1 or 7.1 removes them); `--lamp` stays, `tests/tokens.test.ts` pins it as a legacy
+  alias. CLAUDE.md's engine table still lists `board.ts`; 7.2 already names that edit (not a conflict: CLAUDE.md
+  describes the code, it does not forbid deleting it).
+- 3.5, **defects found and fixed** (tests first, each red before the fix, and each fix reverted afterwards to
+  watch the test fail again):
+  1. **A complete module offered a primary "Continue" to an unticked bench task.** `moduleView` took the next
+     item from `firstOpenItem`, which includes bench tasks (2.2's decision 3), so in a module that is the home
+     of a task (m2, m4, m9) "every counted item done" showed the words "Complete" beside a primary "Continue"
+     to the task, a raised "Up next" task row and a Next box. `module.md` says a complete module has no primary
+     on the page. 3.4's complete test used Module 1, which has no task of its own. Now a complete module has no
+     target: secondary "Review the module", no Next box, no current row; the task rows stay open links in
+     "Finish the module". Test: every module complete with its tasks unticked (red on the old code). Since
+     nothing in the UI ticks a task until 4.6, every task-home module would have shown this to every student
+     who finished it. Seen in the browser on m2 at 390 px after the fix: "Complete", one `btn--secondary`, no
+     primary, no current row.
+  2. **The module page's scale disagreed with Home's for a module not started.** Home drew no blue tick on a
+     module with nothing done (3.3's decision 2, `home.md` "every tick short"); the module page drew the first
+     tick long and blue, against `module.md` "Not started: every tick short". `moduleView` now uses the same
+     `railTicks` as `homeView`. The old test was named "every tick is short" but only checked that no tick was
+     done; it now checks every tick is `todo`. A new block holds that the module page's ticks equal Home's row
+     ticks for every module in four states (nothing done, pre-test only, pre-test and a reading, everything).
+     Mutation: back to `scaleTicks` fails 2.
+  3. **`aria-label` on a plain `div`** (both lead cards: "Continue", "Next item", "Review") is a prohibited
+     attribute on a generic element and most screen readers drop it. Both now carry `role="group"`. No test
+     (markup only); `tests/home.test.tsx` still finds the card by its label.
+- 3.5, **exploit family on the new surfaces.** I collected every string Home and the module page draw
+  (`homeView` and `moduleView` for all nine modules, before and after a pre-test: 413 distinct surfaces: section
+  names, competency lines, item titles and metas, the Next box, button labels, "prepares you for" titles and
+  metas, row metas) and searched them for all 56 bank keys and every formative mcq key, whole word under 12
+  characters and substring from 12, with and without a leading article: **no hit**. Competency lines and bench
+  task titles, which 2.4's guard does not read, are clean too. Lists: Home's rows are course order, the module
+  page's rows outline order, "prepares you for" task order; none is an answer pool. The scale shows done or not
+  done only, and a sat test row says "Test • Done" with no score. Test mode, the Outline button and the drawer
+  are not drawn by anything yet (4.1, 4.5).
+- 3.5, **found and NOT fixed: legacy lesson titles that point at a bank key, now on the module page before the
+  pre-test.** These are content, not chrome, and Phase 6 rewrites every one under `lessons.md` rule 8; nothing
+  reaches students before 7.3. But the module page now prints every lesson title beside "Start the pre-test",
+  which is a stronger exposure than `master` (where a title was seen only inside the lesson). By my reading:
+  - **m2 lo2 "Heat the joint, not the solder"**: both forms of m2-c2 have a key about the joint not reaching
+    temperature (A "not brought up to temperature together", B "the iron touched the pad only") and no
+    distractor about heat. Strong. **6.2 must rename it.**
+  - **m9 lo6 "Testing by changing what it senses"**: b-m9-c5-b's key is "only a reading that changes when you
+    warm it proves it responds". Strong, and it is printed in the same module. **6.9 must rename it.**
+  - Weaker, for 6.4 and 6.9 to judge: m4 lo1 "How a heating appliance protects itself" (m4-c2-a key: whether the
+    thermal cutout operated); m9 lo3 "How a board keeps the mains away from the logic" (m9-c3-a key: a relay
+    switches a load the board could not carry).
+  The verbatim guard cannot see these (no key text is in them). 6.11 and 7.3 should re-read every title against
+  the bank the way rule 8 says, by meaning.
+- 3.5, the rest of the phase **read clean**: the gate (unchanged `OPEN` list, exact paths, nothing mounted before
+  the redirect, every route in the exported table under `Shell`); the four modes; the tabs and `aria-current`;
+  the player routes, lock card, keying and home-module task lookup; `homeView` against all five `home.md` states;
+  `moduleView` against `module.md` (apart from 1 and 2 above); `moduleFacts` (read only, damaged entry reads as
+  nothing). No `prefers-color-scheme` and no hex colour in `Shell.tsx`.
+- 3.5, browser check (epas-dev, light scheme; the pane was hidden, so every figure is a JS read of the live DOM
+  and real key presses were refused). **390 x 844:** cleared storage, `#/m/m1/lo/lo3/r2` landed on `#/consent`
+  in bare mode with "Skip to content" the first focusable element; declined, landed on Home. Every tab and
+  route (`/`, `/labs`, `/progress`, `/evaluate`, `/teacher`, `/tasks/t1`, `/labs/multimeter`, a 404) and all nine
+  module pages: `scrollWidth` 390, nothing past the right edge outside a scroller, one `main`, the right tab
+  current, the tab bar shown. Each module page: one primary ("Start the pre-test"), every reading, lab and quiz
+  row locked with its reason, only the pre-test and task rows links, the pre-test row current, the primary's
+  bottom at 540 (above the fold); m4 and m9 (the most rows) fine. Home: one primary, "0 of 9 started", the
+  "Working as" foot bottom 714 against the tab bar top 786. After sitting the m1 pre-test through the page: the
+  module page "Start the first lesson" to `lo1/l1`, that row current, 0 locked; Home "Continue" there; with the
+  first reading marked in the store by hand, both say "2 of 10 items done • about 52 min left" with the same
+  ticks, and "Continue" goes to the quiz. m2 (not started) now shows no blue tick. Player routes: player bar,
+  no tab bar; `#/m/m2/lo/lo1` redirects to `l1` and shows the lock card; `#/m/m1/task/t1` "Not found". Every
+  link and button on Home, m2 and a player route is at least 44 x 44. **320 x 700:** Home, m4, m9 and two
+  player routes, no sideways scroll. **200 percent root text** at 390: Home, m9, a reading, no sideways scroll.
+  **1280 x 800:** every tab and route as above with no overflow and no tab bar; each module page split 443 and
+  621 px, `h1` 56px, the statement sticky (top 128 to 96 after scrolling; the tallest aside, m1 and m9, ends at
+  710 of 800). Console: only Vite HMR websocket noise.
+- 3.5, design checklist (section 14), Phase 3 screens (Home, module page, the shell). **Pass:** what to do next
+  without scrolling at both widths; one primary (or none on a complete module page); nothing above a title; the
+  split and sticky statement at 1280; only section 3 sizes; tabular numbers on counts; the same row on every
+  module page and the same scale on Home and the module page (after fix 2); white only on the lead card and the
+  current row; blue only on links, the current tick, the current ring and focus; no red anywhere on these
+  screens; locked rows say why; the longest title (m9) wraps in balance at 36 and 56px; 44px targets; no sideways
+  scroll at 320 or at 200 percent; no animation on arrival. **Not checked, and why:** hover, pressed and focused
+  states by hand, keyboard order and the focus ring (real key input was refused with the pane hidden; 3.1 did
+  these with real Tab presses and nothing in the shell changed since); reduced transparency, more contrast and
+  forced colours (the CSS rules exist, but the tools cannot emulate those media features); the landing tick
+  (4.1); `mockups/components.html` was not rebuilt because no token changed. **One risk noted:** at 1280 the
+  sticky statement on m1 and m9 is 614px tall; on a laptop window under about 720px tall its button would sit
+  below the fold until the end of the page. Not seen at 800; 4.1 or 5.6 may want a `max-height` check.
+- 3.5, **the translucent-bar scroll check is still owed, and the teacher needs to know.** No phone was available
+  to this session. The proxy failed outright: with the pane hidden the page gets no animation frames, so a
+  scripted scroll timed by `requestAnimationFrame` never finished (1.3's run got throttled frames; this one got
+  none). The bars were **not** made solid. Someone must scroll Home and a module page on the oldest Android phone
+  the class uses, with the top bar and tab bar over the content, and make the bars solid (the two tokens,
+  `design-system.md` 6) if it stutters. 4.7 must do the same with the player bars.
+- 3.5 checks: `npm test` 1146 of 1146 (1148 minus the 9 board tests, plus 2 moved tools tests, 1 complete-module
+  test and 4 tick-agreement tests), `npx tsc -b` clean, `npm run verify:offline` passed (22 files, 9 fonts),
+  `tests/content-freeze.test.ts` untouched and passing, the gate test (`tests/shell.test.tsx`) passing.

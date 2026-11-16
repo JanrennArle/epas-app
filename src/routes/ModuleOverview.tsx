@@ -46,7 +46,7 @@ export default function ModuleOverview() {
           </p>
         </div>
 
-        <Card lead aria-label={complete ? 'Review' : 'Next item'}>
+        <Card lead role="group" aria-label={complete ? 'Review' : 'Next item'}>
           <div className="lead-next">
             {v.next && (
               <div>

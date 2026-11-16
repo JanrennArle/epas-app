@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MODULES } from '../src/content'
 import { bankFor } from '../src/content/bank'
 import { TASKS } from '../src/content/tasks'
-import { LOCK_REASON, moduleOutline, moduleView, type ModuleFacts } from '../src/lib/course'
+import { LOCK_REASON, homeView, moduleOutline, moduleView, type ModuleFacts } from '../src/lib/course'
 
 /**
  * Task 3.4: what the module page draws, decided in the engine (screens/module.md
@@ -50,7 +50,10 @@ describe('moduleView: not started', () => {
   })
 
   it('every tick is short (nothing is done) and exactly one row is current: the pre-test', () => {
-    expect(v.ticks.filter(t => t.state === 'done')).toHaveLength(0)
+    // Task 3.5: a current tick is long and blue (design-system.md 7.12), so "every tick short"
+    // means every tick is todo, as on Home's lead card and row for the same module.
+    expect(v.ticks.length).toBeGreaterThan(0)
+    expect(v.ticks.every(t => t.state === 'todo')).toBe(true)
     expect(rows(v).filter(r => r.current).map(r => r.key)).toEqual(['pre'])
   })
 
@@ -98,6 +101,24 @@ describe('moduleView: the other states', () => {
     expect(v.action.label).toBe('Review the module')
     expect(v.action.to).toBe(firstReading(0).route)
     expect(rows(v).some(r => r.current)).toBe(false)
+  })
+
+  // Task 3.5. Module 1 has no bench task of its own, so the test above could not see this:
+  // in a module that is the home of a task (m2, m4, m9), an unticked task is still "todo"
+  // after every counted item is done, and the page offered a primary "Continue" to it with
+  // the words saying "Complete". module.md: all counted items done means no primary at all.
+  it('every module, every counted item done: complete, no next box, no current row, the secondary "Review the module", even with its bench tasks unticked', () => {
+    MODULES.forEach((m, i) => {
+      const v = view(i, doneAll(i))
+      expect(v.state, m.id).toBe('complete')
+      expect(v.words, m.id).toBe('Complete')
+      expect(v.next, m.id).toBeNull()
+      expect(v.action, m.id).toEqual({ label: 'Review the module', to: firstReading(i).route, variant: 'secondary' })
+      expect(rows(v).filter(r => r.current).map(r => r.key), m.id).toEqual([])
+    })
+    // The task rows stay where they were: open links in "Finish the module".
+    const tasks = rows(view(1, doneAll(1))).filter(r => r.kind === 'task')
+    expect(tasks.map(r => r.state)).toEqual(['todo', 'todo'])
   })
 
   it('a ticked bench task does not by itself start a module', () => {
@@ -163,4 +184,26 @@ describe('moduleView: "This module prepares you for"', () => {
   it('is not changed by what the student has done', () => {
     expect(view(0, doneAll(0)).prepares.map(p => p.id)).toEqual(['t1', 't2'])
   })
+})
+
+// Task 3.5 (design-system.md 14, "the scale in all five places" looks the same): the module
+// page's scale and the module's row on Home were drawn by two different helpers, and they
+// disagreed on a module not yet started (a blue tick on one, none on the other).
+describe('the module page scale agrees with Home', () => {
+  const all = (f: (i: number) => ModuleFacts) =>
+    MODULES.map((module, i) => ({ module, outline: outlineOf(i), facts: f(i) }))
+  const cases: [string, (i: number) => ModuleFacts][] = [
+    ['nothing done', () => NONE],
+    ['pre-test only', () => facts({ preTaken: true })],
+    ['pre-test and one reading', i => facts({ preTaken: true, itemsDone: { [firstReading(i).key]: 'x' } })],
+    ['everything done', doneAll],
+  ]
+  for (const [name, f] of cases) {
+    it(`draws the same ticks on both screens: ${name}`, () => {
+      const home = homeView(all(f), false)!
+      MODULES.forEach((m, i) => {
+        expect(view(i, f(i)).ticks, m.id).toEqual(home.rows[i]!.ticks)
+      })
+    })
+  }
 })
