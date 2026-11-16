@@ -365,6 +365,34 @@ ul { list-style: disc; }
 .index-foot p { color: var(--ink-2); }
 .linkbtn { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 
+/* ---------- item rows (7.3, 7.6): the module page's rows and the player's side outline ---------- */
+.module-head .meta { margin-top: 8px; }
+.module-head .scale { margin-top: 24px; }
+.outline-item {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start;
+  min-height: 52px; margin: 0 10px; padding: 8px 10px; border-radius: 10px;
+  color: var(--ink); text-decoration: none; transition: background-color var(--dur-press) ease;
+}
+.outline-item .st { margin-top: 1px; display: grid; place-items: center; width: 20px; height: 20px; }
+.outline-item .st svg { width: 20px; height: 20px; }
+.outline-item .ti { display: block; font-size: 0.9375rem; line-height: 1.3125rem; font-weight: 500; letter-spacing: -0.005em; }
+.outline-item .me { display: block; margin-top: 1px; font-size: var(--text-xs); line-height: 1.125rem; color: var(--ink-3); }
+.outline-item .ring { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--control-line); }
+.outline-item .st svg.done { color: var(--pass); }
+.outline-item .st svg.lock { color: var(--ink-3); width: 18px; height: 18px; }
+.outline-item[aria-current] { background: var(--fill-strong); }
+.outline-item[aria-current] .ti { font-weight: 650; }
+.outline-item[aria-current] .ring { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 9px var(--accent); }
+.outline-item[aria-current] .me { color: var(--ink-2); }
+.outline-item.is-locked .ti, .outline-item.is-locked .me { color: var(--ink-3); }
+a.outline-item:active { background: var(--fill-strong); }
+@media (hover: hover) and (pointer: fine) { a.outline-item:not([aria-current]):hover { background: var(--fill); } }
+.index .outline-item { margin: 0 -12px; padding: 14px 12px; min-height: 64px; gap: 14px; border-radius: 14px; }
+.index .outline-item .ti { font-size: var(--text-md); line-height: 1.4375rem; font-weight: 600; letter-spacing: -0.01em; }
+.index .outline-item .me { font-size: var(--text-sm); line-height: var(--text-sm-lh); margin-top: 2px; }
+.index .outline-item[aria-current] { background: var(--surface); box-shadow: var(--shadow-1); }
+.index .outline-item[aria-current] .ring { box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 9px var(--accent); }
+
 /* ---------- labels, back links, nav (7.14) ---------- */
 .label, .t-xs {
   font-family: var(--font-sans); font-weight: 500; font-size: var(--text-xs);

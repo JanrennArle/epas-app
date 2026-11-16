@@ -30,7 +30,7 @@ function NotBuiltYet() {
  */
 export const routes: RouteObject[] = [
   { path: '/', element: <Shell><Home /></Shell> },
-  { path: '/m/:moduleId', element: <Shell><LegacyPage><ModuleOverview /></LegacyPage></Shell> },
+  { path: '/m/:moduleId', element: <Shell><ModuleOverview /></Shell> },
   { path: '/m/:moduleId/lo/:outcomeId', element: <Shell><LegacyPage><OutcomeRedirect /></LegacyPage></Shell> },
   { path: '/m/:moduleId/lo/:outcomeId/:itemId', element: <Shell><LegacyPage><Player /></LegacyPage></Shell> },
   { path: '/m/:moduleId/task/:taskId', element: <Shell><LegacyPage><Player /></LegacyPage></Shell> },

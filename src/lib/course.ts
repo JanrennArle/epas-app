@@ -507,3 +507,155 @@ export function homeView(
     started: rows.filter(r => r.state !== 'not-started').length,
   }
 }
+
+// ---------------------------------------------------------------------------
+// The module page (screens/module.md). Decided here so tests hold it; the
+// route draws exactly this and keeps no list of its own.
+// ---------------------------------------------------------------------------
+
+/** Why a locked row is locked, in words a student can act on. Names the pre-test, never an answer. */
+export const LOCK_REASON = 'Opens after the pre-test'
+
+/** One item row: the same row the module page and the player's side outline draw (design-system.md 7.3). */
+export interface OutlineRow {
+  key: string
+  kind: ItemKind
+  title: string
+  /** "Reading • 7 min"; a test already sat reads "Test • Done". */
+  meta: string
+  to: string
+  state: ItemState
+  /** The item the student would be sent to next; at most one row in a module. */
+  current: boolean
+  /** Set exactly when `state` is 'locked'. */
+  lockReason: string | null
+}
+
+export interface ModuleViewSection {
+  id: string
+  name: string
+  /** "2 of 3" over the counted items, or null when the section holds none. */
+  count: string | null
+  competency?: string
+  rows: OutlineRow[]
+}
+
+export interface PreparesRow {
+  id: string
+  title: string
+  /** "Bench task • Individual • in Module 2". */
+  meta: string
+  to: string
+}
+
+export type ModulePageState = 'not-started' | 'pre-done' | 'in-progress' | 'complete'
+
+export interface ModuleView {
+  state: ModulePageState
+  /** 1-based position in the course. */
+  number: number
+  title: string
+  week: string
+  progress: ModuleProgress
+  ticks: ScaleTick[]
+  /** "7 of 11 items done • about 27 min left", or "Complete". */
+  words: string
+  /** "Next • Reading • 7 min" under the title; null when nothing is left to do. */
+  next: { title: string; meta: string } | null
+  action: { label: string; to: string; variant: 'primary' | 'secondary' }
+  sections: ModuleViewSection[]
+  prepares: PreparesRow[]
+}
+
+/** The rows of one section, in outline order, with each row's state. `currentKey` is the item "Continue" opens. */
+export function outlineRows(section: CourseSection, facts: ModuleFacts, currentKey: string | null): OutlineRow[] {
+  return section.items.map(item => {
+    const state = itemState(item, facts)
+    const sat = state === 'done' && (item.kind === 'pretest' || item.kind === 'posttest')
+    return {
+      key: item.key,
+      kind: item.kind,
+      title: item.title,
+      meta: sat ? `Test ${DOT} Done` : item.meta,
+      to: item.route,
+      state,
+      current: item.key === currentKey,
+      lockReason: state === 'locked' ? LOCK_REASON : null,
+    }
+  })
+}
+
+/**
+ * Everything the module page draws. `modules` is the whole course, for the
+ * module's number and for the "in Module n" of a task that lives later.
+ */
+export function moduleView(
+  m: Module,
+  modules: Module[],
+  outline: CourseSection[],
+  facts: ModuleFacts,
+  tasks: PerformanceTask[],
+): ModuleView {
+  const progress = moduleProgress(outline, facts)
+  const target = firstOpenItem(outline, facts)
+  const currentKey = target?.key ?? null
+
+  const sections: ModuleViewSection[] = outline.map(s => {
+    const counted = s.items.filter(i => i.counts)
+    const done = counted.filter(i => itemState(i, facts) === 'done').length
+    return {
+      id: s.id,
+      name: s.name,
+      count: counted.length === 0 ? null : `${done} of ${counted.length}`,
+      ...(s.competency === undefined ? {} : { competency: s.competency }),
+      rows: outlineRows(s, facts, currentKey),
+    }
+  })
+
+  const all = flat(outline)
+  const counted = all.filter(i => i.counts)
+  const doneItems = counted.filter(i => itemState(i, facts) === 'done')
+  let state: ModulePageState
+  if (progress.complete) state = 'complete'
+  else if (doneItems.length === 0) state = 'not-started'
+  else if (doneItems.length === 1 && doneItems[0]?.kind === 'pretest') state = 'pre-done'
+  else state = 'in-progress'
+
+  const words = progress.complete
+    ? 'Complete'
+    : `${progress.done} of ${progress.total} items done${progress.minutesLeft > 0 ? ` ${DOT} about ${progress.minutesLeft} min left` : ''}`
+
+  let action: ModuleView['action']
+  if (!target) {
+    const review = all.find(i => i.kind === 'reading' || i.kind === 'lab') ?? all[0]
+    action = { label: 'Review the module', to: review?.route ?? `/m/${m.id}`, variant: 'secondary' }
+  } else if (target.kind === 'pretest') {
+    action = { label: 'Start the pre-test', to: target.route, variant: 'primary' }
+  } else if (state === 'pre-done') {
+    action = { label: 'Start the first lesson', to: target.route, variant: 'primary' }
+  } else {
+    action = { label: 'Continue', to: target.route, variant: 'primary' }
+  }
+
+  return {
+    state,
+    number: modules.findIndex(x => x.id === m.id) + 1,
+    title: m.title,
+    week: m.week,
+    progress,
+    ticks: scaleTicks(outline, facts),
+    words,
+    next: target ? { title: target.title, meta: `Next ${DOT} ${target.meta}` } : null,
+    action,
+    sections,
+    prepares: preparesFor(m, tasks).map(t => {
+      const home = modules.findIndex(x => x.id === taskHome(t)) + 1
+      return {
+        id: t.id,
+        title: t.title,
+        meta: `Bench task ${DOT} ${t.kind === 'group' ? 'Group' : 'Individual'}${home > 0 ? ` ${DOT} in Module ${home}` : ''}`,
+        to: `/tasks/${t.id}`,
+      }
+    }),
+  }
+}
