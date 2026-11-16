@@ -288,7 +288,7 @@ than `store.ts` touches `localStorage`. `npm test`, `npx tsc -b`.
   the test path with and without a trailing slash and on consent.
 - **Browser check:** every old URL still lands somewhere sensible: `#/m/m1/lo/lo1` redirects to an item.
 
-### [ ] 3.3 Home · Sonnet
+### [x] 3.3 Home · Sonnet
 
 - **Read:** `screens/home.md`, `mockups/home.html`.
 - **Files:** `src/routes/Home.tsx` (new), `src/App.tsx` (find, one line), `src/index.css` (find).
