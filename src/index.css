@@ -822,6 +822,55 @@ body.outline-open { overflow: hidden; }
   .option:active { transform: none; }
 }
 
+/* ---------- the bench task item (task-sheet.md): the same cards, option rows and callouts, no new look ---------- */
+.task-sheet .task-brief {
+  margin: 0 0 24px; padding: 20px 22px; border-radius: var(--radius-card); background: var(--paper); color: var(--ink-2);
+}
+.task-sheet .task-brief p { margin: 0; }
+.task-sheet .task-brief p + p { margin-top: 8px; }
+.task-sheet .task-brief .task-brief-source { font-size: var(--text-xs); line-height: var(--text-xs-lh); font-weight: 650; color: var(--ink-3); }
+.task-sheet .callout ul { margin: 0; padding-left: 20px; }
+.task-sheet .callout li + li { margin-top: 6px; }
+.task-sheet h2:first-of-type { margin-top: 40px; }
+.task-sheet .task-help { color: var(--ink-3); font-size: var(--text-sm); line-height: var(--text-sm-lh); }
+.task-sheet .task-help a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.task-steps { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 8px; }
+.task-step {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 14px; align-items: start;
+  min-height: 52px; padding: 14px 16px; border-radius: var(--radius-option); cursor: pointer;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink);
+  transition: box-shadow var(--dur-press) ease, background-color var(--dur-press) ease, transform var(--dur-press) var(--ease-out);
+}
+.task-step:active { transform: scale(0.99); }
+.task-step strong { font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.task-step input {
+  appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 2px 0 0; border-radius: 7px;
+  border: 1.5px solid var(--control-line); background: var(--surface); display: grid; place-items: center;
+  transition: background-color var(--dur-press) ease, border-color var(--dur-press) ease;
+}
+.task-step input:checked { border-color: var(--accent); background: var(--accent); }
+.task-step input:checked::after {
+  content: ""; width: 9px; height: 5px; margin-top: -2px;
+  border-left: 2px solid var(--surface); border-bottom: 2px solid var(--surface); transform: rotate(-45deg);
+}
+.task-step:has(input:checked) { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.task-step:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.task-step input:focus-visible { outline: none; }
+.task-notes {
+  display: block; width: 100%; margin: 0 0 18px; padding: 14px 16px; resize: vertical;
+  border: 0; border-radius: var(--radius-option); background: var(--surface); box-shadow: inset 0 0 0 1px var(--control-line);
+  color: var(--ink); font: inherit; font-size: var(--text-md); line-height: var(--text-md-lh);
+}
+.task-notes::placeholder { color: var(--ink-3); }
+.task-notes:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.task-done {
+  display: flex; align-items: center; gap: 8px; margin: 28px 0 0; font-weight: 600; color: var(--pass);
+}
+.task-done svg { width: 22px; height: 22px; flex: none; }
+.task-done:focus { outline: none; }
+.task-done:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 6px; }
+.task-sheet > .btn { margin-top: 28px; }
+
 /* ---------- the test runner (7.11) ----------
    A different component from the quiz, with no feedback styles here at all: nothing marks
    an answer right or wrong, before or after Submit. The option rows are the shared .option;

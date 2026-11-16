@@ -8,7 +8,7 @@ import Assessment from './routes/Assessment'
 import Evaluate from './routes/Evaluate'
 import Progress from './routes/Progress'
 import Teacher from './routes/Teacher'
-import TaskSheet from './routes/TaskSheet'
+import { TaskSheetPage } from './routes/TaskSheet'
 import { LabFullScreen, LabsGallery } from './routes/Labs'
 import { Tape } from './ui/board/Tape'
 
@@ -39,7 +39,7 @@ export const routes: RouteObject[] = [
   { path: '/evaluate', element: <Shell><LegacyPage><Evaluate /></LegacyPage></Shell> },
   { path: '/progress', element: <Shell><LegacyPage><Progress /></LegacyPage></Shell> },
   { path: '/teacher', element: <Shell><LegacyPage><Teacher /></LegacyPage></Shell> },
-  { path: '/tasks/:taskId', element: <Shell><LegacyPage><TaskSheet /></LegacyPage></Shell> },
+  { path: '/tasks/:taskId', element: <Shell><TaskSheetPage /></Shell> },
   { path: '/labs', element: <Shell><LegacyPage><LabsGallery /></LegacyPage></Shell> },
   { path: '/labs/:labId', element: <Shell><LegacyPage><LabFullScreen /></LegacyPage></Shell> },
   { path: '*', element: <Shell><LegacyPage><NotBuiltYet /></LegacyPage></Shell> },

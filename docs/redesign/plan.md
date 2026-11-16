@@ -375,7 +375,7 @@ to icons. Run the gate test. Drive every tab and every module at both widths.
   the unfinished-items warning.
 - **Browser check:** as `test-runner.md`.
 
-### [ ] 4.6 The bench task item · Sonnet
+### [x] 4.6 The bench task item · Sonnet
 
 - **Read:** `screens/task-sheet.md`.
 - **Files:** `src/routes/TaskSheet.tsx` (find), `src/App.tsx` (find), `tests/task-sheet.test.tsx` (find).
@@ -1884,3 +1884,38 @@ unreviewed banner that 2.1 removed). No code.
 - 4.5 checks: `npm test` 1260 of 1260 (1222 plus 20 engine, plus 18 net in the test-runner suite), `npx tsc -b`
   clean, `npm run verify:offline` passed (22 files, 9 fonts), `tests/content-freeze.test.ts`, `tests/assess.test.ts`,
   `tests/bank.test.ts` and `tests/updates.test.ts` untouched and passing. No em or en dash in the new copy.
+- 2026-11-17, task 4.6 (Sonnet 5.5): the bench task item. `src/routes/TaskSheet.tsx` is restyled to `screens/task-sheet.md` and gains
+  the secondary "I have done this task" button, which calls `markItemDone(home, 'task/<id>')` with `home` the last of
+  `task.modules` and the plain course key (2.3 and 2.5's notes), from both routes. After it the button is replaced by a
+  "Marked as done" status line that takes focus (the button unmounts); a task already marked opens that way. It writes only
+  `itemsDone`: no outcome, no attempt, no task record (tested), and the scale still counts nothing for a task. In the player the
+  sheet gets an `onMarked` prop so the outline row ticks without a reload (`Player.tsx`, two small edits; `setReads` plus
+  `refreshShell`). The standalone route is `TaskSheetPage` (a named export: `<div className="reading"><TaskSheet /></div>`),
+  routed as `<Shell><TaskSheetPage /></Shell>`; `LegacyPage` is gone from it. The default export `TaskSheet` is unchanged for
+  the old suite. CSS: block "the bench task item" in `src/index.css` before the test runner block (`.task-brief`, `.task-steps`,
+  `.task-step` 52px checkbox rows with a square 22px box, `.task-notes`, `.task-done`, `.task-help`); no new colour literal.
+- 4.6, decisions: (1) **meta under the `h1`**, as every other player item, not above it as the spec's layout line lists it.
+  (2) The meta reads "Bench task • Individual" / "Group" (the old "Individual task" label is gone). (3) The "Lay out the board on
+  your phone" link is a secondary `ButtonLink` (to `/labs/pcb`). (4) The `Tape`, `PlateLink` imports and every inline style left
+  `TaskSheet.tsx`. (5) No undo for "done": the store has no unmark, so the status line is final, as with "Mark lab as done".
+  (6) Not-found text unchanged ("That task sheet does not exist."), as `task-sheet.test.tsx` pins it.
+- 4.6, tests: `tests/task-sheet.test.tsx` kept whole (its 7 old tests unchanged and passing) and gained 10 through the real route
+  table (`useRoutes(routes)`): moving t1 to t2 inside one mounted player (clean sheet, no write under t2 after the debounce),
+  the done mark not carried across a move, one `h1` with the brief source, `role="note"` safety and the table, ticks shared between
+  player and standalone both ways, the mark under the home module for all eight tasks from both routes (and never under the
+  other listed module), only `itemsDone` touched, an already-marked task opens as done with its first time kept, the outline row
+  ticking live, a read-only sheet writing nothing in either route, and an unknown task. Mutation checks (each restored, `cmp` clean):
+  home as `modules[0]` (4 failed), the `key` on `Sheet` removed (2), done state always false (1), `onMarked` not called (1), the key
+  prefixed with the module (4), `touched` initialised true (6): all killed. `npm test` 1270 of 1270, `npx tsc -b` clean,
+  `tests/content-freeze.test.ts` and `tests/tasks.test.ts` untouched and passing.
+- 4.6, browser check (epas-dev, light scheme; figures are JS reads of the live DOM, the done press a real click; the pane's
+  screenshots at 390 come back cropped). **390 x 844:** consent declined, `#/m/m2/task/t1`: one `h1` 40px, meta "Bench task •
+  Individual", the brief on `--paper` (`rgb(245,243,238)`) headed "From the Budget of Work", the safety callout `role="note"`, the
+  lab link `#/labs/pcb`, the rubric table scrolling inside its wrapper (520 in 350) with `scrollWidth` 390, nine 52px+ step rows
+  (a ticked one on `--accent-soft`), notes at 17px. Two steps ticked in the player were ticked at `#/tasks/t1`; moving to Task 2 in
+  the same session showed zero ticks and an empty note, ticking its step 3 stored `t1: [0,1]` and `t2: [2]`, and back on Task 1
+  two were still ticked. The real click on "I have done this task": stored `m2.itemsDone = {"task/t1": ...}`, `completedOutcomes`
+  still `[]`, the button gone, "Marked as done" in `--pass` with focus, the outline row "Done. Assembly...", Task 2's row not, and
+  the player bar still "0 of 11 items done" (a task never counts). **1280 x 800:** article 656 at x 474 beside the 340 outline, brief
+  and step rows 576 wide, next bar present; `#/tasks/t3` standalone: the top bar and tabs, a 656 column, one `main`, no lab link
+  (t3 has none), `scrollWidth` 1265 (the scrollbar). **Not seen:** the sheet on a real phone, the step press scale in motion.

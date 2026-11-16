@@ -208,7 +208,9 @@ function PlayerFrame({ module: m, outline, item }: { module: Module; outline: Co
           )}
           {locked
             ? <Locked moduleId={m.id} />
-            : <ItemBody key={item.route} module={m} item={item} onQuizSubmitted={() => setQuizSubmitted(item.route)} />}
+            : <ItemBody key={item.route} module={m} item={item}
+              onQuizSubmitted={() => setQuizSubmitted(item.route)}
+              onTaskMarked={() => { setReads(n => n + 1); refreshShell() }} />}
         </article>
         {!locked && (
           <NextBar prev={view.prev} primary={view.primary} quiet={view.quiet} wide={isLab} onAction={onAction} />
@@ -229,12 +231,13 @@ function Locked({ moduleId }: { moduleId: string }) {
 }
 
 /** One item's body. Mounted fresh for every item (see the key above), so a lab's run and its full-screen flag end with it. */
-function ItemBody({ module: m, item, onQuizSubmitted }: {
+function ItemBody({ module: m, item, onQuizSubmitted, onTaskMarked }: {
   module: Module
   item: CourseItem
   onQuizSubmitted: () => void
+  onTaskMarked: () => void
 }) {
-  if (item.kind === 'task') return <TaskSheet />
+  if (item.kind === 'task') return <TaskSheet onMarked={onTaskMarked} />
 
   const outcome = m.outcomes.find(o => o.id === item.outcomeId)
   if (!outcome) return null

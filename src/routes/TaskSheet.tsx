@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Warning } from '@phosphor-icons/react'
+import { CheckCircle, Warning } from '@phosphor-icons/react'
 import { getTask } from '../content/tasks'
-import { setTaskProgress, taskProgress } from '../lib/store'
+import { itemsDone, markItemDone, setTaskProgress, taskProgress } from '../lib/store'
 import type { PerformanceTask } from '../lib/types'
-import { PlateLink } from '../ui/board/Plate'
-import { Tape } from '../ui/board/Tape'
+import { Button, ButtonLink } from '../ui/kit'
 
 /**
  * Resolving the task is all this does. The sheet below is keyed on the task
@@ -22,7 +21,7 @@ import { Tape } from '../ui/board/Tape'
  * 19, so the reason to keep them out is the rule rather than a crash anyone
  * has seen. `tests/task-sheet.test.tsx` holds the transition either way.
  */
-export default function TaskSheet() {
+export default function TaskSheet({ onMarked }: { onMarked?: () => void } = {}) {
   const { taskId = '' } = useParams()
   const task = getTask(taskId)
 
@@ -30,11 +29,38 @@ export default function TaskSheet() {
     return <p style={{ fontSize: 15, color: 'var(--ink-3)' }}>That task sheet does not exist.</p>
   }
 
-  return <Sheet key={task.id} task={task} />
+  return <Sheet key={task.id} task={task} onMarked={onMarked} />
 }
 
-function Sheet({ task }: { task: PerformanceTask }) {
+/** `/tasks/:taskId`: the same sheet in the reading column, outside the player. */
+export function TaskSheetPage() {
+  return <div className="reading"><TaskSheet /></div>
+}
+
+/** A task's row lives in its home module, the last of `modules` (R17), whichever route opened the sheet. */
+function homeModule(task: PerformanceTask): string {
+  return task.modules[task.modules.length - 1] ?? ''
+}
+
+function Sheet({ task, onMarked }: { task: PerformanceTask; onMarked?: () => void }) {
   const [progress, setProgress] = useState(() => taskProgress(task.id))
+  const home = homeModule(task)
+  const itemKey = `task/${task.id}`
+  const [done, setDone] = useState(() => Object.prototype.hasOwnProperty.call(itemsDone(home), itemKey))
+  const doneRef = useRef<HTMLParagraphElement>(null)
+  const markedHere = useRef(false)
+
+  // The button unmounts when it is pressed; keep the keyboard where it was by moving to the line that replaces it.
+  useEffect(() => {
+    if (done && markedHere.current) doneRef.current?.focus()
+  }, [done])
+
+  function markDone() {
+    markItemDone(home, itemKey)
+    markedHere.current = true
+    setDone(true)
+    onMarked?.()
+  }
 
   // Opening a sheet and reading it is not progress. Nothing is written until
   // the student ticks a step or types a note, so a sheet that was only looked
@@ -82,95 +108,89 @@ function Sheet({ task }: { task: PerformanceTask }) {
   }, [task.id])
 
   return (
-    <div style={{ maxWidth: '62ch' }}>
-      <p className="label" style={{ margin: '0 0 8px' }}>{task.kind === 'group' ? 'Group task' : 'Individual task'}</p>
-      <Tape as="h1">{task.title}</Tape>
+    <div className="task-sheet">
+      <h1>{task.title}</h1>
+      <p className="item-meta">{`Bench task • ${task.kind === 'group' ? 'Group' : 'Individual'}`}</p>
 
-      <blockquote className="sign" style={{
-        margin: '18px 0 18px', fontSize: 13.5, lineHeight: 1.6, color: 'var(--ink-2)',
-      }}>
-        {task.brief}
+      <blockquote className="task-brief">
+        <p className="task-brief-source">From the Budget of Work</p>
+        <p>{task.brief}</p>
       </blockquote>
 
       <div role="note" className="callout callout--safety">
-        <strong><Warning weight="bold" aria-hidden />Safety</strong>
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink)' }}>
-          {task.safety.map(s => <li key={s} style={{ marginBottom: 5 }}>{s}</li>)}
+        <strong><Warning weight="fill" aria-hidden />Safety</strong>
+        <ul>
+          {task.safety.map(s => <li key={s}>{s}</li>)}
         </ul>
       </div>
 
       {task.lab && (
-        <p style={{ margin: '0 0 22px' }}>
-          <PlateLink to={`/labs/${task.lab}`}>Lay out the board on your phone</PlateLink>
+        <p>
+          <ButtonLink variant="secondary" to={`/labs/${task.lab}`}>Lay out the board on your phone</ButtonLink>
         </p>
       )}
 
-      <Tape as="h2" size="section">How you are marked</Tape>
-      <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--ink-3)', margin: '10px 0 10px' }}>
+      <h2>How you are marked</h2>
+      <p className="task-help">
         Your teacher scores this by watching you work. It is here before the steps so you know
         what you are aiming at, out of {total}.
       </p>
-      <div style={{ overflowX: 'auto', margin: '0 0 22px' }}>
-        <table style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%', minWidth: 420 }}>
+      <div className="table-wrap">
+        <table>
           <thead>
             <tr>
-              {['What is marked', 'What full marks looks like', 'Points'].map(h => (
-                <th key={h} className="label" style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid var(--line)' }}>{h}</th>
-              ))}
+              {['What is marked', 'What full marks looks like', 'Points'].map(h => <th key={h}>{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {task.rubric.map(r => (
               <tr key={r.criterion}>
-                <td style={{ padding: '8px 10px', borderBottom: '1px solid var(--line)', color: 'var(--ink)', fontWeight: 600 }}>{r.criterion}</td>
-                <td style={{ padding: '8px 10px', borderBottom: '1px solid var(--line)', color: 'var(--ink-2)', lineHeight: 1.5 }}>{r.descriptor}</td>
-                <td style={{ padding: '8px 10px', borderBottom: '1px solid var(--line)', fontVariantNumeric: 'tabular-nums' }}>{r.points}</td>
+                <td>{r.criterion}</td>
+                <td>{r.descriptor}</td>
+                <td>{r.points}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <Tape as="h2" size="section">Steps</Tape>
-      <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--ink-3)', margin: '10px 0 10px' }}>
+      <h2>Steps</h2>
+      <p className="task-help">
         Tick these as you go. They are your own record of what you did; your teacher marks
         the work itself, not the ticks.
       </p>
-      <ol style={{ listStyle: 'none', padding: 0, margin: '0 0 22px' }}>
+      <ol className="task-steps">
         {task.steps.map((s, i) => (
           <li key={s}>
-            <label style={{
-              display: 'flex', gap: 10, alignItems: 'flex-start', minHeight: 44,
-              padding: '8px 10px', borderRadius: 3, cursor: 'pointer',
-              fontSize: 13.5, lineHeight: 1.55,
-              color: progress.checked.includes(i) ? 'var(--ink-3)' : 'var(--ink-2)',
-            }}>
-              <input type="checkbox" checked={progress.checked.includes(i)}
-                onChange={() => toggle(i)}
-                style={{ marginTop: 3, accentColor: 'var(--chrome)' }} />
-              <span><strong style={{ color: 'var(--ink-3)' }}>{i + 1}.</strong> {s}</span>
+            <label className="task-step">
+              <input type="checkbox" checked={progress.checked.includes(i)} onChange={() => toggle(i)} />
+              <span><strong>{i + 1}.</strong> {s}</span>
             </label>
           </li>
         ))}
       </ol>
 
-      <Tape as="h2" size="section">Your notes</Tape>
+      <h2 id={`notes-${task.id}`}>Your notes</h2>
       <textarea
+        className="task-notes"
+        aria-labelledby={`notes-${task.id}`}
         value={progress.notes ?? ''}
         onChange={e => note(e.target.value)}
         rows={5}
-        placeholder="What you measured, what you found, what you changed"
-        style={{
-          width: '100%', padding: '10px 12px', borderRadius: 3,
-          border: '2px solid var(--line)', background: 'var(--surface)',
-          font: 'inherit', fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink)',
-          margin: '10px 0 18px', resize: 'vertical',
-        }} />
+        placeholder="What you measured, what you found, what you changed" />
 
-      <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--ink-3)', margin: 0 }}>
+      <p className="task-help">
         Saved on this device as you go. It reaches your teacher when you hand in from{' '}
-        <Link to="/progress" style={{ color: 'var(--chrome)', textDecoration: 'underline' }}>Progress</Link>.
+        <Link to="/progress">Progress</Link>.
       </p>
+
+      {done ? (
+        <p ref={doneRef} tabIndex={-1} role="status" className="task-done">
+          <CheckCircle weight="fill" aria-hidden />Marked as done
+        </p>
+      ) : (
+        <Button variant="secondary" onClick={markDone}>I have done this task</Button>
+      )}
     </div>
   )
 }
