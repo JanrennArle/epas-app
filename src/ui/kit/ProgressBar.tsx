@@ -1,5 +1,8 @@
-/** One tick of the scale. `sectionStart` leaves a little more room before it. */
-export interface Tick { state: 'done' | 'current' | 'todo'; sectionStart?: boolean }
+/**
+ * One tick of the scale. `sectionStart` leaves a little more room before it; `land` is the
+ * tick of the item just finished, which grows into place once (design-system.md 5).
+ */
+export interface Tick { state: 'done' | 'current' | 'todo'; sectionStart?: boolean; land?: boolean }
 
 /**
  * Progress drawn as a scale (design-system.md 7.12), never a continuous bar.
@@ -20,7 +23,7 @@ export function ProgressBar({ ticks, size = 'small', label }: {
   return (
     <div className={cls} {...a11y}>
       {ticks.map((t, i) => (
-        <i key={i} className={[t.state === 'done' ? 'd' : t.state === 'current' ? 'c' : '', t.sectionStart && i > 0 ? 's' : ''].filter(Boolean).join(' ') || undefined} />
+        <i key={i} className={[t.state === 'done' ? 'd' : t.state === 'current' ? 'c' : '', t.sectionStart && i > 0 ? 's' : '', t.land ? 'land' : ''].filter(Boolean).join(' ') || undefined} />
       ))}
     </div>
   )

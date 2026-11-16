@@ -662,3 +662,130 @@ export function moduleView(
     }),
   }
 }
+
+// ---------------------------------------------------------------------------
+// The player (screens/player.md, design-system.md 7.3 and 7.5). Decided here so
+// tests hold it: the outline beside the item, and the one way forward from it.
+// ---------------------------------------------------------------------------
+
+/** What pressing a bar action does: navigate, mark the item done then navigate, or mark it done and stay. */
+export type PlayerEffect = 'go' | 'mark-and-go' | 'mark'
+
+export interface PlayerAction {
+  label: string
+  /** Where it leads. For `mark`, the item's own route. */
+  to: string
+  variant: 'primary' | 'secondary' | 'quiet'
+  effect: PlayerEffect
+}
+
+/** A scale tick in the outline. `land` is the one authored moment (design-system.md 5). */
+export interface PlayerTick extends ScaleTick {
+  land: boolean
+}
+
+export interface PlayerView {
+  /** 1-based position in the course. */
+  number: number
+  title: string
+  week: string
+  /** "Module 1 • Week 1". */
+  meta: string
+  progress: ModuleProgress
+  ticks: PlayerTick[]
+  /** "7 of 11 items done". */
+  words: string
+  /** The rows, with the item on screen as the current row. */
+  sections: ModuleViewSection[]
+  /** The id of the section holding the item on screen. */
+  currentSection: string
+  state: ItemState
+  /** The previous item's route, or null. Never a test. */
+  prev: string | null
+  /** The bar's primary (or, for an unmarked lab, its secondary), or null. */
+  primary: PlayerAction | null
+  /** The bar's quiet action ("Skip for now"), or null. */
+  quiet: PlayerAction | null
+  /** Where finishing this item goes: the next item's route, or the module page when nothing follows. */
+  after: string
+}
+
+/**
+ * Everything the player frame draws around `item` (design-system.md 7.5's table).
+ * `landedKey` is the item the student has just finished, whose tick lands.
+ *
+ * Previous never leads into a test: the item before a module's first reading is its
+ * pre-test, and a pre-test sat again after the lesson replaces the measurement the gain
+ * is computed from.
+ */
+export function playerView(
+  m: Module,
+  modules: Module[],
+  outline: CourseSection[],
+  facts: ModuleFacts,
+  item: CourseItem,
+  landedKey: string | null = null,
+): PlayerView {
+  const progress = moduleProgress(outline, facts)
+  const number = modules.findIndex(x => x.id === m.id) + 1
+  const state = itemState(item, facts)
+  const done = state === 'done'
+
+  const counted = flat(outline).filter(i => i.counts)
+  const ticks = railTicks(outline, facts, progress.done > 0).map((t, i): PlayerTick => {
+    const at = counted[i]
+    return { ...t, land: landedKey !== null && at?.key === landedKey && t.state === 'done' }
+  })
+
+  const sections: ModuleViewSection[] = outline.map(s => {
+    const own = s.items.filter(i => i.counts)
+    const d = own.filter(i => itemState(i, facts) === 'done').length
+    return {
+      id: s.id,
+      name: s.name,
+      count: own.length === 0 ? null : `${d} of ${own.length}`,
+      ...(s.competency === undefined ? {} : { competency: s.competency }),
+      rows: outlineRows(s, facts, item.key),
+    }
+  })
+  const currentSection = outline.find(s => s.items.some(i => i.key === item.key))?.id ?? ''
+
+  const before = prevItem(outline, item.key)
+  const prev = before && before.kind !== 'pretest' && before.kind !== 'posttest' ? before.route : null
+
+  const next = nextItem(outline, item.key)
+  const modulePage = `/m/${m.id}`
+  const after = next?.route ?? modulePage
+
+  let primary: PlayerAction | null = null
+  let quiet: PlayerAction | null = null
+  if (state !== 'locked') {
+    if (item.kind === 'lab' && !done) {
+      primary = { label: 'Mark lab as done', to: item.route, variant: 'secondary', effect: 'mark' }
+    } else if (item.kind === 'quiz' && !done) {
+      quiet = { label: 'Skip for now', to: after, variant: 'quiet', effect: 'go' }
+    } else {
+      const effect: PlayerEffect = item.kind === 'reading' && !done ? 'mark-and-go' : 'go'
+      if (!next) primary = { label: 'Back to the module', to: modulePage, variant: 'primary', effect }
+      else if (itemState(next, facts) === 'locked') primary = { label: 'Take the pre-test first', to: `${modulePage}/test/pre`, variant: 'primary', effect }
+      else primary = { label: 'Go to next item', to: next.route, variant: 'primary', effect }
+    }
+  }
+
+  return {
+    number,
+    title: m.title,
+    week: m.week,
+    meta: `Module ${number} ${DOT} ${m.week}`,
+    progress,
+    ticks,
+    words: `${progress.done} of ${progress.total} items done`,
+    sections,
+    currentSection,
+    state,
+    prev,
+    primary,
+    quiet,
+    after,
+  }
+}

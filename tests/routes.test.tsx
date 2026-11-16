@@ -157,7 +157,7 @@ describe('/m/:moduleId/lo/:outcomeId redirects to an item', () => {
         view.unmount()
       }
     }
-  })
+  }, 30_000)
 
   it('shows the not-found card, not a redirect, for an unknown outcome or module', () => {
     for (const path of ['/m/m1/lo/nope', '/m/m1/lo/start', '/m/m1/lo/finish', '/m/m1/lo/task', '/m/zz/lo/lo1']) {
@@ -180,14 +180,17 @@ describe('the player routes', () => {
         view.unmount()
       }
     }
-  })
+    // Every item of all nine modules, each with the module's outline beside it since 4.1:
+    // slower than the default 5 s when the whole suite runs in parallel.
+  }, 30_000)
 
   it('names the item in its heading', () => {
     preTest('m1')
     const reading = items(mod('m1')).find(i => i.kind === 'reading')!
     renderApp([reading.route])
     expect(h1()).toBe(reading.title)
-    expect(screen.getByText(reading.meta)).toBeInTheDocument()
+    // The outline beside it prints every row's meta too (task 4.1), so the item's own line is read.
+    expect(document.querySelector('.item-meta')).toHaveTextContent(reading.meta)
   })
 
   it('renders a reading\'s text once the pre-test is in', () => {

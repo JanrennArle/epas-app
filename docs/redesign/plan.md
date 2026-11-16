@@ -315,7 +315,7 @@ to icons. Run the gate test. Drive every tab and every module at both widths.
 
 ## Phase 4: the player
 
-### [ ] 4.1 The player frame · Opus
+### [x] 4.1 The player frame · Opus
 
 - **Read:** `screens/player.md`, `design-system.md` 7.3 to 7.5, `mockups/player-reading.html`.
 - **Do:** the layout, the outline, the drawer, the next-item bar, the lock card, focus and scroll on
@@ -1512,3 +1512,91 @@ unreviewed banner that 2.1 removed). No code.
   Phase 6 table's "Watch for" cells for 6.2, 6.4 and 6.9, so the writing tasks see them without reading
   this far. **Owed to the teacher, still:** the translucent-bar scroll check on the oldest Android phone the
   class uses (1.3, 3.5 could not do it; 4.7 repeats it for the player bars).
+- 2026-11-16, task 4.1 (Opus 5.5): the player frame. `src/routes/Player.tsx` (rewritten: `Player` looks the
+  item up from the params on every render and hands it to `PlayerFrame`, which stays mounted across items;
+  the body is still keyed by `item.route`; the lock card still mounts nothing of the item),
+  `src/ui/outline/Outline.tsx` (new: the side outline and, below 1024 px, the same `aside#outline` as a modal
+  drawer), `src/ui/player/NextBar.tsx` (new), `src/ui/outline/OutlineRows.tsx` (new props `className`,
+  `currentPrefix`, `landingKey`, `onSelect`; the module page's defaults are unchanged), player CSS in
+  `src/index.css`. **Files beyond the plan's list:** `src/lib/course.ts` gained `playerView` (and the
+  `PlayerView`, `PlayerAction`, `PlayerEffect`, `PlayerTick` types): the bar's one action per item and state
+  (7.5's table), Previous, the outline's sections with the item on screen as the current row, the head words
+  and the ticks, so the route decides no label of its own. `src/App.tsx` drops `LegacyPage` on the two player
+  routes and the outcome redirect (the not-found card now brings its own `.page`). `src/ui/kit/ProgressBar.tsx`
+  learned a tick's `land` flag. `tests/setup.ts` stubs `window.scrollTo` (jsdom only prints "Not implemented").
+  `tests/routes.test.tsx`: two whole-course walks got a 30 s timeout (every item now renders the outline, and
+  one timed out at 5 s in the parallel run), and "names the item in its heading" reads `.item-meta`, because
+  the outline prints every row's meta too.
+- 4.1, **`src/routes/LessonReader.tsx` is NOT deleted**, against the plan's Files line. `tests/quiz-flow.test.tsx`
+  (0.2's characterisation of the quiz) imports it, and 4.4 must run that suite "unchanged"; 3.2's note already
+  sent the move and the deletion to 4.4 (7.1 at the latest). Deleting it here would have meant rewriting a
+  characterisation suite two tasks early. Not a CLAUDE.md conflict.
+- 4.1, decisions:
+  1. **Previous never leads into a test.** On a module's first reading the item before is the pre-test, and the
+     test page today lets a taken test be sat again, replacing the run the gain is computed from. So `prev` is
+     null when the previous item is a test, and the bar shows no Previous there. (The outline's done pre-test
+     row is still a link to the test page, as on the module page; 4.5's Before state should make an accidental
+     retake impossible to start by one tap.)
+  2. **A locked item shows no next-item bar.** The lock card holds the one primary ("Take the pre-test").
+  3. **Bench task:** "Go to next item", navigation only (4.6 adds "I have done this task" in the body).
+  4. **The quiz in 4.1:** not submitted shows a quiet "Skip for now" (navigation only, writes nothing). The
+     quiz's own "Mark this outcome complete" still calls `markOutcomeComplete`, then goes to `view.after`, the
+     next item (it went to the module page before). After m1 lo3's quiz that is the post-test page. Wiring
+     "Check answers" and "Go to next item" into the bar is 4.4's, since `Quiz.tsx` holds the submitted state.
+  5. **The landing moment** (design-system.md 5) is in: "Go to next item" on a reading and "Mark lab as done"
+     land that item's tick in the outline's scale and pop its check, **only for a pointer press** (`detail > 0`,
+     so not for Enter or Space), only when the item is done, and never on a reload: the history state the page
+     was opened with is remembered and ignored. The Phosphor `CheckCircle` fill is one path, so the check fades
+     and scales in (`check-pop`) rather than drawing its stroke as the mockup's two-element icon does.
+  6. **Sections:** from 1024 px all open; below it only the current item's section starts open, and moving to
+     an item opens its section. The outline's current row is the item on screen (`aria-current="true"`, no
+     hidden "Up next."), not `firstOpenItem` as on the module page.
+  7. **"Hide the outline"** from 1024 px is remembered in a module variable (until reload), never in storage,
+     so the storage guard holds. Focus goes to "Show outline", and back to the outline's close button.
+  8. **Focus on item change** moves to the new `h1` (not on first arrival), after `window.scrollTo(0, 0)`; the
+     h1 gets `tabindex="-1"` and shows no ring unless `:focus-visible`. The reading `h1` is now sized
+     (`--text-2xl`, 40px at 1280): it was 17px, since preflight flattens headings and nothing sized it.
+  9. **Drawer:** `role="dialog"`, `aria-modal`, `aria-label="Module outline"` only while open below 1024 px;
+     `inert` while closed. Focus goes to its close button; Tab and Shift+Tab wrap; a `focusin` listener pulls
+     focus back in; Escape, the close button and the scrim close it; focus returns to the shell's Outline
+     button **after** the drawer has stopped trapping (a pending-focus ref read in an effect; returning it in
+     the click handler was pulled straight back in, mutation M11); `body.outline-open` locks the scroll and is
+     removed on close and on unmount. Choosing a row closes it and the new `h1` takes focus.
+- 4.1, tests: `tests/player-view.test.ts` (20, engine) and `tests/player.test.tsx` (25, the real route table).
+  Red first: 37 of 44 failed against the 3.2 placeholder (the 7 that passed were lock and lab-props tests the
+  placeholder already met). **Mutation checks (31, all killed; each restored from a byte copy, and a check that
+  every original text is back in its file):** ids seeded in a `useState` initialiser (5 failed), body not keyed
+  (**survived at first**: both quizzes reset anyway and a reading body is stateless; a lab-to-lab move through
+  the outline now counts mounts, 1), locked item mounting its body (3), next on a reading also completing the
+  outcome (1), marking nothing (1), every go action marking (1), the lab mark not re-rendering (2), no `h1` focus
+  (2), drawer not closed on a row choice (1), no scroll to top (1), focus returned inside the trap (1), Escape
+  ignored (1), no Tab wrap (1), no Shift+Tab wrap (1), no scroll lock (1), lock not released (4), no initial
+  focus (1), focus allowed out (1), always a dialog (4), dead scrim (1), every section open below 1024 (1),
+  current section not opened on a move (1); engine: Previous into a test (2), unmarked lab as primary (1),
+  Skip marking (2), current row as the first open item (4), locked next not checked (1), a done reading marked
+  again (2), land without done (1), blue tick on a module not started (1), a locked item offering an action (1).
+  The session was stopped twice mid-run; the second time two mutations (M2, M7) were found still applied and
+  were restored by hand before anything else ran, and the runner now restores a leftover on start.
+- 4.1, browser check (epas-dev, light scheme; figures are JS reads of the live DOM, key presses real).
+  **390 x 844:** cleared storage, deep link `#/m/m1/lo/lo3/l1` went to consent; declined; the deep link then
+  showed the lock card, no next bar, player bar "0 of 10 items done". Sat the m1 pre-test through the page.
+  **`m1/lo3/r2` does not exist until 6.1, so `m1/lo3/l1` was read instead:** white column, next bar fixed at
+  777 to 844 (Previous 44 x 44, "Go to next item" 304 x 50), the last block ends at 704, above the bar;
+  a real click on "Go to next item" stored `lo3/l1` only, opened the lab at the top with focus on its `h1`, the
+  row's check `done draw`, one `.scale i.land`, bar "2 of 10". "Mark lab as done" (secondary) made it "3 of
+  10", turned into "Go to next item", and the canvas stayed (one canvas, not remounted). The drawer opened as a
+  336 px dialog with the scrim, body overflow hidden, focus on "Hide the outline", the current section alone
+  open; 12 real Tab presses over its 9 stops ended on the 4th, inside; Escape closed it, focus on "Open the
+  outline", scroll released, `inert` set. The quiz: "Skip for now" quiet before submit; after "Check answers"
+  and "Mark this outcome complete", m1's module page shows that section "3 of 3" and the quiz row "Done".
+  **No WebGL** (`getContext('webgl*')` patched to null, then the lab reopened): no canvas, the flat meter with
+  "Try 3D" in place. `scrollWidth` 390 throughout. **1280 x 800:** outline 340 px sticky at top 56, not a
+  dialog, not inert, every section open; item column white, the article 656 px; next bar sticky, its row 576 px
+  (845 px on a lab); app top bar, no player bar. "Hide the outline" (click) collapsed the column and focused
+  "Show outline" at 40,72; Enter brought the outline back with the focus ring on its close button. No console
+  errors. **Not done, and why:** full screen and back mid-run (the lab frame and its full-screen class are
+  4.3's, nothing in 4.1 draws them); the drawer's slide seen in motion (the pane was hidden, so transitions do
+  not run; the computed visibility right after closing still read "visible" mid-transition, while `inert` and
+  the off-screen transform were already set); the translucent next bar on a phone (still owed, 4.7).
+- 4.1 checks: `npm test` 1191 of 1191 (1146 plus 20 plus 25), `npx tsc -b` clean,
+  `tests/content-freeze.test.ts` untouched and passing.
