@@ -367,7 +367,7 @@ to icons. Run the gate test. Drive every tab and every module at both widths.
 - **Browser check:** all three item kinds; a wrong answer is amber with words, never red; the order
   item's pool is shuffled on each mount, as today.
 
-### [ ] 4.5 Test mode · Opus
+### [x] 4.5 Test mode · Opus
 
 - **Read:** `screens/test-runner.md`, `design-system.md` 7.11, `mockups/test.html`.
 - **Files:** `src/routes/Assessment.tsx` (find), `src/index.css` (find).
@@ -1776,3 +1776,111 @@ unreviewed banner that 2.1 removed). No code.
   transition, still blue).
 - 4.4 checks: `npm test` 1222 of 1222 (1212 plus 10), `npx tsc -b` clean, `npm run verify:offline` passed (22
   files, 9 fonts), `tests/content-freeze.test.ts` and `tests/quiz-keys.test.ts` untouched and passing.
+- 2026-11-17, task 4.5 (Opus 5.5): test mode. `src/routes/Assessment.tsx` rewritten into the three states of
+  `test-runner.md`: **Before** (app chrome, quiet back link "Module n", `h1` "Module n pre-test", meta "Test • n
+  questions", a `--paper` card of three dotted lines and the primary "Start the pre-test"), **Sitting**
+  (`useTestMode(name, onLeave)` so the shell shows the test bar alone; a visually hidden `h1` takes focus; one
+  `fieldset.q` per item named "Question i of n", the stem, the shared `.option` rows; a `.nextbar.test-foot` with "a
+  of n answered" and "Submit", disabled until all are answered; Leave opens a `role="alertdialog"` "Leave the
+  test?"), **After** (app chrome, `h1` "Pre-test recorded", "Test • Done", today's `role="status"` score line, the
+  scale at its large size with this test's tick landing, "d of t items done", one primary). The submit body is
+  byte for byte today's loop (`written` ref, one `runId`, one `at`, bank order, `gradeForm`), and the form is still
+  keyed by `moduleId/phase`. CSS block "the test runner (7.11)" in `src/index.css` before the lab frame, with no
+  feedback rule in it; the dialog gets `CanvasText` borders in forced colours. **Files beyond the plan's list:**
+  `src/lib/course.ts` gained `testView` and `TestPhase` (the name, meta, lock, unfinished count, ticks with the
+  landing, words and the after-submit primary, so the route decides no label of its own; it is never told a
+  score); `src/ui/NotFound.tsx` (new: the not-found card moved out of `Player.tsx` unchanged, so the test route can
+  show it as the spec says; `Player.tsx` imports it, nothing else there changed); `src/App.tsx` drops
+  `LegacyPage` on the test route; `tests/test-view.test.ts` (new, 20); `tests/routes.test.tsx` (one line, below).
+- 4.5, **"`tests/test-runner.test.tsx` passes unchanged" could not hold, and I decided to follow `test-runner.md`.**
+  The spec renames the headings, adds a Before step and names Submit "Submit" while disabled, all of which the 0.2
+  suite pinned by text. This is a plan-versus-spec difference, not a CLAUDE.md conflict. Every assertion about what
+  is served, recorded or revealed is untouched; each one that moved is marked "4.5" in the file: (a) sittings press
+  "Start the pre-test" first (`start()`); (b) `h1` "Module 1 pre-test" / "Pre-test recorded" / "Post-test recorded"
+  (were "Pre-test: ...", "... complete"); (c) groups are named "Question i of n" (were "Question i"); (d) the
+  disabled button is "Submit" beside "a of n answered" (was "Answer all n to submit"); (e) after a first pre-test
+  the link is "Start the first lesson" to the first reading (was "Back to" the module page); (f) an unknown phase
+  or module shows the not-found card (was "That test does not exist."); (g) **the one 0.2 marked for rewriting**:
+  a post-test with no pre-test now shows "Take the pre-test first", a link to the pre-test, and mounts no
+  question. The no-feedback sentence was kept verbatim ("You will not be told which answers were right.") in the
+  Before card, so that assertion did not move. `tests/routes.test.tsx`'s old-URL walk matched `/Pre-test/` and
+  `/Post-test/` case-sensitively; it is now `/pre-test/i` and `/post-test/i`, marked.
+- 4.5, **added tests:** the lock also holds with an old post-test on record and no pre-test (a post sat before the
+  pre counts for nothing); the Before state mounts no question and writes nothing; the unfinished warning ("You
+  have d of t items left in this module. You can still take the post-test now.", d = counted items not done other
+  than the post-test, t = every counted item, as the scale counts them; bench tasks never count) shows with Start
+  enabled, does not show when only the post-test is left, never on the pre-test; no quiz class and no `--pass`,
+  `--caution` or `--danger` while sitting; the tick lands on a pointer Submit (`detail > 0`) and not on a keyboard
+  one; a pre-test sat again and a post-test lead "Back to the module"; and through the real route table with the
+  shell: app chrome before Start and after Submit, the test bar alone while sitting, Leave opening the dialog with
+  focus on "Keep going" (primary) and "Leave" (secondary), "Keep going" and Escape keeping every answer and
+  returning focus to the test bar's Leave, "Leave" going to `/m/<id>` with nothing recorded and test mode ended,
+  the focus trap (Tab, Shift+Tab, `focusin`), `body.dialog-open` set and cleared, the lock in app chrome, and the
+  lessons open from "Start the first lesson" without a reload. A source scan: `Assessment.tsx` names no quiz module
+  in any specifier and no quiz feedback class; `BankItem` has no `rationale`.
+- 4.5, decisions: (1) **Retake** keeps today's path and words: the Before card shows "You have taken this before.
+  Submitting again replaces your earlier result." in a caution callout above Start. With the Before state a retake
+  now takes two taps from the outline's done pre-test row (4.1's ask). (2) **After a retake of the pre-test** the
+  primary is "Back to the module", not "Start the first lesson" (first sitting is read before the attempts are
+  written). (3) **What opened:** pre-test "The lessons in Module n are now open.", then today's no-answers sentence
+  in `--ink-3`; the post-test keeps today's gain sentence (or "There is no pre-test...") and adds nothing, since
+  nothing opens. (4) **Leave** goes to the module page. (5) **Focus:** Start and Submit unmount their buttons, so
+  focus moves to the new state's `h1` (hidden while sitting) after scrolling to the top; "Keep going" returns focus
+  to Leave **in an effect after the dialog has gone**: returning it in the click handler was pulled straight back by
+  the dialog's own `focusin` trap, then lost to `body` (caught by the test, the same trap as 4.1's M11). While the
+  dialog is open the questions and the foot are `inert`. (6) The post-test intro lines are mine: "This test matches
+  the pre-test, with one question on each competency in this module." and "Take it after the lessons, so that it
+  shows what you have learned." The score line is 24px 700, as the mockup draws it.
+- 4.5, mutation checks (38 run, all killed; each file restored from a byte copy by the runner and compared after;
+  `git status` showed only this task's files): engine lock always open (5 failed), lock ignoring an old post-test
+  (2), unfinished count including the post-test (6), count on the pre-test too (2), firstSitting ignored (2), land
+  on every done tick (1); Assessment: lock card not drawn (3), test mode never entered (5), test mode in Before (2),
+  Leave navigating without the dialog (4), Escape ignored (1), no `focusin` pull-back (1), no Tab wrap (1), no
+  Shift+Tab wrap (1), focus not returned (1), tick always landing (1), never landing (1), firstSitting always true
+  (1), `dialog-open` never removed (1), form not keyed (1), `runId` per item (5), `written` ref removed (1), `correct`
+  inverted (3), Submit never disabled (1), stems shown after submit (1), context `formative` (7), post served form A
+  (2), `at` per item (4), `feedback--pass` on the score line (2), `is-key` on the keyed option while sitting (2),
+  retake line dropped (1), gain arguments swapped (2), Before skipped (25), warning on the pre-test (2), a `quiz`
+  class on the foot (2), `import { Quiz } from '../ui/Quiz'` (1). **Survived at first, fixed:** a bare
+  `import '../ui/Quiz'`, because the scan looked for `from '...Quiz'`; it now matches any specifier naming Quiz or
+  QuizBody, and kills both forms.
+- 4.5, browser check (epas-dev, light scheme; figures are JS reads of the live DOM; clicks and keys real).
+  **390 x 844:** cleared storage, `#/m/m1/test/pre` went to consent; declined. Before: app chrome with the tab bar,
+  screen white, `h1` 30px, the card `rgb(245,243,238)` radius 18 with three 5px-dot lines at 17px, "Start the
+  pre-test" `btn--lg`, no radio, `scrollWidth` 390. Real click on Start: `shell--test`, test bar "Module 1 pre-test"
+  and Leave, no tabs or tab bar, focus on the hidden `h1`, scroll 0; questions 32px apart over a 1px `--line`
+  hairline (none on the first), "Question i of 3" 15px `--ink-3`, stem 20px 650, option rows white with the inset
+  `--line` ring, radius 14; foot fixed 777 to 844, "0 of 3 answered", Submit disabled; the last question ends above
+  the foot. Two real picks: only the accent ring and `--accent-soft`, class `option` only, "2 of 3 answered", Submit
+  still disabled. Real click on Leave: alertdialog 336 wide centred, white, radius 22, `--shadow-3`, scrim
+  `--scrim` over the whole viewport at z 70, focus on "Keep going", body `dialog-open` and overflow hidden,
+  questions `inert`. (The pane's screenshots showed the scrim barely; a temporary red background proved it paints
+  across the viewport, then it was cleared.) Real Escape: dialog gone, focus on Leave, both answers still chosen.
+  Third pick, real click on Submit: `h1` "Pre-test recorded" focused, "You answered 2 of 3 correctly.", "The lessons
+  in Module 1 are now open.", the no-answers sentence, the large scale `role="progressbar"` 1 of 10 with one tick
+  `land` (the first), "1 of 10 items done", "Start the first lesson" to `#/m/m1/lo/lo1/l1`; three `pretest`
+  attempts under one `runId`, `modules` still `{}`; no element in the pass, caution or danger colours; no radio.
+  App chrome returned one render after Submit (the shell's exit runs in an effect cleanup). The lesson opened with
+  no lock card; the module page showed no locked row. **Reopened `#/m/m1/test/pre`:** the Before card with the
+  caution retake line and Start, no question mounted until Start: today's retake path behind one more tap.
+  `#/m/m1/test/post`: the warning "You have 8 of 10 items left in this module. You can still take the post-test
+  now." in `--caution-bg`, Start enabled. `#/m/m2/test/post` (no m2 pre-test): "Take the pre-test first" and a link
+  to `#/m/m2/test/pre`, no radio, no Start, app chrome. **1280 x 800, keyboard only:** the m1 post-test Before card
+  at x 352, 576 wide, ends at 670 (above the fold); Tab reached Start with its focus ring; Enter started it (test
+  bar 56px, questions 576 wide at x 344, the foot sticky at the bottom with its row 576 wide); Tab and Space or
+  ArrowDown answered all three, Tab to Submit, Enter: "Post-test recorded", score line, "Comparing this with your
+  pre-test, 1 of the 3 competencies moved from wrong to right.", "2 of 10 items done", "Back to the module", three
+  `posttest` attempts under one run, the pre-test's three untouched, **no landing tick** (keyboard), `scrollWidth`
+  1280. Console: the HMR websocket, and 4.4's stale "Verdict is not defined" entries (same module timestamp as 4.4
+  recorded); nothing from this run. **Not done, and why:** the update-pending check: the dev server registers no
+  service worker, so no worker can be made to wait; `src/lib/updates.ts` and the route path are unchanged and
+  `tests/updates.test.ts` and `tests/update-prompt.test.tsx` pass untouched, which hold the bar withheld on this
+  route. The dialog's entrance and the tick's growth were not seen in motion (screenshots lag), and the Leave
+  dialog's Tab trap was proved by the suite, not by real Tab presses.
+- 4.5, **for 4.7:** (1) the sitting has no visible heading (the test bar carries the name, as the mockup draws it);
+  a screen reader hears the hidden `h1` on Start. (2) Arriving on the test page keeps the previous page's scroll
+  (seen once at 390 after consent: 58px down, the back link under the top bar); that is the router's behaviour on
+  every app-mode route, not new here. (3) The update prompt is unchanged and was not restyled (5.5).
+- 4.5 checks: `npm test` 1260 of 1260 (1222 plus 20 engine, plus 18 net in the test-runner suite), `npx tsc -b`
+  clean, `npm run verify:offline` passed (22 files, 9 fonts), `tests/content-freeze.test.ts`, `tests/assess.test.ts`,
+  `tests/bank.test.ts` and `tests/updates.test.ts` untouched and passing. No em or en dash in the new copy.

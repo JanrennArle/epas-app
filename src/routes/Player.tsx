@@ -22,6 +22,7 @@ import { LabBody } from '../ui/player/LabBody'
 import { ReadingBody } from '../ui/player/ReadingBody'
 import { useOutlineDrawer, useShellRefresh } from '../ui/chrome'
 import { ButtonLink, Card } from '../ui/kit'
+import { NotFound } from '../ui/NotFound'
 import { Outline, useWide } from '../ui/outline/Outline'
 import { NextBar } from '../ui/player/NextBar'
 import { QuizBody } from '../ui/player/QuizBody'
@@ -54,23 +55,6 @@ function outlineOf(m: Module) {
  * (design-system.md 7.3): until the page is reloaded, never stored.
  */
 let outlineHiddenThisSession = false
-
-/** The not-found card. A link back to the module page when the module exists, else home. */
-function NotFound({ module }: { module: Module | undefined }) {
-  return (
-    <div className="page">
-      <Card style={{ maxWidth: 560 }}>
-        <h1 style={{ margin: 0, fontSize: 'var(--text-xl)', lineHeight: 'var(--text-xl-lh)', fontWeight: 700 }}>Not found</h1>
-        <p style={{ margin: 'var(--space-3) 0 var(--space-5)', color: 'var(--ink-2)' }}>
-          There is nothing at this address.
-        </p>
-        {module
-          ? <ButtonLink to={`/m/${module.id}`}>Back to the module page</ButtonLink>
-          : <ButtonLink to="/">Back to home</ButtonLink>}
-      </Card>
-    </div>
-  )
-}
 
 /** `/m/:moduleId/lo/:outcomeId`: replace the address with the outcome's first item not done, or its first item. */
 export function OutcomeRedirect() {

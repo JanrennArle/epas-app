@@ -822,6 +822,58 @@ body.outline-open { overflow: hidden; }
   .option:active { transform: none; }
 }
 
+/* ---------- the test runner (7.11) ----------
+   A different component from the quiz, with no feedback styles here at all: nothing marks
+   an answer right or wrong, before or after Submit. The option rows are the shared .option;
+   choosing one only selects it. The whole screen is on --surface. */
+.test { display: flex; flex-direction: column; min-height: calc(100dvh - var(--topbar-h)); background: var(--surface); }
+.test .reading > .back { margin: -8px 0 16px -12px; }
+.test-list { display: grid; gap: 10px; margin: 0 0 24px; padding: 0; list-style: none; }
+.test-list li { position: relative; padding-left: 22px; }
+.test-list li::before { content: ""; position: absolute; left: 4px; top: 0.68em; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-3); }
+.test-intro .callout { margin: 0 0 20px; }
+.test-intro .btn { margin-top: 4px; }
+/* Sitting: one question per block, parted by hairlines, no card; the test bar is the first one's top edge. */
+.test .q { min-width: 0; margin: 32px 0 0; padding: 32px 0 0; border: 0; border-top: 1px solid var(--line); }
+.test .q:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Floated, as in the quiz, so the legend does not sit in the fieldset's top border. */
+.test .q legend { float: left; width: 100%; margin: 0; padding: 0; }
+.test .q legend + * { clear: both; }
+.test .qn { display: block; font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.test .q p.stem {
+  margin: 6px 0 18px; color: var(--ink);
+  font-size: 1.25rem; line-height: 1.6875rem; font-weight: 650; letter-spacing: -0.012em; text-wrap: balance;
+}
+.test-foot .answered { flex: 1; font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--ink-2); }
+@media (min-width: 1024px) { .test-foot .answered { flex: none; } }
+/* After: no card and no review. The tick marks that the test was taken, never how it went. */
+.test .recorded p.score { margin: 0; font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; letter-spacing: -0.02em; }
+.test .recorded p.opened { margin: 8px 0 0; color: var(--ink-2); }
+.test .recorded p.test-note { margin: 8px 0 0; font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--ink-3); }
+.test .recorded .scale { margin-top: 28px; }
+.test .recorded .lead-words { margin: 10px 0 28px; }
+/* "Leave the test?": centred, enters from scale(0.96) and opacity 0 over --dur-fade. */
+.dialog-scrim {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+  padding: 24px var(--gutter); background: var(--scrim);
+  transition: opacity var(--dur-fade) ease;
+}
+@starting-style { .dialog-scrim { opacity: 0; } }
+.dialog {
+  width: min(100%, 400px); padding: 24px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-3);
+  transition: opacity var(--dur-fade) ease, transform var(--dur-fade) var(--ease-out);
+}
+@starting-style { .dialog { opacity: 0; transform: scale(0.96); } }
+.dialog h2 { margin: 0; font-size: var(--text-lg); line-height: var(--text-lg-lh); font-weight: 650; letter-spacing: -0.012em; }
+.dialog p { margin: 8px 0 24px; font-size: var(--text-md); line-height: var(--text-md-lh); color: var(--ink-2); }
+.dialog-actions { display: flex; flex-wrap: wrap; flex-direction: row-reverse; justify-content: flex-start; gap: 10px; }
+body.dialog-open { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  /* The dialog fades without growing (design-system.md 5), past the blanket rule. */
+  .dialog, .dialog-scrim { transition-property: opacity; transition-duration: var(--dur-fade) !important; }
+  @starting-style { .dialog { transform: none; } }
+}
+
 /* ---------- the frame around a simulation (7.13) ----------
    Edge to edge with a hairline above and below on a phone; a white card from 768 px.
    It sets no colours inside the body: the simulation is drawn as it always was.
@@ -1080,7 +1132,7 @@ body.lab-fullscreen { overflow: hidden; }
 
 /* ---------- forced colours (design-system.md 6): the system draws the edges ---------- */
 @media (forced-colors: active) {
-  .btn, .plate, .chip, .wb-chip, .card, .sign, .callout, .option, .feedback { border: 1px solid CanvasText; }
+  .btn, .plate, .chip, .wb-chip, .card, .sign, .callout, .option, .feedback, .dialog { border: 1px solid CanvasText; }
   .chip[aria-pressed="true"], .wb-chip[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .scale i { background: CanvasText; }
   .scale i.c { background: Highlight; }

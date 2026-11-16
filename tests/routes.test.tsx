@@ -341,8 +341,10 @@ describe('the old URLs', () => {
   it('keep the test, the standalone task sheet and the labs where they were', () => {
     const t1 = TASKS.find(t => t.id === 't1')!
     for (const [path, heading] of [
-      ['/m/m1/test/pre', /Pre-test/],
-      ['/m/m1/test/post', /Post-test/],
+      // 4.5: the test's heading is "Module 1 pre-test" (it was "Pre-test: <module>"); the
+      // post-test before a pre-test shows its lock under "Module 1 post-test".
+      ['/m/m1/test/pre', /pre-test/i],
+      ['/m/m1/test/post', /post-test/i],
       ['/tasks/t1', new RegExp(t1.title)],
       ['/labs', /./],
       ['/m/m1', /./],

@@ -808,3 +808,77 @@ export function playerView(
     after,
   }
 }
+
+export type TestPhase = 'pre' | 'post'
+
+/** Everything the pre-test and post-test screen draws around a sitting (screens/test-runner.md). */
+export interface TestView {
+  /** "Module 1 pre-test": the heading before a sitting and the test bar's name during one. */
+  name: string
+  /** "Test • 3 questions". */
+  meta: string
+  /** The post-test while the pre-test is not taken: nothing of it mounts. */
+  locked: boolean
+  /** Counted items not done, other than this test, for the post-test's warning. Always 0 for the pre-test. */
+  left: number
+  /** Every counted item in the module. */
+  total: number
+  /** The module's scale, with this test's tick landing when `landed` was asked for and the test is done. */
+  ticks: PlayerTick[]
+  /** "1 of 11 items done". */
+  words: string
+  /** The one primary after submit. */
+  after: { label: string; to: string }
+}
+
+/**
+ * What the test screen decides, so the route chooses no label, count or destination of its
+ * own. It is never told a score: the tick marks that the test was taken, whatever the
+ * result (design-system.md 7.11), and nothing here changes what is served, graded or
+ * recorded, which stays in `Assessment.tsx`.
+ *
+ * - The post-test is locked until the pre-test is taken, even with an old post-test on
+ *   record: a post-test sat before the pre-test is recorded with `ordered: false` and
+ *   counts for nothing.
+ * - After a first pre-test the way on is the first lesson; after a pre-test sat again, and
+ *   after any post-test, it is the module page.
+ * - `landed` is true only straight after a pointer Submit, so the tick never plays on a
+ *   reload or a keyboard press (design-system.md 5).
+ */
+export function testView(
+  m: Module,
+  modules: Module[],
+  outline: CourseSection[],
+  facts: ModuleFacts,
+  phase: TestPhase,
+  testLength: number,
+  { landed = false, firstSitting = true }: { landed?: boolean; firstSitting?: boolean } = {},
+): TestView {
+  const number = modules.findIndex(x => x.id === m.id) + 1
+  const key = phase
+  const progress = moduleProgress(outline, facts)
+  const counted = flat(outline).filter(i => i.counts)
+  const ticks = railTicks(outline, facts, progress.done > 0).map((t, i): PlayerTick => (
+    { ...t, land: landed && counted[i]?.key === key && t.state === 'done' }
+  ))
+  const left = phase === 'post'
+    ? counted.filter(i => i.key !== 'post' && itemState(i, facts) !== 'done').length
+    : 0
+
+  const modulePage = `/m/${m.id}`
+  const firstLesson = nextItem(outline, 'pre')
+  const after = phase === 'pre' && firstSitting && firstLesson
+    ? { label: 'Start the first lesson', to: firstLesson.route }
+    : { label: 'Back to the module', to: modulePage }
+
+  return {
+    name: `Module ${number} ${phase}-test`,
+    meta: `Test ${DOT} ${plural(testLength, 'question')}`,
+    locked: phase === 'post' && !facts.preTaken,
+    left,
+    total: progress.total,
+    ticks,
+    words: `${progress.done} of ${progress.total} items done`,
+    after,
+  }
+}
