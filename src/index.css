@@ -949,6 +949,9 @@ body.dialog-open { overflow: hidden; }
   .lab-frame-head { padding-left: 20px; }
   .lab-frame-body { padding: 20px; }
 }
+.lab-page { max-width: calc(1040px + 2 * var(--gutter)); padding-top: 12px; }
+@media (min-width: 768px) { .lab-page { padding-top: 24px; } }
+.lab-page-title { margin: 4px 0 4px; font-size: var(--text-xl); line-height: var(--text-xl-lh); font-weight: 650; letter-spacing: -0.015em; text-wrap: balance; color: var(--ink); }
 .lab-frame.is-fullscreen {
   position: fixed; inset: 0; z-index: 50; margin: 0; border: 0; border-radius: 0; box-shadow: none;
   display: flex; flex-direction: column;

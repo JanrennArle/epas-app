@@ -40,8 +40,8 @@ export const routes: RouteObject[] = [
   { path: '/progress', element: <Shell><LegacyPage><Progress /></LegacyPage></Shell> },
   { path: '/teacher', element: <Shell><LegacyPage><Teacher /></LegacyPage></Shell> },
   { path: '/tasks/:taskId', element: <Shell><TaskSheetPage /></Shell> },
-  { path: '/labs', element: <Shell><LegacyPage><LabsGallery /></LegacyPage></Shell> },
-  { path: '/labs/:labId', element: <Shell><LegacyPage><LabFullScreen /></LegacyPage></Shell> },
+  { path: '/labs', element: <Shell><LabsGallery /></Shell> },
+  { path: '/labs/:labId', element: <Shell><LabFullScreen /></Shell> },
   { path: '*', element: <Shell><LegacyPage><NotBuiltYet /></LegacyPage></Shell> },
 ]
 

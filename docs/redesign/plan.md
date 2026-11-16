@@ -393,7 +393,7 @@ Check the export from that run against `tests/export.test.ts`'s expectations.
 
 ## Phase 5: the remaining screens
 
-### [ ] 5.1 Labs gallery and lab full screen · Sonnet
+### [x] 5.1 Labs gallery and lab full screen · Sonnet
 Read `screens/labs-gallery.md`, `mockups/labs.html`. Files: `src/routes/Labs.tsx` (find),
 `src/content/labs.ts` (find, read only). Tests: `tests/registry.test.tsx` (find) unchanged. Browser: as
 the spec.
@@ -2015,3 +2015,30 @@ unreviewed banner that 2.1 removed). No code.
   made solid. Also owed: a full "Test the parts" run inside the player on a phone, and full screen on a phone with a notch.
 - 4.7 checks: `npm test` 1280 of 1280 (1270 plus 10), `npx tsc -b` clean, `npm run verify:offline` passed (22 files, 9 fonts),
   `tests/content-freeze.test.ts` untouched and passing. No em or en dash in any new user-visible string.
+- 2026-11-17, task 5.1 (Sonnet 5.5): Labs gallery and lab full screen. `src/routes/Labs.tsx` rewritten (gallery: `.page.split`,
+  statement and filter chips in the aside, one `.index-block` per kind; full screen: back link "Labs", `h1` with the lab's
+  title, `LabFrame` at 1040px, `moduleId="labs"`, frame and sim keyed by lab id). Both routes lost their `LegacyPage`
+  wrapper in `src/App.tsx`. New pure helper `src/lib/labsGallery.ts` (`kindOfLab`, `groupLabs`, `moduleNumbersFor`,
+  `moduleLine`) with `tests/labs-gallery.test.ts` and `tests/labs-route.test.tsx` (chip filter, no done or score text,
+  `moduleId: 'labs'` and the card's config reach the sim, unknown lab). Three CSS lines (`.lab-page`, `.lab-page-title`).
+  `src/content/labs.ts` and `tests/registry.test.tsx` untouched; full suite 1293 passing, `tsc -b` clean.
+- 5.1, decisions: (1) **The meta line is derived, not authored:** the spec asks for "the module" but the registry carries
+  none, so `moduleNumbersFor` scans `MODULES` (through `outcomeItems`, so it survives 6.10) for lab items with the same
+  `simId` and, for a shell, the same `activity` or `scenario`. The 3D workbench and PCB layout are embedded by no lesson,
+  so they read "Extra practice" (the mockup's "Modules 3, 4 and 9" for the workbench is a stand-in). The module number is
+  not an answer. Spec line "no string not in the registry" is therefore met except for these module lines, the `h1`,
+  intro and chip labels. (2) Chip labels and index headings come from `groupLabs`, so a kind that empties loses its chip.
+  (3) The lab page's frame head shows `labName(simId)` ("Multimeter lab" etc.), the h1 the card title. (4) The unknown-lab
+  card is a plain `.page` with "Not found", "There is no lab by that name." and a "Labs" back link; 5.5 owns the shared
+  not-found card and may replace it. (5) The old `.rack`/`.rack--labs` CSS is now unused by `Labs.tsx`; left for 7.1
+  because `tests/tokens.test.ts` pins parts of it.
+- 5.1, mutation checks (each failed its test, restored): exercise match ignored (needed a stronger test, now compares
+  another scenario's modules), empty groups kept, `moduleId` 'm1', chip filter ignored, troubleshoot sorted as a lab.
+- 5.1, browser check (epas-dev, JS reads plus screenshots; storage cleared, consent declined). **390:** gallery 19 cards in
+  Labs 4, Fault finding 8, Activities 7, chips All pressed, no sideways scroll; frame edge to edge on all nine labs
+  opened (multimeter, workbench, PCB, psu, fault-fan, lighting-parts, flat-iron-parts, tv-boards, control-board,
+  audio-signal), canvas present for the two WebGL labs, psu and Service Mode still dark; unknown lab shows the not-found
+  card. Multimeter full screen by real click: same frame and canvas, fixed 0,0 390x844, dialog, Escape returns, canvas
+  unchanged. **1280:** aside sticky at x 64 (443 wide), list at x 580; Fault finding chip leaves only that index (8);
+  frame 1040 wide for every lab, h1 above it. Not done: finishing a run to read the stored `SimRecord` (covered by the
+  unit test on props, and the sims are unchanged), and comparing each body pixel by pixel against the Phase 0 baseline.
