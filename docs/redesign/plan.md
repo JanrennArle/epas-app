@@ -1507,3 +1507,8 @@ unreviewed banner that 2.1 removed). No code.
 - 3.5 checks: `npm test` 1146 of 1146 (1148 minus the 9 board tests, plus 2 moved tools tests, 1 complete-module
   test and 4 tick-agreement tests), `npx tsc -b` clean, `npm run verify:offline` passed (22 files, 9 fonts),
   `tests/content-freeze.test.ts` untouched and passing, the gate test (`tests/shell.test.tsx`) passing.
+- 2026-11-16, Phase 3 coordinator (Opus 5.5), after 3.5: re-ran `npm test` (1146 of 1146) and `npx tsc -b`
+  (clean) on `05f972a`. **Decision:** the lesson titles 3.5 found hinting at bank keys are written into the
+  Phase 6 table's "Watch for" cells for 6.2, 6.4 and 6.9, so the writing tasks see them without reading
+  this far. **Owed to the teacher, still:** the translucent-bar scroll check on the oldest Android phone the
+  class uses (1.3, 3.5 could not do it; 4.7 repeats it for the player bars).
