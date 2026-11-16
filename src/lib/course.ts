@@ -372,3 +372,138 @@ export function continueTarget(
   if (current) return pick(current, 'in-progress')
   return pick(rows.find(r => !r.p.complete) ?? first, 'next-module')
 }
+
+/** The student's own wording for a count, so Home says "1 item" and "2 items". */
+function items(n: number): string {
+  return `${n} item${n === 1 ? '' : 's'}`
+}
+
+export interface HomeNext {
+  title: string
+  /** "Next • Reading • 7 min". */
+  meta: string
+  to: string
+}
+
+export interface HomeLead {
+  moduleId: string
+  /** 1-based position in the course. */
+  number: number
+  title: string
+  week: string
+  progress: ModuleProgress
+  ticks: ScaleTick[]
+  /** "7 of 11 items done • about 27 min left", or "Not started • ...", or "All 9 modules complete". */
+  words: string
+  /** Null when the course is complete. */
+  next: HomeNext | null
+  action: { label: string; to: string }
+}
+
+export type HomeRowState = 'not-started' | 'in-progress' | 'complete'
+
+export interface HomeRow {
+  moduleId: string
+  number: number
+  title: string
+  to: string
+  state: HomeRowState
+  /** "Week 1 • 7 of 11 items done", "Week 2 • 16 items • Not started" or "Week 3 • Complete". */
+  meta: string
+  progress: ModuleProgress
+  ticks: ScaleTick[]
+}
+
+export interface HomeView {
+  state: ContinueState
+  heading: string
+  lead: HomeLead
+  rows: HomeRow[]
+  /** Modules with at least one counted item done, complete ones included. */
+  started: number
+}
+
+const HEADINGS: Record<ContinueState, string> = {
+  'first-run': 'Start your course',
+  'in-progress': 'Pick up where you left off',
+  'next-module': 'Pick up where you left off',
+  complete: 'Course complete',
+}
+
+/** A module that has not been started shows no blue tick: nothing in it is next yet. */
+function railTicks(outline: CourseSection[], facts: ModuleFacts, started: boolean): ScaleTick[] {
+  const ticks = scaleTicks(outline, facts)
+  return started ? ticks : ticks.map(t => (t.state === 'current' ? { ...t, state: 'todo' as const } : t))
+}
+
+/**
+ * Everything Home draws, decided here so it is held by tests (screens/home.md).
+ * Every string names the subject: item titles and kinds, counts, minutes, never an
+ * answer. `surveyAnswered` picks the last button when the course is complete.
+ */
+export function homeView(
+  all: { module: Module; outline: CourseSection[]; facts: ModuleFacts }[],
+  surveyAnswered: boolean,
+): HomeView | null {
+  const target = continueTarget(all)
+  const rows: HomeRow[] = all.map(({ module, outline, facts }, i) => {
+    const progress = moduleProgress(outline, facts)
+    const started = progress.done > 0
+    const state: HomeRowState = progress.complete ? 'complete' : started ? 'in-progress' : 'not-started'
+    const detail = state === 'complete'
+      ? 'Complete'
+      : state === 'in-progress'
+        ? `${progress.done} of ${progress.total} items done`
+        : `${items(progress.total)} ${DOT} Not started`
+    return {
+      moduleId: module.id,
+      number: i + 1,
+      title: module.title,
+      to: `/m/${module.id}`,
+      state,
+      meta: `${module.week} ${DOT} ${detail}`,
+      progress,
+      ticks: railTicks(outline, facts, started),
+    }
+  })
+  const at = all.findIndex(a => a.module.id === target.moduleId)
+  const leadSource = all[at]
+  const leadRow = rows[at]
+  if (!leadSource || !leadRow) return null
+
+  const { progress } = leadRow
+  const item = target.item
+  let words: string
+  if (target.state === 'complete') words = `All ${all.length} modules complete`
+  else if (progress.done === 0) words = `Not started ${DOT} ${items(progress.total)}${progress.minutesLeft > 0 ? ` ${DOT} about ${progress.minutesLeft} min` : ''}`
+  else words = `${progress.done} of ${progress.total} items done${progress.minutesLeft > 0 ? ` ${DOT} about ${progress.minutesLeft} min left` : ''}`
+
+  let action: HomeLead['action']
+  if (target.state === 'complete') {
+    action = surveyAnswered ? { label: 'See your progress', to: '/progress' } : { label: 'Evaluate the app', to: '/evaluate' }
+  } else {
+    const to = item?.route ?? leadRow.to
+    // "Start" for a module nothing has been done in; a pre-test still owed inside a module
+    // that has work recorded is named as what it is.
+    const label = target.state !== 'in-progress' ? 'Start' : item?.kind === 'pretest' ? 'Take the pre-test' : 'Continue'
+    action = { label, to }
+  }
+
+  return {
+    state: target.state,
+    heading: HEADINGS[target.state],
+    lead: {
+      moduleId: leadRow.moduleId,
+      number: leadRow.number,
+      title: leadSource.module.title,
+      week: leadSource.module.week,
+      progress,
+      ticks: railTicks(leadSource.outline, leadSource.facts, progress.done > 0),
+      words,
+      next: item ? { title: item.title, meta: `Next ${DOT} ${item.meta}`, to: item.route } : null,
+      action,
+    },
+    rows,
+    started: rows.filter(r => r.state !== 'not-started').length,
+  }
+}

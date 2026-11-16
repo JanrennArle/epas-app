@@ -1349,3 +1349,55 @@ unreviewed banner that 2.1 removed). No code.
   scrollbar). No console errors.
 - 3.2 checks: `npm test` 1089 of 1089 (1051 plus 38), `npx tsc -b` clean, `tests/content-freeze.test.ts`
   untouched and passing.
+- 2026-11-16, task 3.3 (Sonnet 5.5): `src/routes/Home.tsx` (new) is the route `/`, `<Shell><Home /></Shell>` with no
+  `LegacyPage` (`src/App.tsx`, two lines). CSS added to `src/index.css`: `.display`, `.sub`, `.page`, `.split*`, the
+  `.lead-*` rules, the foot of an index. `.index-*`, `.scale*` and `.card.lead` already existed. **Files beyond the
+  plan's list:** `src/lib/course.ts` gained `homeView(all, surveyAnswered)` (plus the `Home*` types), because the
+  plan says state the screen needs goes in the engine with a test: heading per state, the lead's words, the Next
+  box, the primary label and target, each row's meta and ticks, the "n started" count. `tests/home.test.ts` (22,
+  engine) and `tests/home.test.tsx` (11, the real route table). `moduleFacts` is the only reader, so every count
+  agrees with the player bar.
+- 3.3, decisions: (1) **"Not you?" is kept**, as a quiet line at the foot of the module index ("Working as
+  <code>. Not you?", then the confirm and "Clear and start a new participant"). `home.md` does not mention it, but
+  `ModuleMap.tsx` is where it lived and 3.5 deletes that file; losing it would let two students on a shared phone
+  share one participant record (the comment in the old file says why). Nothing else in the app calls `resetAll`.
+  If the design wants it elsewhere (Progress?) move it then; do not drop it. (2) **Lead card, not started:** the
+  words read "Not started • t items • about m min" and the lead's scale shows no blue tick, same as a not-started
+  row (`home.md`: "every tick short"). A module is started when one counted item is done (the pre-test counts), so
+  taking only the pre-test already shows a blue tick. (3) **"Take the pre-test"** only when the lead module is
+  `in-progress` and its next item is the pre-test (old progress, no pre-test); first run and between modules say
+  "Start". (4) **The Next box is a link to the same target as the button, with `tabIndex={-1}`** so a keyboard or
+  screen reader user meets one control, not two with the same name; the box is the mouse and touch target the spec
+  asks for. (5) The survey-answered test is copied from `Progress.tsx` (all items numeric and a string
+  `respondent`); a shared helper would be better, 7.1 can lift it. (6) Lead `h2` and `.sub` follow the mockup; the
+  primary button renders the inked kit `ButtonLink` and `ArrowRight` with class `fwd`, so the hover nudge works.
+  `ModuleMap.tsx`, `ToolBoard.tsx`, `board.ts` and the `.rack`, `.map-hero` CSS are now unimported but **not
+  deleted** (3.5 does it).
+- 3.3, mutation checks (each restored from byte copies, `diff` clean): in-progress pre-test label as "Continue" (2
+  tests failed), not-started modules keeping a blue tick (3), "n started" counting only in-progress (2), complete
+  state ignoring the survey (2), "Start" only on first run (2), minutes/words branch broken (3), the Evaluate/Progress
+  choice, a row scale given a `label` (4), the primary button made secondary (5), a not-started row linking
+  elsewhere (2). Two survived at first: the lead's started threshold (`done > 1`, survived because every test had 2
+  items done) and the lead aria-label number (`lead.number + 1`); a one-item-done test and a named-progressbar
+  assertion now kill both.
+- 3.3, browser check (epas-dev, light scheme; screenshots lag one navigation behind in the pane, so figures are JS
+  reads of the live DOM, and the images were taken after a pause). **390 x 844:** cleared storage, consent
+  ("Use the app without taking part") landed on Home: `h1` "Start your course", the sub line, the lead card for
+  Module 1 ("Not started • 10 items • about 55 min", Next box "Pre-test / Next • Test • 3 questions"), one primary
+  "Start" to `#/m/m1/test/pre`, nine rows, "0 of 9 started". `scrollWidth === clientWidth` (390). At the end of
+  the scroll the "Working as" foot bottom is at 714 and the tab bar top at 786, so the bar does not cover the last
+  row. Start opened the Module 1 pre-test (today's page: there is no intro state until 4.5, so "intro" is the
+  existing test page with its instructions and "Answer all 3 to submit"); answering the three and submitting
+  recorded 3 attempts. With the first reading marked in the store by hand (nothing in the UI marks a reading until
+  4.1): `h1` "Pick up where you left off", "2 of 10 items done • about 52 min left", `aria-valuenow` 2 of 10 with
+  2 long ticks and 1 blue, row 1 "Week 1 • 2 of 10 items done", "1 of 9 started", primary "Continue" to
+  `#/m/m1/lo/lo1/quiz`, and clicking it landed there. **1280 x 800:** two columns (443 and 621 px), `.split-aside`
+  `position: sticky`; scrolled 500 px the statement and lead card stayed (top 96, bottom 686 of 800) while the
+  rows scrolled away; tab bar hidden, top tabs with Learn current; `h1` 56px. With every module completed by hand:
+  "Course complete", "All 9 modules complete" with the green check, primary "Evaluate the app" to `#/evaluate`, no
+  Next box, "9 of 9 started", every scale `is-complete`. **Seen and fixed:** the row's check icon sat on its own
+  line (preflight makes `svg` a block); `.row-check` is now `inline-block`. No console errors seen (not read
+  separately). **Not seen:** the "Not you?" confirm in the browser (tests cover it), the between-modules state in
+  the browser (tests cover it), dark scheme (there is none), a real phone.
+- 3.3 checks: `npm test` 1122 of 1122 (1089 plus 33), `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched
+  and passing.

@@ -1,6 +1,6 @@
 import { createHashRouter, RouterProvider, type RouteObject } from 'react-router'
 import { LegacyPage, Shell } from './ui/Shell'
-import ModuleMap from './routes/ModuleMap'
+import Home from './routes/Home'
 import ModuleOverview from './routes/ModuleOverview'
 import Player, { OutcomeRedirect } from './routes/Player'
 import Consent from './routes/Consent'
@@ -29,7 +29,7 @@ function NotBuiltYet() {
  * without `Shell` fails the gate test.
  */
 export const routes: RouteObject[] = [
-  { path: '/', element: <Shell><LegacyPage><ModuleMap /></LegacyPage></Shell> },
+  { path: '/', element: <Shell><Home /></Shell> },
   { path: '/m/:moduleId', element: <Shell><LegacyPage><ModuleOverview /></LegacyPage></Shell> },
   { path: '/m/:moduleId/lo/:outcomeId', element: <Shell><LegacyPage><OutcomeRedirect /></LegacyPage></Shell> },
   { path: '/m/:moduleId/lo/:outcomeId/:itemId', element: <Shell><LegacyPage><Player /></LegacyPage></Shell> },

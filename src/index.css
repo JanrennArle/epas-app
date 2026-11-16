@@ -324,6 +324,47 @@ ul { list-style: disc; }
   .index-title { font-size: 1.3125rem; line-height: 1.75rem; }
 }
 
+/* ---------- index screens (Home, Module, Labs): a statement beside an index (7.6) ---------- */
+.display { font-family: var(--font-display); font-size: var(--text-display); line-height: var(--text-display-lh); font-weight: 700; letter-spacing: -0.03em; color: var(--ink); text-wrap: balance; }
+.sub { font-size: var(--text-md); line-height: var(--text-md-lh); color: var(--ink-2); max-width: 34ch; margin-top: 12px; }
+.page { max-width: calc(720px + 2 * var(--gutter)); margin: 0 auto; padding: 28px var(--gutter) 72px; }
+@media (min-width: 768px) { .page { padding-top: 56px; } }
+.split-aside > * + * { margin-top: 20px; }
+.split-aside > .lead { margin-top: 28px; }
+.split-main { margin-top: 48px; }
+@media (min-width: 1024px) {
+  .page { max-width: calc(1136px + 2 * var(--gutter)); padding-top: 72px; padding-bottom: 96px; }
+  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 72px; align-items: start; }
+  .split-aside { position: sticky; top: calc(var(--topbar-h) + 40px); }
+  .split-aside > * + * { margin-top: 24px; }
+  .split-aside > .lead { margin-top: 32px; }
+  .split-main { margin-top: 6px; }
+}
+
+/* the lead card: where you are, and the one next step */
+.lead h2 { font-size: var(--text-xl); line-height: var(--text-xl-lh); font-weight: 650; letter-spacing: -0.015em; text-wrap: balance; }
+.lead .meta { margin-top: 4px; }
+.lead .scale { margin-top: 22px; }
+.lead-words { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--ink-2); }
+.lead-check { color: var(--pass); flex: none; }
+.row-check { display: inline-block; color: var(--pass); flex: none; vertical-align: -3px; margin-right: 6px; }
+.lead-next { display: grid; gap: 18px; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+.lead-next:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.lead-nextlink { display: block; color: inherit; text-decoration: none; }
+.lead-title { display: block; font-size: var(--text-md); line-height: 1.4375rem; font-weight: 650; letter-spacing: -0.01em; color: var(--ink); }
+.lead-nextlink .meta { display: block; }
+.lead-next .btn { width: 100%; }
+@media (min-width: 560px) and (max-width: 1023.98px) {
+  .lead-next { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .lead-next .btn { width: auto; min-width: 148px; }
+}
+
+/* the foot of an index: who is working here, and the way to hand the device on */
+.index-foot .code-inline { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
+.index-foot .foot-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.index-foot p { color: var(--ink-2); }
+.linkbtn { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+
 /* ---------- labels, back links, nav (7.14) ---------- */
 .label, .t-xs {
   font-family: var(--font-sans); font-weight: 500; font-size: var(--text-xs);
