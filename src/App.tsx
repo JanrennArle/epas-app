@@ -37,7 +37,7 @@ export const routes: RouteObject[] = [
   { path: '/m/:moduleId/test/:phase', element: <Shell><Assessment /></Shell> },
   { path: '/consent', element: <Shell><LegacyPage><Consent /></LegacyPage></Shell> },
   { path: '/evaluate', element: <Shell><LegacyPage><Evaluate /></LegacyPage></Shell> },
-  { path: '/progress', element: <Shell><LegacyPage><Progress /></LegacyPage></Shell> },
+  { path: '/progress', element: <Shell><Progress /></Shell> },
   { path: '/teacher', element: <Shell><LegacyPage><Teacher /></LegacyPage></Shell> },
   { path: '/tasks/:taskId', element: <Shell><TaskSheetPage /></Shell> },
   { path: '/labs', element: <Shell><LabsGallery /></Shell> },

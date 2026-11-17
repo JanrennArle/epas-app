@@ -398,7 +398,7 @@ Read `screens/labs-gallery.md`, `mockups/labs.html`. Files: `src/routes/Labs.tsx
 `src/content/labs.ts` (find, read only). Tests: `tests/registry.test.tsx` (find) unchanged. Browser: as
 the spec.
 
-### [ ] 5.2 Progress · Opus
+### [x] 5.2 Progress · Opus
 Read `screens/progress.md`. Files: `src/routes/Progress.tsx` (find). Tests: `tests/export.test.ts` and
 `tests/merge.test.ts` (find) unchanged. Browser: as the spec, including the byte comparison.
 
@@ -2042,3 +2042,51 @@ unreviewed banner that 2.1 removed). No code.
   unchanged. **1280:** aside sticky at x 64 (443 wide), list at x 580; Fault finding chip leaves only that index (8);
   frame 1040 wide for every lab, h1 above it. Not done: finishing a run to read the stored `SimRecord` (covered by the
   unit test on props, and the sims are unchanged), and comparing each body pixel by pixel against the Phase 0 baseline.
+- 2026-11-17, task 5.2 (Opus 5.5): Progress. `src/routes/Progress.tsx` rewritten to `screens/progress.md` as a `.page
+  split` (aside: `h1` "Your progress" and the "You" card with the code in Geist Mono, the name if any, and the consent
+  answer; main: the Modules index, "Your data file", the Evaluate card, the quiet "Teacher" link). The `/progress` route
+  no longer has `LegacyPage`. New engine `src/lib/progress.ts`: `progressView` (row words, test states, gain line,
+  ticks), `consentWords`, `surveyStatus`, and **the export glue the screen used to hold inline: `dataFile(state, at)`
+  and `spreadsheetFile(state, at)`**. `src/lib/course.ts` only gained `export` on `railTicks` (so a not-started row
+  has no blue tick, as on Home). CSS: one `Progress` block in `src/index.css` (`.progress-*`, `.quiet-link`).
+- 5.2, **the 0.4 snapshot hole is closed for Progress**: `tests/fixtures/characterise/export-store.ts` now calls
+  `dataFile` and `spreadsheetFile` for the student bundle and CSV, so a change to what the screen saves fails
+  `tests/export-snapshot.test.ts` (mutation-checked: `filesFromStudent: 2` and an altered bundle each failed it). The
+  class table there is still a copy of `forExport` in `Teacher.tsx`: **5.4 must move that into an engine the fixture
+  imports, the same way.** `downloadJson`/`downloadCsv` (indentation, BOM) are unchanged.
+- 5.2, decisions: (1) row words: "Not started • t items" (Home's wording; satisfies the spec's "Not started" state),
+  "d of t items done", or "Complete" with the green check; second line "Pre-test Done • Post-test Not taken"; third
+  line "Competencies gained g of m" only when m > 0, computed exactly as the old table (`competencyGains`, `ordered`
+  and both sides measured). The old "Lessons done" column is replaced by the items count. Rows are links to the module
+  page, as the old titles were. (2) Consent words: "Taking part in the study", "Not taking part in the study", and for
+  a legacy record with no `research` field "No answer recorded on taking part in the study". (3) The declined note
+  and the survey-count note from the old screen are kept word for word inside "Your data file". (4) The Evaluate card
+  always says what the survey is ("20 statements on how well the app works for you, each answered from strongly
+  disagree to strongly agree.") and adds "Answered" with a check when complete; its button stays secondary, so the
+  save is the screen's one primary. (5) **No reset control was added**: Progress had none; "Not you?" stays on Home's
+  foot (3.3). (6) The spec's itemsDone assertion already existed in `tests/export.test.ts` (2.3); not duplicated.
+- 5.2, tests: `tests/progress.test.ts` (16, engine) and `tests/progress-screen.test.tsx` (12, the real route table,
+  `src/ui/download` mocked to capture both saves). Red first: the engine file failed to resolve; 8 of 12 screen tests
+  failed against the old screen. Mutation checks (19, each restored by the runner and checked): glue `filesFromStudent`
+  2, bundle without the time, bundle of altered state, file name changed, screen saving raw state, CSV missing the
+  header, `ordered` dropped from the gain filter, pre/post facts swapped, legacy consent read as declined, survey
+  complete without a respondent, blue tick on unstarted rows, "Complete" never shown, Evaluate button primary, Teacher
+  link removed, declined-note condition flipped, "Answered" always shown, page order broken, tests line removed. All
+  killed. `tests/export.test.ts`, `tests/merge.test.ts`, `tests/content-freeze.test.ts` unchanged and passing.
+- 5.2, **byte comparison** (epas-dev; `URL.createObjectURL` and the anchor click intercepted in the page, the clock
+  pinned to `2026-11-14T08:00:00.000Z` for the two clicks, real buttons pressed): (a) the fixture `AGREED` store put in
+  `epas.v1`: the saved `epas-EPAS-FIX2A3.json` (4996 bytes) and `epas-EPAS-FIX2A3.csv` (2044 bytes, starting EF BB BF)
+  are byte-identical to master's output in `tests/fixtures/characterise/export.json` (written on master at `aef242c`).
+  (b) The same store with `itemsDone` on m1 and an `itemsDone`-only m5 entry: still byte-identical to master's, and the
+  JSON never says `itemsDone`. (c) The `DECLINED` store: both files byte-identical to the old screen's glue
+  (`toBundle(state)` and the header plus `csvRow(..., filesFromStudent: 1)`) run in the page from `src/lib/export.ts`.
+- 5.2, browser check (epas-dev, light scheme; screenshots come back cropped, so figures are JS reads). **1280:** h1 56px,
+  aside sticky at x 64 (443 wide), card under it; Modules at x 580 (621 wide), 9 rows; m1 row "3 of 10 items done",
+  "Pre-test Done • Post-test Done", "Competencies gained 1 of 3" (the old table's figure for that store); one primary
+  (`rgb(29,28,26)`) "Save my results for my teacher" 44px, secondary beside it; Evaluate card then Teacher link (52 x
+  44, `--ink-3`). No dash in `main`. **390:** `scrollWidth` 390, nothing past the right edge; order h1, card, Modules,
+  data file, Evaluate, Teacher; both save buttons full width 44px; the Teacher link ends above the 58px tab bar. Fresh
+  declined store with the survey answered: every row "Not started • t items", "0 of 9 started", no blue tick, card "Not
+  taking part in the study", Evaluate card shows "Answered", the survey-count note gone. Keyboard: Tab from "Open the
+  survey" reaches Teacher with a 2.4px blue focus ring; Enter goes to `#/teacher` with Progress the current tab.
+- 5.2 checks: `npm test` 1321 of 1321, `npx tsc -b` clean.

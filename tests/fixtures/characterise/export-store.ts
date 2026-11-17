@@ -1,11 +1,15 @@
 import type { Attempt, StoreV1 } from '../../../src/lib/store'
 import type { LoadedFile } from '../../../src/lib/merge'
 import { groupByStudent, includedStudents, markingList } from '../../../src/lib/merge'
-import { classTable, codebookRows, csvHeader, csvRow, parseBundle, rubricRows, toBundle, toCsv } from '../../../src/lib/export'
+import { classTable, codebookRows, parseBundle, rubricRows, toBundle, toCsv } from '../../../src/lib/export'
+import { dataFile, spreadsheetFile } from '../../../src/lib/progress'
 
 /**
  * Fixed stores for `tests/export-snapshot.test.ts` (task 0.2), and the export
  * pipeline run over them exactly as the Progress and Teacher screens run it.
+ * Progress's glue is called, not copied (`dataFile` and `spreadsheetFile` in
+ * src/lib/progress.ts, task 5.2); the class table below is still a copy of
+ * `forExport` in Teacher.tsx until task 5.4 moves it.
  * Not a test file: it holds no `it`, so importing it runs nothing.
  *
  * The stores are written to reach every branch of the row that matters to
@@ -127,9 +131,12 @@ export function buildExportSnapshot(): ExportSnapshot {
     from: { inStudy: 'yes', exportedAt: g.newest.exportedAt, filesFromStudent: g.files.length },
   })))
 
+  // The student's two files come from the Progress screen's own code (task 5.2), so a
+  // change to what that screen saves fails the snapshot. `downloadJson` and
+  // `downloadCsv` (src/ui/download.ts) add the indentation and the byte order mark.
   return {
-    bundle: JSON.stringify(toBundle(AGREED, EXPORTED_AT), null, 2),
-    studentCsv: toCsv([csvHeader(), csvRow(AGREED, { exportedAt: EXPORTED_AT, filesFromStudent: 1 })]),
+    bundle: JSON.stringify(dataFile(AGREED, EXPORTED_AT).bundle, null, 2),
+    studentCsv: toCsv(spreadsheetFile(AGREED, EXPORTED_AT).rows),
     classCsv: toCsv(table.rows),
     unreadable: table.unreadable,
     codebookCsv: toCsv(codebookRows()),

@@ -439,7 +439,7 @@ const HEADINGS: Record<ContinueState, string> = {
 }
 
 /** A module that has not been started shows no blue tick: nothing in it is next yet. */
-function railTicks(outline: CourseSection[], facts: ModuleFacts, started: boolean): ScaleTick[] {
+export function railTicks(outline: CourseSection[], facts: ModuleFacts, started: boolean): ScaleTick[] {
   const ticks = scaleTicks(outline, facts)
   return started ? ticks : ticks.map(t => (t.state === 'current' ? { ...t, state: 'todo' as const } : t))
 }

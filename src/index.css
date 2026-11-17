@@ -365,6 +365,26 @@ ul { list-style: disc; }
 .index-foot p { color: var(--ink-2); }
 .linkbtn { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 
+/* ---------- Progress (screens/progress.md): the same cards, index, buttons; no new look ---------- */
+.progress .split-aside > .card { margin-top: 24px; }
+.progress-code { font-size: var(--text-lg); line-height: var(--text-lg-lh); }
+.progress-code .code-inline { font-family: var(--font-mono); font-weight: 600; color: var(--ink); letter-spacing: 0.02em; }
+.progress .card .meta { margin-top: 4px; }
+.progress-body { padding-top: 16px; color: var(--ink-2); max-width: 62ch; }
+.progress-body > p + p { margin-top: 12px; }
+.progress-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.progress-evaluate { margin-top: 44px; }
+.progress-evaluate h2 { font-size: var(--text-xl); line-height: var(--text-xl-lh); font-weight: 650; letter-spacing: -0.015em; }
+.progress-evaluate .progress-what { margin-top: 6px; color: var(--ink-2); }
+.progress-evaluate .btn { margin-top: 18px; }
+.progress-foot { margin-top: 28px; font-size: var(--text-sm); line-height: var(--text-sm-lh); }
+.quiet-link {
+  display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-3);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em;
+}
+@media (hover: hover) and (pointer: fine) { .quiet-link:hover { color: var(--ink); } }
+@media (max-width: 559.98px) { .progress-actions .btn { width: 100%; } }
+
 /* ---------- item rows (7.3, 7.6): the module page's rows and the player's side outline ---------- */
 .module-head .meta { margin-top: 8px; }
 .module-head .scale { margin-top: 24px; }
