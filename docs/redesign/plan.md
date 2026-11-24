@@ -451,7 +451,7 @@ For every safety read:
 | [x] 6.1 write, [x] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
 | [x] 6.2 write, [x] 6.2s read | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
 | [x] 6.3, [x] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
-| [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
+| [x] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [ ] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [ ] 6.6, [ ] 6.6s | M6 | 2 | activity | |
 | [ ] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
@@ -2567,3 +2567,130 @@ unreviewed banner that 2.1 removed). No code.
   `0605b26`. **Decision:** 6.11 now owns the fan scenario's `tp-plug` fix, narrowly, as 6.3s recommended
   (a student reading a near-zero ohm reading across a plug's pins as "healthy" is the unsafe lesson; the
   score path is kept unchanged). Reported to the teacher.
+- 2026-11-25, task 6.4 write (Opus 5.5): Module 4 is in the new shape, commit `e26f4a2`. Outline: lo1 "Heating
+  appliances and their parts" (r1 "The parts of a heating appliance", r2 "Measuring a heating element", lab1
+  "Labelling lab: find the parts of a flat iron", `hotspot` `flat-iron-parts`, 5 min); lo2 "Finding the fault in a
+  heating appliance" (r1 "Testing a flat iron, one part at a time", r2 "What the readings on an iron mean", lab1
+  "Fault-finding lab: find the fault in an iron", `troubleshoot` `flat-iron`, 10 min); lo3 "Rechargeable lamps and
+  their parts" (r1 "The blocks inside a rechargeable lamp", r2 "Handling and judging a lithium cell", lab1 "Matching
+  lab: the parts of a rechargeable lamp", `match` `lighting-parts`, 5 min); lo4 "Servicing a rechargeable lamp" (r1
+  "Testing a lamp that will not charge", r2 "LEDs, switch and wiring", lab1 "Fault-finding lab: find the fault in a
+  lamp", `troubleshoot` `lamp`, 10 min); lo5 "How a CCTV system works" (r1 "The parts of a CCTV system", r2 "Coverage
+  and retention"; no lab). Prose words 371, 295, 329, 362, 200, 449, 448, 447, 196, 295; minutes 5, 4, 5, 5, 3, 5, 6,
+  7, 3, 3. Every lab moved to the end of its own outcome (the freeze sorts labs within an outcome). Old ids `l1` and
+  `l1-lab1` are gone from m4; no test resolved an m4 item key (`shell.test.tsx`, `store-items.test.ts` and
+  `updates.test.ts` use plain strings), so no test file changed.
+- 6.4, **lo1's title (3.5's question): renamed.** "How a heating appliance protects itself" points at the protective
+  device, and `b-m4-c2-a`'s key is the only option about one ("whether the thermal cutout has operated"). Weak, but a
+  rename costs nothing, so no surface in m4 now says "protects". The section is "Heating appliances and their parts".
+- 6.4, **the live measurement (the row's "watch for", CLAUDE.md's "close the unit before you charge it").** lo4 r1
+  teaches it and permits it as a positive list: the two readings with the case open and the adaptor in the wall
+  (jack pads while the lamp plug is wiggled, `m4-lo4-q1` and `-q3`; the charging circuit output at the cell
+  terminals on charge, `-q3`) are allowed only when the lamp charges from a separate adaptor labelled low voltage DC,
+  the adaptor's case, cord and plug are whole, and the teacher is present; hands touch only probe grips, the adaptor
+  and its lamp plug's body; only the probe tips and one insulated clip lead touch the inside, at two places (jack
+  pads, cell terminals); the clip goes on and the probes move only with the adaptor out of the wall; the adaptor is
+  pulled as soon as each reading is written; never leave an open lamp on charge. **The list can be empty** (a lamp
+  with its charger inside, or no teacher): the note says leave out steps 3 to 5, test unplugged only and judge the
+  charging with the case closed in step 9, so the procedure still completes. **New hazard named:** a lamp that plugs
+  straight into the wall has a mains charging board: never plugged in open, opened only with the teacher, and each
+  capacitor on that board marked 100 volts or more measured and discharged to close to zero (the low side capacitors
+  sit across the cell and would read its voltage, so "100 volts or more" picks out the mains side). Task 4 agrees:
+  its step 5 allows one reading on charge with the teacher present, and its "Battery handling" rubric grades "the
+  unit is closed before it is left on charge", which the lesson says too. **For 6.4s:** the lesson takes two
+  open-case readings where Task 4 takes one; both are inside Task 4's "with your teacher present" rule and no rubric
+  line grades against it.
+- 6.4, **for the 6.4s safety read, every old safety sentence and power transition.** Old lo1 safety ("A heating
+  appliance stays dangerously hot ... Unplug it, let it cool to the touch, and only then open it."): word for word in
+  lo1 r2's safety block. Old lo1 note: "Measure an element cold, with the appliance unplugged." and "If you measure a
+  few ohms, ... wrong pair of terminals." word for word in lo1 r2's text; its middle sentence (1000 W, about 48
+  ohms) is **gone on purpose**: it is `m4-lo1-q3`'s case (rule 10), so r2 teaches the voltage squared over watts
+  method with a 600 W rice cooker (81 ohms) and `q3` is worked from it. Old lo2 safety (never bridge a thermal fuse,
+  face down on a board): word for word in lo2 r1; a stronger version (also the thermal cutout, "not even for a
+  moment") is in lo1 r1. Old lo2 six steps: all in lo2 r1's nine (unplug and cool = 2, cord flexed = 3, thermostat at
+  maximum = 4, thermal fuse near the element terminals = 5, element = 6, replace = 7, cycle at least twice = 9), so
+  `m4-lo2-q3` reads off them. Old lo2 note (flexing): word for word in lo2 r1. Old lo3 safety (lithium cell, all six
+  sentences): word for word in lo3 r2. Old lo3 note (capacity under load): word for word in lo3 r2. Old lo4 six steps:
+  step 1 "Unplug the charger and switch the lamp off before opening the case" is lo4 r1 step 2, stronger (adaptor
+  pulled from the wall and from the lamp, plug in sight, cell inspected first); adaptor on its own = 3; jack wiggled =
+  4; charging output on charge = 5; "Unplug the charger and measure the cell, then ... with the lamp switched on" = the
+  pull in 5 and step 6; "Reassemble, charge fully, run until it cuts off" = 9. Old lo4 note (the last step): word for
+  word in lo4 r2. Old lo5 note: word for word in lo5 r2. Old lo5 had no safety.
+- 6.4, **added (the house patterns):** heating: the plug kept in sight; while an iron is plugged in it stands on its
+  heel on a heat-proof surface and only its handle, dial and plug are touched (positive list); never a probe on a
+  plugged-in iron (the flat-iron lab's own line); plug in to see the fault only when cord, plug and case are whole
+  (m1/m3 list); a stop condition on both powered steps (sparks, smoke, hot smell, and in step 9 "the lamp has not
+  gone out after five minutes"); a steam iron's tank emptied before opening; a circuit board (some rice cookers and
+  steam irons) gets the capacitor positive list and measure, discharge, measure again to close to zero; **the
+  insulation check** before the plug goes back in (lo2 r1 step 8: dial at maximum, each supply pin to the sole plate
+  and every bare metal part OL on the highest resistance range; an earth pin under an ohm to the sole plate only if
+  there is one), in the table, the example and the summary; a failed repair turns the dial off, pulls the plug and
+  goes back to step 2 (open, discharge) because a run can charge a board again. Lamp: cell inspected for swelling,
+  heat, leakage or hissing before any test; a lit lamp pointed away from faces; the cell disconnected at its
+  connector (never cut or unsoldered, the teacher lifts a soldered tag) and kept where it cannot short before any
+  continuity, resistance or diode test (Task 4 steps 6 and 7, lo4 r2 safety and steps); metal touches a cell only as
+  a probe tip or a meter clip on its own terminals; a discarded cell goes to the teacher; a new cell comes with tags,
+  never soldered on its body; charge only with the case closed, with a stop condition (sparks, smoke, hot smell,
+  swelling, hissing, more than slightly warm) and a return to step 2 if the fault remains. CCTV: the camera side is
+  low voltage but its supply is mains (open only unplugged, workshop, teacher), and never on a ladder alone (Task 5's
+  lines). A3's workshop line is in every reading that opens a mains appliance.
+- 6.4, **power trace.** lo1 r2: 1 isolates; 2 to 5 "With the plug still pulled"/"Still unplugged"; 6 closes the cover
+  and sends the plug-in to lo2's checks. lo2 r1: 1 plugged in, cover closed, on its heel; 2 isolates, cools, opens;
+  3 to 7 "Still unplugged"; 8 closes, still unplugged, insulation check; 9 dial off, only then plugged in; failing,
+  isolates and back to 2. The note says plugged in only in 1 and 9. lo2 r2 example: given ends isolated; every step
+  unplugged; the result closes, checks pins, sets the dial off, then plugs in. lo3 r2 example: case open, adaptor out
+  of the wall and the lamp. lo4 r1: 1 adaptor in, case closed; 2 adaptor out of the wall and the lamp, opened; 3
+  adaptor in the wall on its own, away from the lamp, then out; 4 out, set up, in (teacher), read, out; 5 out, set up,
+  in, read, out at once; 6 to 8 disconnected; 9 closed, only then in; failing, out and back to 2. lo4 r2 steps: all
+  with the adaptor out of the wall and the lamp; the cell reconnected only before closing. lo4 r2 example follows lo4
+  r1 exactly (each live reading set up with the adaptor out, the teacher present, pulled after).
+- 6.4, **hand checks.** Rule 8: every name, title, `learn` line and brief read by meaning against the 12 m4 formative
+  items and the 10 bank items. The guard caught two of mine ("Testing a lamp from the adaptor to the cell" and a
+  learn line, both "the cell" = `m4-lo3-q1`'s key); both reworded. Learn lines I rewrote by meaning before the guard
+  ran: one hinting the flexing true/false, one listing the four parts in the order item's order, one echoing
+  `b-m4-c2-a`'s question ("what to check before fitting a new part"), one paraphrasing `b-m4-c4-b`'s stem, one hinting
+  that some CCTV complaints are not faults (`m4-lo5-q2`). **For 6.4s to judge:** lo4 r2 learn "Decide when a repaired
+  lamp can go back to its owner" against `m4-lo4-q2` (names the subject, as m3's did); lo2 r1 step 9's stop condition
+  "the lamp has not gone out after five minutes" sits near `b-m4-c2-b`'s case (an iron that never switches off) but
+  names no cause; lo3 r2's safety keeps the old sentence "Isolate it, never charge it, and never refit it", which is
+  `b-m4-c3-b`'s key in other words, because rule 5 forbids dropping a safety statement (the guard's verbatim check
+  passes); lo3 r1 "A lamp that runs briefly has a storage problem" (old text) teaches what `b-m4-c3-a`, `m4-lo3-q1`
+  and the lamp lab key; lo4 r2 teaches series strings as "one path, through every LED in turn" without saying what
+  one open LED does (`b-m4-c4-a`), and lo3 r1 teaches why an LED needs a resistor or driver (`b-m4-c4-b`) in other
+  words; lo2 r2's thermal fuse text ("before you fit a new one, look for the reason") teaches the idea `b-m4-c2-a`
+  keys, on a fuse rather than its open element. All are the competency, not the case, by my reading. Rule 9: the
+  bank has no numbers; no stem or keyed option appears (guard). Rule 10 and the labs: examples are a 600 W rice
+  cooker measuring 79 ohms (q3 is 1000 W and 48 ohms), a 1200 W iron with burnt thermostat contacts (q1 and the lab
+  are an open element), a dim flickering lamp with a good cell at 4.15 and 4.06 V (q1, the bank and the lamp lab are a
+  worn cell; the lab's own numbers 4.1 and 4.0 were avoided), a 6 V adaptor lamp with a failed charging circuit (q1 is
+  the jack at 5.0 V), and a four camera, 1 TB retention sum (q2 is a missing week). Rule 11: all 15 m4 items answered
+  from the new text; no rationale contradicted (`m4-lo3-q3`'s "indicator is driven by the charging circuit" is not
+  stated, but nothing says otherwise).
+- 6.4, **decisions.** (1) No diagram: the iron's part positions are what the hotspot lab draws, and the lamp's two
+  probe points are named in words. (2) lo5 is two short readings (196 and 295 words) rather than one of 490, because
+  parts and retention are two ideas and 490 is past the 450 split. (3) lo4 r2 holds the cell-disconnected tests (Task
+  4 steps 6 to 9), the readings table and the old "last step" note; lo4 r1 step 7 points to it by title. (4) The
+  hotspot and match briefs say how each judges (first tap counts; share matched) and name no part.
+- 6.4, **found, not mine to fix:** the flat-iron scenario's `tp-cord` ("Continuity across the plug pins with the dial
+  turned up", healthy "1.1 ohm, meter beeps", `src/content/scenarios/flat-iron.ts`) has the same defect as the fan's
+  `tp-plug` that 6.11 now owns: across the pins with the dial up a healthy iron reads its element (tens of ohms), and
+  near zero across a plug's pins means a short. The lesson teaches the per-conductor test. **6.11 should fix it the
+  same narrow way** (only `action` and the `'*'` reading; keep `id`, position, `implicates` and the `cord` reading).
+  The lamp scenario's live `tp-jack` ("with the adaptor plugged in") agrees with the lesson.
+- 6.4, mutation checks (from a byte copy, restored, `cmp` clean): an em dash in a lo3 r2 learn line, "the thermostat"
+  in a lo2 r2 learn line, `b-m4-c3-b`'s keyed option pasted into lo1 r2 text, and the lamp lab's scenario changed to
+  `fan`, together: `dash`, `answer-surface` and `bank-case` in "m4 passes every rule", and the freeze's labs hash (2
+  tests failed). Red first: the guard's two real `answer-surface` hits above.
+- 6.4, browser check (epas-dev, light; JS reads of the live DOM). **390 x 844:** cleared storage, declined consent; the
+  module page lists 21 items, five competency lines, every lesson row "Opens after the pre-test", both task cards;
+  sat the 5-question pre-test through the page ("Pre-test recorded"); all ten readings: one `h1`, the authored
+  `h2`s, safety and note blocks, steps 3 and 6 (lo1 r2), 9 (lo2 r1), 9 (lo4 r1), 7 (lo4 r2), example steps, tables
+  inside their wrappers, `scrollWidth` 390 and nothing past the right edge outside a scroller. Labs from their items:
+  hotspot 4 of 4, one `hotspot` record (`flat-iron-parts`, score 1); iron troubleshooter, three safety lines ticked,
+  cord, thermostat, fuse, element, "Correct, after 4 tests", one `troubleshoot` record (`flat-iron`, score 1); match
+  5 of 5, one `match` record (`lighting-parts`, score 1); lamp troubleshooter, adaptor, jack, charge, cell, "Correct,
+  after 4 tests", one `troubleshoot` record (`lamp`, score 1). lo3 practice quiz answered from the readings: "You
+  scored 3 out of 3". **1280 x 800:** article 656 on every reading, tables 576 with no inner scroll, the lab items 925,
+  `scrollWidth` 1265 as on m2 and m3. Console: only the dev server's WebSocket noise. **Not done:** the lo2 and lo4
+  practice quizzes (their order items need a drag; answered on paper from the text).
+- 6.4 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
