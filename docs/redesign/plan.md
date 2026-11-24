@@ -472,6 +472,12 @@ all 56 bank keys, by hand as well as by guard. `npm test`, `npx tsc -b`. Also (6
 look part in `src/interactives/meter/MeterLab.tsx` (`FREE_SAMPLE`, now 4.7 kilohms, yellow violet red
 gold, which is practice item `m1-lo2-q1`'s case) to a value no m1 item, bank item or reading uses; that
 one constant only, nothing else in the file. Free look records nothing, so no `SimRecord` changes.
+Also (6.3s): in `src/content/scenarios/fan.ts`, test point `tp-plug` teaches a physically wrong and
+unsafe reading (0.6 ohm across the supply pins of a healthy fan, which on a real fan means a short).
+Change only its `action` and its `'*'` reading to the per-conductor cord test m3 now teaches; keep its
+`id`, its position, its `implicates` and its `cord` reading, so `requiredTests` and every score are
+unchanged. Prove it with the existing scenario suites and a score comparison over every answer order.
+Read every other scenario's readings the same way while there, and record any other you find.
 
 ---
 
@@ -2557,3 +2563,7 @@ unreviewed banner that 2.1 removed). No code.
   the new lo2 r1 step 3 failed `dash`; a sixth lo2 r1 summary line failed `summary`; each restored from a byte copy,
   `cmp` clean. No browser check (none for a safety read). `npm test` 1372 of 1372, `npx tsc -b` clean,
   `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, coordinator (Opus 5.5), after 6.3s: re-ran `npm test` (1372) and `npx tsc -b` (clean) on
+  `0605b26`. **Decision:** 6.11 now owns the fan scenario's `tp-plug` fix, narrowly, as 6.3s recommended
+  (a student reading a near-zero ohm reading across a plug's pins as "healthy" is the unsafe lesson; the
+  score path is kept unchanged). Reported to the teacher.
