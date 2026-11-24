@@ -88,7 +88,7 @@ export const m2: Module = {
                 'Transfer the artwork by heat or by UV exposure, following the time your materials call for. Rest the iron on its stand whenever you put it down, and switch it off and unplug it when the transfer is done.',
                 'Inspect every track under good light and repair breaks with a resist pen.',
                 'Wearing gloves and eye protection, etch, then rinse thoroughly and remove the resist.',
-                'Drill the holes, checking the bit against the largest lead you must fit.',
+                'Wearing eye protection, drill the holes, checking the bit against the largest lead you must fit.',
               ] },
           ],
           summary: [
@@ -158,13 +158,13 @@ export const m2: Module = {
             'Work safely with a hot iron and with solder',
           ],
           blocks: [
-            { kind: 'safety', md: 'A soldering iron tip runs between 300 and 400 degrees Celsius and gives no visual warning. Rest it in its stand every single time you put it down, work in ventilated air, and never flick molten solder off the tip. Solder only on a board that is unplugged. If the board has ever been powered, measure across its filter capacitor on DC volts. If it holds a charge, discharge it through a bleeder resistor and measure again, until the meter reads close to zero, before the iron touches it. Wash your hands after handling solder, and do not eat or drink at the bench.' },
+            { kind: 'safety', md: 'A soldering iron tip runs between 300 and 400 degrees Celsius and gives no visual warning. Rest it in its stand every single time you put it down, work in ventilated air, and never flick molten solder off the tip. Solder only on a board with its power removed: its mains plug pulled, and no battery or bench supply connected. If the board has ever been powered, or you are not sure, measure across each filter capacitor on DC volts. If one holds a charge, discharge it through a bleeder resistor and measure again, until the meter reads close to zero, before the iron touches the board. Keep the iron\'s own cord clear of the hot tip: a melted cord bares the mains wires inside it. Wash your hands after handling solder, and do not eat or drink at the bench.' },
             { kind: 'text', md: 'A good joint is made by heating the pad and the lead together and letting them melt the solder. If you melt solder on the tip and drop it onto a cold pad, it sits on top as a grey ball and conducts badly or not at all. That is a cold joint, and it is the single most common fault in student work.' },
             { kind: 'text', md: 'The boards in this module are through-hole boards. Each lead passes through a hole, and is soldered to the ring of copper around that hole, which is called the pad. Use a tip about as wide as the pad: a much smaller tip cannot pass enough heat into it, and a much larger one heats the parts around it.' },
             { kind: 'steps',
               title: 'Make a solder joint',
               items: [
-                'Check that the board is unplugged. If it has ever been powered, measure across its filter capacitor on DC volts. If it holds a charge, discharge it through a bleeder resistor and measure again, until the meter reads close to zero.',
+                'Check that the board\'s mains plug is pulled and no battery or bench supply is connected. If it has ever been powered, or you are not sure, measure across each filter capacitor on DC volts. If one holds a charge, discharge it through a bleeder resistor and measure again, until the meter reads close to zero.',
                 'Tin the tip with a little fresh solder and wipe it on a damp sponge or brass wool.',
                 'Press the tip so it touches both the pad and the component lead at once.',
                 'Count about two seconds, then feed solder into the joint, not onto the tip.',
@@ -185,7 +185,7 @@ export const m2: Module = {
           ],
           summary: [
             'The tip runs at 300 to 400 degrees Celsius and gives no warning. Rest the iron in its stand every time you put it down.',
-            'Solder only on an unplugged board, with its filter capacitor measured close to zero if it has ever been powered.',
+            'Solder only on a board with its power removed, with each filter capacitor measured close to zero if it has ever been powered or you are not sure.',
             'Touch the tip to the pad and the lead at once, then feed solder into the joint, not onto the tip.',
             'A sound joint is shiny and slopes smoothly from pad to lead. A dull grey ball on the pad is a cold joint.',
             'Remove the solder first, then the iron, and do not move the joint while it cools.',
@@ -201,7 +201,7 @@ export const m2: Module = {
             'Take a part off a board without lifting a pad',
           ],
           blocks: [
-            { kind: 'safety', md: 'Solder in a pump or in braid is as hot as the tip that melted it. Point the pump nozzle away from your face and from other people, rest the iron in its stand between joints, and let used braid cool before you touch it. The board rules for soldering apply here too: work only on an unplugged board, with its filter capacitor measured close to zero if it has ever been powered.' },
+            { kind: 'safety', md: 'Solder in a pump or in braid is as hot as the tip that melted it. Point the pump nozzle away from your face and from other people, rest the iron in its stand between joints, and let used braid cool before you touch it. The board rules for soldering apply here too: work only on a board with its power removed, with each filter capacitor measured close to zero if it has ever been powered or you are not sure.' },
             { kind: 'text', md: 'Desoldering runs the same rules backwards. Heat the joint until the solder is fully liquid, then remove it in one action with a pump or with braid. Braid works by capillary action, so it must be pressed flat against the molten joint by the tip. Repeated half-hearted attempts cook the pad and lift it.' },
             { kind: 'text', md: 'A desoldering pump is a tube with a spring inside. Push the plunger down until it locks, melt the joint, then put the nozzle against the molten solder and press the release button. The pump sucks the solder up in one stroke. If some is left, add a little fresh solder and try again, rather than holding the iron on the pad.' },
             { kind: 'note', md: 'Flux is not optional. It cleans the oxide off the metal at soldering temperature so the solder can wet it. Most solder wire has flux in its core, but an old joint you are reworking usually needs more.' },
@@ -299,14 +299,14 @@ export const m2: Module = {
               result: 'The 7805 needs a heatsink. A switching supply would run cool, but only if the circuit can live with its noise.' },
             { kind: 'heading', text: 'Supplies on the bench' },
             { kind: 'note', md: 'The reason a regulated supply matters for servicing is that it lets you feed a repaired board a known, clean voltage. A sagging or noisy bench supply will make a working board look faulty.' },
-            { kind: 'safety', md: 'A switching supply turns the mains straight into direct current before it chops it. The large capacitor at its input charges to about 310 volts from a 220 volt outlet, and it can stay charged after the plug is pulled. Inside a switching supply, until a meter on DC volts shows that capacitor close to zero, only two things may touch the board: the insulated meter probes and the insulated clips of a bleeder resistor. Open one only in the workshop, with your teacher present.' },
+            { kind: 'safety', md: 'A switching supply turns the mains straight into direct current before it chops it. The large capacitor at its input charges to about 310 volts from a 220 volt outlet, and it can stay charged after the plug is pulled. Open one only with its plug pulled, in the workshop, with your teacher present. Inside, until a meter on its highest DC volts range shows that capacitor close to zero, only two things may touch the board: the insulated meter probes and the insulated clips of a bleeder resistor.' },
           ],
           summary: [
             'Every supply turns the power available into the power a circuit needs, and each way of doing it has a cost.',
             'An unregulated supply sags as the load rises. A regulator holds the output steady.',
             'A linear regulator turns its surplus into heat: the voltage it drops times the current.',
             'A switching supply is small and efficient, but its chopping puts noise on the output.',
-            'The input capacitor of a switching supply charges to about 310 volts. Until a meter shows it empty, only insulated probes and bleeder clips touch the board.',
+            'The input capacitor of a switching supply charges to about 310 volts. Open one only unplugged, and until a meter shows that capacitor empty, only insulated probes and bleeder clips touch the board.',
           ],
         },
       ],
@@ -399,7 +399,7 @@ export const m2: Module = {
           ],
           blocks: [
             { kind: 'text', md: 'Every step up to the first power-up is done with the supply unplugged. The procedure then plugs it in twice, once with no load and once with a load, and each time the meter is clipped on before the plug goes in.' },
-            { kind: 'safety', md: 'The transformer primary side carries mains voltage. Wire and insulate the primary completely before the board goes anywhere near an outlet, and never work on the primary side with the unit plugged in. Plug a supply you have built into the mains only in the workshop, with your teacher present. While it is plugged in, only meter probes and clips may touch the board, and only on the low voltage side, which is everything after the transformer secondary: the rectifier, the filter capacitor, the regulator and the output terminals. Everything else, the primary wiring, the inlet, the fuse and the switch included, is off limits while it is plugged in. Clip the leads on before the plug goes in. If you must move one while the supply runs, move only the probe, held by its insulated grip, to another point on the low voltage side. Hands, the iron and tools stay off the board. The filter capacitor keeps its charge after the plug is pulled: measure across it on DC volts, and if it holds a charge, discharge it through a bleeder resistor and measure again, until the meter reads close to zero. Only then may anything else touch the board.' },
+            { kind: 'safety', md: 'The transformer primary side carries mains voltage. Wire and insulate the primary completely before the board goes anywhere near an outlet, and never work on the primary side with the unit plugged in. Plug a supply you have built into the mains only in the workshop, with your teacher present. While it is plugged in, only meter probes and clips may touch the board, and only on the low voltage side, at these points: the rectifier, the filter capacitor, the regulator and the output terminals. Everything else, the transformer, its primary wiring, the inlet, the fuse and the switch included, is off limits while it is plugged in. Clip the leads on before the plug goes in. If you must move one while the supply runs, move only the probe, held by its insulated grip, to another of those points. On a variable supply, the output control may also be turned while it runs, by its insulated knob only. Hands, the iron and tools stay off the board. Whenever the plug is pulled, keep it where you can see it, so nobody plugs it in while your hands are on the board. The filter capacitor keeps its charge after the plug is pulled: measure across it on DC volts, and if it holds a charge, discharge it through a bleeder resistor and measure again, until the meter reads close to zero. Only then may anything else touch the board.' },
             { kind: 'safety', md: 'An electrolytic filter capacitor fitted backwards will heat, vent and sometimes burst. Check the stripe twice. It is the one polarity mistake in this build that is both easy to make and loud. The regulator runs hot once the output is loaded: fit its heatsink before the loaded test, and let it cool before you touch it.' },
             { kind: 'steps',
               title: 'Assemble and power up a regulated supply',
@@ -418,7 +418,7 @@ export const m2: Module = {
           ],
           summary: [
             'Assemble everything with the supply unplugged, and insulate the primary before the board goes near an outlet.',
-            'Clip the meter on before the plug goes in. While it runs, only probes and clips touch the board, and only after the transformer secondary.',
+            'Clip the meter on before the plug goes in. While it runs, only probes and clips touch the board, and only at the rectifier, filter capacitor, regulator and output terminals.',
             'Test with no load first. Then isolate, discharge, connect the load and test again.',
             'Pull the plug and measure the filter capacitor close to zero before any hand, iron or tool touches the board.',
             'Fit the filter capacitor with its stripe on the negative rail, and the regulator on its heatsink.',

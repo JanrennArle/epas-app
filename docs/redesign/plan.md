@@ -449,7 +449,7 @@ For every safety read:
 | Task | Module | Outcomes | Labs it carries | Watch for |
 |---|---|---|---|---|
 | [x] 6.1 write, [x] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
-| [x] 6.2 write, [ ] 6.2s read | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
+| [x] 6.2 write, [x] 6.2s read | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
 | [ ] 6.3, [ ] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [ ] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
@@ -2425,3 +2425,23 @@ unreviewed banner that 2.1 removed). No code.
   WebSocket noise and a duplicate-key warning on "Colour" and "Digit" in the tab's log, the one 6.1 traced to m1's
   old four-column table (no m2 table has a repeated header); I did not reload to confirm it is only old history.
 - 6.2 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.2s safety read (Opus 5.5, did not write m2): `docs/redesign/safety-reads/m2.md`. Every old safety
+  sentence and power transition found; every procedure traced and checked against Task 1's and Task 2's steps and
+  rubrics. Five fixes, all in `src/content/m2.ts`: (1) lo1 r2 step 6, drilling, now names eye protection (the PCB
+  lab's print file already says so); (2) lo2 r1 and r2's dead board rule: "unplugged" is now "its mains plug pulled,
+  and no battery or bench supply connected", "if it has ever been powered" adds "or you are not sure", and "its filter
+  capacitor" became "each filter capacitor" (Task 2 boards can have several); (3) lo2 r1 adds the iron's own mains
+  cord kept clear of the tip; (4) **lo3's switching supply block never said to pull the plug before opening one**: it
+  now does, and reads the 310 V capacitor on the highest DC volts range (a low range's lone over-range "1" can be
+  misread as 1 volt); (5) lo4 r2: the live positive list is now the four listed points only, with the transformer named
+  off limits; a moved probe goes only to another listed point; a variable supply's output control may be turned live
+  by its insulated knob only (the outcome is a *variable* supply and a Task 2 bench supply's functional test needs it,
+  so the old "hands and tools off" was a latent ban); and the plug kept in sight whenever it is pulled (Task 1 and m1
+  lo3's rule). **Open questions judged:** lo4 r1's variable supply rule against `b-m2-c4-b` and its twice per cycle
+  text against `b-m2-c3-b` are the competency taught, not the case: kept. **For 6.11/7.3:** `m2-lo4-q2` and
+  `b-m2-c3-b` are near duplicates in frozen items (the formative rationale shows the bank key's idea), and the in-body
+  headings "Where the surplus goes" and "Ripple and headroom" each share a key-only word (judged acceptable: headings
+  render only inside the reading). lo3 r1 now computes to 6 minutes (408 words). No browser check (none for a safety
+  read). Mutation: an em dash put into the new lo4 r2 sentence failed `dash` in `tests/course-content.test.ts`;
+  restored, `cmp` clean. `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and
+  passing.
