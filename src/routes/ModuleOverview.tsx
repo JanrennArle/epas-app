@@ -6,6 +6,7 @@ import { TASKS } from '../content/tasks'
 import { moduleOutline, moduleView } from '../lib/course'
 import { moduleFacts } from '../lib/store'
 import { ButtonLink, Card, ProgressBar } from '../ui/kit'
+import { NotFound } from '../ui/NotFound'
 import { OutlineRows } from '../ui/outline/OutlineRows'
 
 /**
@@ -19,15 +20,7 @@ export default function ModuleOverview() {
   const { moduleId = '' } = useParams()
   const m = getModule(moduleId)
 
-  if (!m) {
-    return (
-      <Card style={{ maxWidth: 560 }}>
-        <h1 style={{ margin: 0, fontSize: 'var(--text-xl)', lineHeight: 'var(--text-xl-lh)', fontWeight: 700 }}>Not found</h1>
-        <p style={{ margin: 'var(--space-3) 0 var(--space-5)', color: 'var(--ink-2)' }}>There is nothing at this address.</p>
-        <ButtonLink to="/">Back to home</ButtonLink>
-      </Card>
-    )
-  }
+  if (!m) return <NotFound />
 
   const v = moduleView(m, MODULES, moduleOutline(m, TASKS, bankFor(m.id, 'A').length), moduleFacts(m.id), TASKS)
   const complete = v.state === 'complete'

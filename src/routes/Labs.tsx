@@ -7,6 +7,7 @@ import { MODULES } from '../content'
 import { groupLabs, moduleLine, moduleNumbersFor, type LabKind } from '../lib/labsGallery'
 import { labName } from '../lib/course'
 import { Chip } from '../ui/kit'
+import { NotFound } from '../ui/NotFound'
 import { LabFrame } from '../ui/player/LabFrame'
 
 /**
@@ -70,15 +71,7 @@ export function LabFullScreen() {
   const Sim = lab ? getSim(lab.simId) : undefined
 
   if (!lab || !Sim) {
-    return (
-      <div className="page">
-        <h1 className="display">Not found</h1>
-        <p className="sub">There is no lab by that name.</p>
-        <p style={{ marginTop: 20 }}>
-          <Link to="/labs" className="back"><ArrowLeft weight="bold" aria-hidden="true" />Labs</Link>
-        </p>
-      </div>
-    )
+    return <NotFound message="There is no lab by that name." back={{ to: '/labs', label: 'Labs' }} />
   }
 
   return (

@@ -10,18 +10,7 @@ import Progress from './routes/Progress'
 import Teacher from './routes/Teacher'
 import { TaskSheetPage } from './routes/TaskSheet'
 import { LabFullScreen, LabsGallery } from './routes/Labs'
-import { Tape } from './ui/board/Tape'
-
-function NotBuiltYet() {
-  return (
-    <>
-      <Tape as="h1">Not built yet</Tape>
-      <p style={{ fontSize: '1rem', color: 'var(--ink-2)', margin: '10px 0 0' }}>
-        This part of the app is coming in a later version.
-      </p>
-    </>
-  )
-}
+import { NotFound } from './ui/NotFound'
 
 /**
  * Every route, each wrapped in `Shell`, which holds the consent gate. Exported so
@@ -42,7 +31,7 @@ export const routes: RouteObject[] = [
   { path: '/tasks/:taskId', element: <Shell><TaskSheetPage /></Shell> },
   { path: '/labs', element: <Shell><LabsGallery /></Shell> },
   { path: '/labs/:labId', element: <Shell><LabFullScreen /></Shell> },
-  { path: '*', element: <Shell><LegacyPage><NotBuiltYet /></LegacyPage></Shell> },
+  { path: '*', element: <Shell><NotFound /></Shell> },
 ]
 
 const router = createHashRouter(routes)

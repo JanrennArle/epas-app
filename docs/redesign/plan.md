@@ -411,7 +411,7 @@ Read `screens/teacher.md`, `screens/consent.md`. Files: `src/routes/Teacher.tsx`
 `src/routes/Consent.tsx` (find). Tests: unchanged, plus the gate test. Browser: as the specs, including
 the byte comparison of the merged CSV and the declined-student path.
 
-### [ ] 5.5 Update prompt and not-found · Sonnet
+### [x] 5.5 Update prompt and not-found · Sonnet
 Files: `src/ui/UpdatePrompt.tsx` (find), `src/App.tsx` (find). Tests: `tests/update-prompt.test.tsx`
 (find) unchanged. Browser: the not-found card; the update bar per `docs/OFFLINE-CHECK.md` (find).
 
@@ -2166,3 +2166,25 @@ unreviewed banner that 2.1 removed). No code.
   `ButtonText` border is set for it), and the Teacher screen with a file that reads but fails `csvRow` (the "Saved, with
   gaps" callout; its logic is unchanged and `classTable` holds it in `tests/export.test.ts`).
 
+- 2026-11-25, task 5.5 (Sonnet 5.5): update prompt and not-found. `src/ui/UpdatePrompt.tsx` keeps its logic untouched
+  (`useRegisterSW`, `mayPrompt(pathname)`, in flow, `updateServiceWorker(true)` from one button); only the look changed:
+  a `.update-bar` band (paper fill, hairline under it, `--text-sm` copy in `--ink-2`, one secondary `Button` "Update now",
+  full width under 480 px). The button is **secondary, not primary**, so a notice never takes a screen's one primary; the
+  old plate was primary. Copy unchanged word for word. `tests/update-prompt.test.tsx` and `tests/updates.test.ts`
+  unchanged and passing. `src/ui/NotFound.tsx` is now the one not-found card for all four places: it gained optional
+  `message` and `back` props (`module` is optional). The catch-all route in `App.tsx` showed "Not built yet", which is
+  false for a mistyped address, so it now renders `<NotFound />` (back link home) and `NotBuiltYet` and the `Tape`
+  import are gone. `ModuleOverview` and the unknown-lab card in `Labs.tsx` (the plain 5.1 one) use it too; the lab card's
+  back link is labelled "Labs" because `tests/labs-route.test.tsx` looks for that name. `LegacyPage` is still used by
+  `/evaluate` in `App.tsx` (5.3 restyled the screen but left the wrapper), not touched here.
+- 5.5, tests: new `tests/not-found.test.tsx` (3: catch-all, unknown module, unknown lab; red first, 3 of 3 failing).
+  Mutation checks: `back` ignored in `NotFound` killed the lab test; the catch-all reverted to a "Not built yet" page
+  killed the catch-all test; both restored. `npm test` 1360 of 1360, `npx tsc -b` clean.
+- 5.5, browser check (epas-dev; JS reads plus one screenshot). **Not-found:** 390 card 350 wide, `h1` 22 px "Not found",
+  link 44 px high, `scrollWidth` 390, tab bar present, no "Not built" text; `#/m/zz` and `#/labs/nope` show the same card
+  (560 px at 1280) with links to `#/` and `#/labs`. **Update bar: could not be reached in the browser.** The dev server
+  registers no service worker, so `needRefresh` never becomes true, and I did not stand up a production preview with a
+  second worker version. What I checked instead: the bar's exact markup and classes injected after `.topbar` on the live
+  page. 390: 390 wide and 147 high (copy wraps to three lines, button full width 350 x 44), no sideways scroll; 1280: one
+  row, 69 high, copy 958 wide, button 126 x 44. Its in-flow position, `mayPrompt` and the button's call are covered by
+  the unchanged unit tests, not by this check. Not done: `docs/OFFLINE-CHECK.md`'s real update sequence on a phone.
