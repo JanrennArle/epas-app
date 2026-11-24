@@ -448,7 +448,7 @@ For every safety read:
 
 | Task | Module | Outcomes | Labs it carries | Watch for |
 |---|---|---|---|---|
-| [ ] 6.1 write, [ ] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
+| [x] 6.1 write, [ ] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
 | [ ] 6.2, [ ] 6.2s | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
 | [ ] 6.3, [ ] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
@@ -2250,4 +2250,76 @@ unreviewed banner that 2.1 removed). No code.
 - 5.6 checks: `npm test` 1371 of 1371 (67 files), `npx tsc -b` clean, `npm run verify:offline` passed (22 emitted, 22
   precached, 9 fonts), `npm run build:file` and `npm run build:apk` (web bundle and `cap sync`) succeeded. `cap sync` left
   only the two known line-ending-only `android/*.gradle` changes, which are not committed. `tests/content-freeze.test.ts`
+  untouched and passing.
+- 2026-11-25, task 6.1 write (Opus 5.5): Module 1 is in the new shape, commit `b644d43`. `lo3` is the `lessons.md` 6
+  sample **pasted unchanged** (diffed string for string against the document, and now held by a new test in
+  `tests/course-content.test.ts`, "is Module 1 lo3 as shipped, pasted unchanged (A3)", which compares it with
+  `SAMPLE_ITEMS` in `tests/fixtures/course/good.ts`). Its outline reads 4 and 5 minutes, as 2.2 and 2.4 said; no
+  `minutes` was set, because setting one would change the approved sample. `lo1` "Servicing electronic products": r1
+  "Electronic products as systems" (stages of a mains radio, symptom against fault, a `terms` block), r2 "The service
+  procedure" (safety, a seven-step procedure, a worked example: a mains radio with a blown fuse and a shorted rectifier
+  diode). `lo2` "Identifying components": r1 "Passive and active components" (the old table, polarity marks as `terms`,
+  a safety block), r2 "Reading the value on a part" (four and five band codes, the one diagram, ceramic codes, printed
+  ratings), then lab1 "Multimeter lab: explore the meter" (the frozen `identify` preset, 10 min). Prose: lo1 291 and 444,
+  lo2 231 and 371 words; outline 4, 6, 4, 5 minutes. Old item ids `l1`, `l1-lab1` are gone from m1 (routes
+  `#/m/m1/lo/lo3/l1` and any `itemsDone` key on them now point at nothing; nothing has shipped, so nothing to migrate).
+- 6.1, **for the 6.1s safety read, every safety sentence and power transition.** Old lo1 safety, both sentences, are
+  word for word in lo1 r2's safety block. Added there: the positive list from the sample ("only two things may touch
+  the inside: the insulated meter probes and the insulated clips of a bleeder resistor"), the A3 line "Open a mains
+  appliance only in the workshop, with your teacher present." (reused from lo3), and **one new rule of mine**: look at
+  cord, plug and case before plugging a unit in to see its fault, and if the insulation is cut, the case cracked or it
+  smells burnt, do not plug it in but show it to the teacher. Old lo1 steps: all six are in the new seven (1 confirm,
+  2 isolate, 3 inspect, 5 test stage by stage, 6 repair, 7 reassemble and test), plus a new step 4 (check the filter
+  capacitor on DC volts and discharge it, pointing to the lo3 section by name). Power: step 1 connected with the case
+  closed; 2 isolates; 3 to 6 each open "With the supply still isolated"; 7 closes the case and only then restores the
+  supply. The worked example traces the same way (given: powered, closed; step 1 isolates; steps 2 to 5 each say
+  isolated; the result restores only after the case is closed). Old lo2 had no safety block; **new** in lo2 r1: an
+  electrolytic fitted the wrong way round can burst when power is applied (restated in its summary). lo3's statements
+  are the sample's, already checked in `lessons.md` 7.
+- 6.1, **hand checks.** Surfaces (rule 8): every title, section name, `learn` line, brief, caption and the diagram's
+  `alt` swept against all m1 mcq keys and all six m1 bank keys by word overlap; the hits are subject words
+  ("symptom", "fault", "component", "tolerance"), none names a key, by my reading. Bank (rule 9): no stem, keyed option
+  or number reused; the band cases are brown green yellow gold (150 kilohms), green blue gold gold (5.6 ohms) and red
+  red black brown brown (2.2 kilohms, 1 percent), against the bank's red violet brown gold and brown black orange
+  gold and the quiz's yellow violet red gold; the lo1 example avoids any open-circuit (OL) reading, which is
+  b-m1-c3-a's case. **For 6.1s to judge:** lo1 r1 says "Replacing a part before testing it wastes the part and does
+  not prove where the fault was" (the wording of m1-lo1-q1's rationale), which teaches the idea b-m1-c1-b keys
+  without its words or case. Rule 11: all six lo1 and lo2 items answered from the new text; no rationale contradicted.
+- 6.1, **found, not mine to fix (frozen):** the lo2 Free look lab's only bench part is a fixed 4.7 kilohm resistor,
+  banded yellow violet red gold, which is exactly m1-lo2-q1's case, and it sits right before that quiz with a working
+  meter (it read 4.73 kilohms in the browser). It was the same on `master` (the lab and quiz are frozen, and the part is
+  fixed in `src/interactives/meter/MeterLab.tsx`). Measuring it is doing the work, and the 5 versus 10 percent choice
+  still needs the band read, so I judge it a weak tell, not an exploit; 6.11 or 7.3 should decide.
+- 6.1, **files beyond the plan's list, each forced by the rewrite:** `tests/player.test.tsx`, `tests/player-view.test.ts`
+  and `tests/routes.test.tsx` drove the player over the real m1 by its legacy keys; they now use the new keys, with
+  each test's meaning kept (a reading whose next item is the quiz is now `lo1/r2`; the outline section buttons are
+  found by `name ?? title`; the redirect test reads the first item through `outcomeItems`). Their m2 keys are
+  untouched (m2 is still legacy), so **6.2 will break the m2 keys in `tests/player.test.tsx` the same way**.
+  `tests/fixtures/course/bad.ts`: the three legacy-lesson fixtures used m1 lo1 as their legacy outcome; a helper
+  `legacyLo1` now turns lo1 back into master's lesson inside the fixture, and "a name equal to another outcome's
+  title" deletes lo1's new `name` first. `tests/course-content.test.ts`: `check()` now unions the registry's real
+  diagram ids with a fixture's, because every fixture is built on m1, which now draws `resistor-bands`.
+- 6.1, **decisions.** (1) One diagram, `resistor-bands` (`src/content/diagrams/ResistorBands.tsx`): which end to read
+  from is a spatial fact. Real band colours as objects, no red, the reading arrow the one accent, `maxWidth` 460 so
+  labels are 13.4 px at 390 and 17.6 px at 1280. (2) The colour code is two two-column tables (0 to 4, 5 to 9), not
+  one of four columns: every reading table has a 520 px minimum width, and at 390 px the fourth column (the digits 5 to
+  9) sat off screen. (3) lo2 r2 also teaches five bands, the ceramic code and the J, K and M letters, and black and
+  gold as the third band, because the lo3 graded lab hands out exactly those parts. (4) The lab brief uses the lab's
+  own words ("Tap any part of the meter to see what it is for").
+- 6.1, mutation checks (each restored from a byte copy, `cmp` clean): diagram unregistered (88 failed), an em dash in
+  lo2 text (82), "continuity" in a lo1 `learn` line (75), "270 ohms" in lo2 text (83), one word of the pasted lo3
+  changed (1, the new test), an lo1 quiz option changed (1, freeze), the lo2 lab preset changed (1, freeze). Red
+  first: none possible as the plan says (no new test is listed; the guard passed on legacy m1 before the rewrite).
+- 6.1, browser check (epas-dev, light scheme; figures are JS reads of the live DOM). **390 x 844:** cleared storage,
+  declined consent, the module page lists 13 items with the outline lines above; sat the pre-test through the page;
+  read all six readings: one `h1`, the authored `h2`s, safety `role="note"` before each procedure, steps 7 and 9,
+  examples, `dl.terms`, `scrollWidth` 390 on every one; the radio table scrolls inside its wrapper (520 in 350); the
+  diagram 350 x 155 with no label overlap. Free look lab: canvas, safety callout, the meter read 4.73 kilohms once
+  switched on and wired up. Test the parts lab: canvas, "Sample 1 of 5", 0.00 V on DC volts then over-range on 200
+  kilohms. lo2 practice quiz: three questions, feedback, "You scored 2 out of 3". **1280 x 800:** outline shows the
+  three section names, article 656, tables 576 with no scroll, diagram 460 wide. No console error after a reload and a
+  walk of all six readings (an earlier duplicate-key warning came from the four-column table, since split).
+  **Not done:** a full graded run of the Test the parts lab (it is the frozen lab 4.3 exercised); the old
+  localhost:4173 tab in the pane had its storage cleared by my mistake before I switched to the dev server tab.
+- 6.1 checks: `npm test` 1372 of 1372 (1371 plus the new lo3 test), `npx tsc -b` clean, `tests/content-freeze.test.ts`
   untouched and passing.
