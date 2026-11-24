@@ -450,7 +450,7 @@ For every safety read:
 |---|---|---|---|---|
 | [x] 6.1 write, [x] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
 | [x] 6.2 write, [x] 6.2s read | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
-| [x] 6.3, [ ] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
+| [x] 6.3, [x] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [ ] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [ ] 6.6, [ ] 6.6s | M6 | 2 | activity | |
@@ -2527,3 +2527,33 @@ unreviewed banner that 2.1 removed). No code.
   as on m2. Console: only the dev server's WebSocket noise, no warnings. **Not done:** the lo1 practice quiz (its
   order item needs a drag; all three were answered on paper from the text).
 - 6.3 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.3s safety read (Opus 5.5, did not write m3): `docs/redesign/safety-reads/m3.md`. Every old safety
+  sentence and power transition found; every procedure traced and checked against Task 3's steps and rubric and the fan
+  scenario. Eight fixes, all in `src/content/m3.ts`: (1) lo1 r1's bridge rule also names the self-resetting thermal
+  cutout (Task 3's "bridge or bypass a thermal cutout"); (2) lo1 r2 safety: the writer had narrowed old "a motor that
+  starts unexpectedly" to "a fan or blender motor", now "any motor" near "the blades or the shaft", "a fan or pump" holds
+  charge in "its motor capacitor", the while-plugged-in rule is a positive list ("touch only its switch and its plug";
+  a winding failed to the frame makes the rest live), and the plug kept in sight after it is pulled; (3) every
+  capacitor, not "the" capacitor (a capacitor start capacitor run motor has two): "If the appliance has a capacitor,
+  measure across each one", both blocks, both summaries, both loops; (4) the final run in lo1 r2 step 8 and lo2 r1 step
+  9 had no stop condition, now "If it does not turn, or it sparks, smokes or smells hot, switch it off and pull the plug
+  at once"; (5) lo1 r2's example refits the lifted capacitor lead and sets the switch off before the plug; (6) **new
+  insulation check**: lo2 r1 step 3, with the switch on, each of the two supply pins to each bare metal part a user can
+  touch on the highest resistance range must read OL (most fans here have a two pin plug and a metal guard, so the
+  earth-pin-only test checked nothing for them), repeated on the closed appliance before the plug goes in (lo2 r1 step
+  9, lo1 r2 step 8, both example results), a lo2 r2 table row, a summary line and the third lo2 r1 `learn` line; (7) lo2
+  r2 example step 2 now says "Still unplugged"; (8) "Every test here is made with the plug pulled" contradicted the run
+  in step 9, now "Every meter test". lo1 r2 held at 450 words by cutting non-safety words from its example only
+  (including "Left dry, the tight shaft would have overheated..."). **Open questions judged:** hum and silence, and the
+  type table against `b-m3-c1-a`, are the competency taught, not a case: kept; the start capacitor is right to be
+  treated as charged until measured (it keeps its charge exactly when its switch or start winding has failed open);
+  the lab brief is correct. **For 6.11 or 7.3, with the teacher's sign-off:** the fan scenario's `tp-plug` ("Continuity
+  across the plug pins with the switch on speed 1", healthy "0.6 ohm, meter beeps") is physically wrong and safety
+  relevant: on a real fan that reads the winding (or OL with this scenario's own open fuse), and near zero across the
+  supply pins means a short that must not be plugged in. Change only its `action` and `'*'` reading to the per-conductor
+  test, keeping `id`, position, `implicates` and the `cord` reading, so `requiredTests` and every score are unchanged.
+  The capacitor test point there also omits the lifted lead. Not added to m3 as a contradiction of the lab (it would
+  skew lab answers without making the bench safer than the correct test m3 already teaches). Mutation: an em dash in
+  the new lo2 r1 step 3 failed `dash`; a sixth lo2 r1 summary line failed `summary`; each restored from a byte copy,
+  `cmp` clean. No browser check (none for a safety read). `npm test` 1372 of 1372, `npx tsc -b` clean,
+  `tests/content-freeze.test.ts` untouched and passing.
