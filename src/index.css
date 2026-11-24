@@ -294,7 +294,7 @@ ul { list-style: disc; }
 
 /* ---------- the index (7.6): a heading row, an ink rule, rows parted by hairlines ---------- */
 .index-block + .index-block { margin-top: 44px; }
-.index-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--ink); }
+.index-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-bottom: 12px; border-bottom: 1px solid var(--ink); }
 .index-head h2 { font-size: var(--text-md); line-height: 1.5rem; font-weight: 650; letter-spacing: -0.01em; }
 .index-head .count { font-size: var(--text-sm); color: var(--ink-3); white-space: nowrap; }
 .index-foot { font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--ink-3); padding-top: 12px; }
@@ -384,6 +384,8 @@ ul { list-style: disc; }
 }
 @media (hover: hover) and (pointer: fine) { .quiet-link:hover { color: var(--ink); } }
 @media (max-width: 559.98px) { .progress-actions .btn { width: 100%; } }
+/* A save label wraps rather than running out of its capsule at 200 percent text (5.6). */
+.progress-actions .btn, .tool-actions .btn { white-space: normal; text-align: center; padding-block: 10px; line-height: 1.25; max-width: 100%; }
 
 /* ---------- item rows (7.3, 7.6): the module page's rows and the player's side outline ---------- */
 .module-head .meta { margin-top: 8px; }
@@ -1265,6 +1267,12 @@ body.lab-fullscreen { overflow: hidden; }
 .evaluate .ev-status { margin: 24px 0 8px; color: var(--ink-2); }
 .evaluate > .btn { margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .likert .pill:active { transform: none; } }
+/* Forced colours drop the ring and the fill, and the radio is invisible: without these a
+   chosen pill looks exactly like the others (5.6). */
+@media (forced-colors: active) {
+  .likert .pill { border: 1px solid CanvasText; }
+  .likert .pill:has(input:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
 
 /* ---------- Consent and Teacher (screens/consent.md, screens/teacher.md) ----------
    The same cards, buttons, inputs and callouts as the mocked screens; nothing new to look at.
@@ -1323,7 +1331,7 @@ body.lab-fullscreen { overflow: hidden; }
 /* ---------- the update bar (5.5): a quiet band under the top bar, in flow, never over a control ----------
    A paper-toned notice with one secondary capsule: the screen's primary is never taken by a notice
    about software versions. Where it appears is `mayPrompt`'s decision, not the style's. */
-.update-bar { background: var(--fill); border-bottom: 1px solid var(--hairline); padding: 12px var(--gutter); }
+.update-bar { background: var(--surface); box-shadow: var(--shadow-2); padding: 12px var(--gutter); }
 .update-bar-inner { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; max-width: var(--page-max, 1100px); margin: 0 auto; }
 .update-bar p { margin: 0; flex: 1; min-width: 220px; font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--ink-2); }
 @media (max-width: 479px) { .update-bar .btn { width: 100%; } }

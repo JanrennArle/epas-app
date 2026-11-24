@@ -415,7 +415,7 @@ the byte comparison of the merged CSV and the declined-student path.
 Files: `src/ui/UpdatePrompt.tsx` (find), `src/App.tsx` (find). Tests: `tests/update-prompt.test.tsx`
 (find) unchanged. Browser: the not-found card; the update bar per `docs/OFFLINE-CHECK.md` (find).
 
-### [ ] 5.6 Phase 5 review · Opus
+### [x] 5.6 Phase 5 review · Opus
 Every screen against its spec at both widths. `npm test`, `npx tsc -b`, `npm run verify:offline`,
 `npm run build:file` and open `release/EPAS-Grade-12.html` from the file system, `npm run build:apk`
 (web bundle and sync only; do not commit the two line-ending-only Gradle changes).
@@ -2188,3 +2188,66 @@ unreviewed banner that 2.1 removed). No code.
   page. 390: 390 wide and 147 high (copy wraps to three lines, button full width 350 x 44), no sideways scroll; 1280: one
   row, 69 high, copy 958 wide, button 126 x 44. Its in-flow position, `mayPrompt` and the button's call are covered by
   the unchanged unit tests, not by this check. Not done: `docs/OFFLINE-CHECK.md`'s real update sequence on a phone.
+- 2026-11-25, task 5.6 (Opus 5.5), the Phase 5 review. Read the whole phase diff (`564c7f2..HEAD`, 5.1 to 5.5) against
+  `screens/labs-gallery.md`, `progress.md`, `evaluate.md`, `teacher.md`, `consent.md` and `shell.md` (update bar), ran the
+  design-system.md 14 checklist at 390 and 1280 (and 320, and 200 percent text), and drove every screen in `epas-dev`.
+  **Four defects found and fixed**, each with a test written first and seen red against the defect
+  (`tests/phase5-review.test.tsx`, 11 tests): (1) **`/evaluate` was still wrapped in `LegacyPage`** (5.3 restyled the screen,
+  5.5 noted the wrapper): the reading column sat inside the old `.wrap`, so at 390 the survey was 302 px wide (two gutters,
+  every other screen 350) and the `h1` sat at 140 px. The wrapper is gone from `App.tsx`; now 350 px at 390, `h1` at 128,
+  576 px measure at 1280 like the player's reading. **`LegacyPage` is now used by no route**; its export in `Shell.tsx` is left
+  for 7.1 to delete, as planned. (2) **The update bar was a `--fill` band** (the hover token, and a tinted box, design-system.md
+  11); `shell.md` says `--surface` and `--shadow-2`. Now a white surface with `--shadow-2`. (3) **A survey pill's selection
+  vanished under forced colours**: it was drawn only with `box-shadow` and a tinted fill, both dropped by forced colours, and the
+  radio is opacity 0. A forced-colours block now gives every pill a `CanvasText` border and the chosen one `Highlight`.
+  Not seen in a browser (the pane cannot emulate forced colours); held by the CSS test. (4) **200 percent text at 320 px**:
+  "Save my results for my teacher" needed 364 px in a 280 px capsule and ran off the screen, and "Save the rubric scoring
+  sheet" already overflowed its card at 320 px at normal size; `.progress-actions .btn, .tool-actions .btn` now wrap
+  (as `.consent-answers` does), still one line and 44 px at 390 and 1280. `.index-head` (shared with Home and the module
+  page) gained `flex-wrap: wrap` so "0 of 9 started" can drop under "Modules".
+- 5.6, **found and not fixed, outside Phase 5's screens** (for 7.3 or whoever owns the shell): at 200 percent text on a
+  320 px screen the phone tab bar (`.tabbar`, `repeat(3, 1fr)`) grows to 384 px because the bold "Progress" label cannot
+  shrink, and the module page's lead card (`#/m/m9`, "Start the pre-test", `.btn--lg`, `white-space: nowrap`) reaches
+  373 px. Both are 3.1/3.4 surfaces; fixing them needs a decision on how a tab label may wrap inside a 58 px bar, so they
+  are recorded, not patched here. Everything else at 200 percent and 320 px had no sideways scroll.
+- 5.6, decisions: (1) **Evaluate's "Done" link stands** in place of the spec's "Submit": answers save on every click and on
+  unmount, and nothing is submitted, so a Submit would be false; "Done" is the one primary, goes to Progress, and the status
+  line says there is nothing to submit. (2) The not-found card at 1280 sits left in the 1216 px `.page` (x 72), not centred;
+  it lines up with the page grid, so left as is. (3) The Labs gallery's derived module lines ("Module 4", "Extra practice")
+  name a module, never an answer; the blurbs are the registry's and `tests/registry.test.tsx` holds them. No new list
+  follows an answer order (gallery and Progress are in registry and course order). (4) No token changed, so
+  `mockups/components.html` was not rebuilt.
+- 5.6, **consent promise, end to end** (epas-dev, 1280, real clicks for the decision): cleared storage, deep link
+  `#/labs/meter` went to `#/consent`; pressed "Use the app without taking part"; Progress's real "Save my results for my
+  teacher" saved `epas-EPAS-M6SRJN.json` (`research: false`, no name). On `#/teacher` (PIN set), three files through the real
+  input: an agreeing student, the declined file, and an older copy of the declined student's file edited to `research: true`.
+  Screen: "1 student will be in the table, from 3 files.", the declined code in "Left out on purpose" (files that disagree),
+  the repeat warning, rows Yes/Yes, No/"No, left out", Yes/"No, left out". The saved class table has 2 lines (header and the
+  agreeing student) and **does not contain the declined code**.
+- 5.6, **update bar with a real waiting worker** (the item 5.5 could not do): built the PWA, served `dist/` with `vite
+  preview` through a temporary `epas-preview-tmp` entry in `.claude/launch.json` (removed with `git checkout` before
+  committing), let the worker control the page, then made `dist/sw.js` byte-different and called `registration.update()`.
+  With a worker `installed` and waiting: **withheld on `#/m/m1/test/pre` and on `#/consent`, shown on `#/progress` and
+  `#/labs`**, in flow under the top bar, one secondary "Update now" (the screen's one primary still "Save my results for my
+  teacher"). Rebuilt with the fixes, pressed "Update now" by real click: the page reloaded on `#/progress` under the new
+  worker with the new CSS file and `research: false` still stored. Then a third worker change showed the restyled bar: white,
+  `--shadow-2`; 390: 390 x 146, button 350 x 44, `scrollWidth` 390; 1280: 68 high, copy 958 wide, button 126 x 44. The
+  test origin's worker and caches were unregistered afterwards. Not done: `docs/OFFLINE-CHECK.md` on a real phone.
+- 5.6, browser check (epas-dev; JS reads, screenshots cropped as before). **390:** Labs 19 cards (Labs 4, Fault finding 8,
+  Activities 7), chips 36 px inside the 44 px hit area, all 19 lab pages open with the frame 390 wide, Service Mode scope on
+  the 8 fault labs, canvas on the multimeter and workbench, `.instrument` on the psu; Progress, Evaluate, Teacher, Consent,
+  not-found: one `h1`, at most one primary, `scrollWidth` 390, every control 44 px or more. Evaluate by keyboard: focus on
+  the first pill, ArrowRight twice, Tab, ArrowRight stored `{fs1: 3, fs2: 2}`, ring visible on the pill. **1280:** Labs and
+  Progress split (aside sticky at x 64, 443 wide; index at x 580, 621 wide), lab frame 1040, Teacher and Consent one 720
+  column, Evaluate 656 column. Not done: hover and pressed states by pointer (CSS read instead), reduced motion,
+  transparency and contrast switched on (the pane cannot emulate them), and the oldest-phone scroll test.
+- 5.6, **release file**: `npm run build:file` wrote `release/EPAS-Grade-12.html` (1771 KB). **It could not be opened from
+  the file system**: the built-in browser cannot open `file://` and the Playwright tool refuses the `file:` protocol. Checked
+  instead: one HTML file, two inline scripts, no `src`/`href` to anything but `data:` URIs (the only other `href=` strings are
+  inside the bundled JS), no `serviceWorker.register`, and both 5.6 CSS fixes present in it. It also ran when served by the
+  dev server at `/release/EPAS-Grade-12.html` (Vite injects its client there, so that is not the file:// check): Labs,
+  Progress, Evaluate (no `.wrap`), Teacher and not-found rendered, `scrollWidth` 390.
+- 5.6 checks: `npm test` 1371 of 1371 (67 files), `npx tsc -b` clean, `npm run verify:offline` passed (22 emitted, 22
+  precached, 9 fonts), `npm run build:file` and `npm run build:apk` (web bundle and `cap sync`) succeeded. `cap sync` left
+  only the two known line-ending-only `android/*.gradle` changes, which are not committed. `tests/content-freeze.test.ts`
+  untouched and passing.

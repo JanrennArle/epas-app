@@ -1,5 +1,5 @@
 import { createHashRouter, RouterProvider, type RouteObject } from 'react-router'
-import { LegacyPage, Shell } from './ui/Shell'
+import { Shell } from './ui/Shell'
 import Home from './routes/Home'
 import ModuleOverview from './routes/ModuleOverview'
 import Player, { OutcomeRedirect } from './routes/Player'
@@ -25,7 +25,7 @@ export const routes: RouteObject[] = [
   { path: '/m/:moduleId/task/:taskId', element: <Shell><Player /></Shell> },
   { path: '/m/:moduleId/test/:phase', element: <Shell><Assessment /></Shell> },
   { path: '/consent', element: <Shell><Consent /></Shell> },
-  { path: '/evaluate', element: <Shell><LegacyPage><Evaluate /></LegacyPage></Shell> },
+  { path: '/evaluate', element: <Shell><Evaluate /></Shell> },
   { path: '/progress', element: <Shell><Progress /></Shell> },
   { path: '/teacher', element: <Shell><Teacher /></Shell> },
   { path: '/tasks/:taskId', element: <Shell><TaskSheetPage /></Shell> },
