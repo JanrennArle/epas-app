@@ -80,13 +80,13 @@ interface Violation {
 /**
  * Outcomes whose title matches no entry of `module.competencies`, so the module
  * page prints no competency line under them (module.md: omitted, never
- * guessed). m2 lo1's title is "Discuss the procedures for PCB designing"; the
- * Budget of Work and the competency say "..., including design software and
- * layout transfer techniques." Outcome titles are not frozen, so a rewrite that
- * edits one would silently drop its line; this list is pinned so that cannot
- * happen unseen. 6.2 may give m2 lo1 the full wording and delete the entry.
+ * guessed). Empty since 6.2 gave m2 lo1 the full Budget of Work wording ("...,
+ * including design software and layout transfer techniques"), so every outcome
+ * now prints a line. Outcome titles are not frozen, so a rewrite that edits one
+ * would silently drop its line; the competency-missing rule fails on that, and
+ * an entry may be added here only for a title that truly matches no competency.
  */
-const NO_COMPETENCY_LINE: readonly string[] = ['m2/lo1']
+const NO_COMPETENCY_LINE: readonly string[] = []
 
 /**
  * Bank keys that are the name of a part or a place, not a case: teaching the

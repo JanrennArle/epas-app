@@ -362,7 +362,7 @@ describe('the next-item bar', () => {
     expect(after.attempts).toEqual(before.attempts)
     expect(after.modules.m2?.completedOutcomes).toEqual(['lo1'])
     expect(after.modules.m2?.itemsDone).toBeUndefined()
-    expect(here).toBe(find(m2, 'lo2/l1').route)
+    expect(here).toBe(find(m2, 'lo2/r1').route)
     expect(document.querySelectorAll('.scale i.land')).toHaveLength(1)
   })
 
