@@ -451,7 +451,7 @@ For every safety read:
 | [x] 6.1 write, [x] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
 | [x] 6.2 write, [x] 6.2s read | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
 | [x] 6.3, [x] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
-| [x] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
+| [x] 6.4, [x] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [ ] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [ ] 6.6, [ ] 6.6s | M6 | 2 | activity | |
 | [ ] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
@@ -2694,3 +2694,31 @@ unreviewed banner that 2.1 removed). No code.
   `scrollWidth` 1265 as on m2 and m3. Console: only the dev server's WebSocket noise. **Not done:** the lo2 and lo4
   practice quizzes (their order items need a drag; answered on paper from the text).
 - 6.4 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.4s safety read (Opus 5.5, did not write m4): `docs/redesign/safety-reads/m4.md`. Every old safety
+  sentence and power transition found; every procedure and example traced, and checked against `m4-lo4-q1`/`-q3`, the
+  lamp lab, and Tasks 3, 4 and 5 with their rubrics. Ten fixes, all in `src/content/m4.ts`: (1) lo4 r1's live
+  permission covered "the two readings" but step 3 also has the adaptor in the wall with the lamp open, ungated (a
+  detachable mains cord read as an "adaptor" would be probed live); the three conditions now govern steps 3 to 5,
+  steps 3 and 5 name the teacher, and the empty-list note now also covers an adaptor not labelled low voltage DC (it
+  had no path); (2) the charger-inside lamp: "each capacitor ... marked 100 volts or more" made an unmarked or code
+  marked dropper capacitor safe by omission, now by measurement (measure the cell, discharge any capacitor that reads
+  more than it); and a plugged-in charger-inside lamp is "a mains appliance": touch only its plug and its plastic
+  case (a dropper charger is not isolated); (3) a charging board was replaced with the lithium cell still connected
+  (lo4 r2 example, lo4 r1 step 8), now the cell is unplugged at its connector first; (4) lo2 r1 step 7: a thermal fuse
+  goes back where the old one sat, in its sleeve, crimped, never soldered; (5) lo3 r2: a found failed or leaking cell
+  goes to the teacher, and the cell measurement states the adaptor unplugged; (6) lo2 r2 example's insulation check
+  now at dial maximum, to every bare metal part; (7) lo4 r2 keeps a charger-inside lamp unplugged, step 5 "Still
+  disconnected"; (8) lo5 r1's CCTV supply: "until you have proved otherwise" dropped, m2's 310 V input capacitor
+  positive list added, the ladder line positive (someone at its foot); (9) lo1 r2's steps limited to an appliance with
+  a plug (a wired-in water heater is not opened); (10) lo1 r2's "the appliance stays cold" was `b-m4-c1-a`'s key tail
+  word for word, now "it cannot heat at all". Non-safety words cut so every reading is at most 450 (lo3 r2 446, lo4 r1
+  448, lo4 r2 450); lo1 r2 and lo5 r1 now 5 and 4 minutes. **Open questions judged:** all six kept as the competency,
+  not the case (details in the file); lo1's 3.5 rename agreed. **For 6.11 or 7.3, with the teacher:** Task 4 step 5
+  ("The unit is open for this one reading and for nothing else") while the lesson, `m4-lo4-q1`/`-q3` and the lamp lab
+  need a second live reading at the jack (keep the lesson; the sheet or the teacher should know); Task 5's "Treat the
+  supply as mains until you have proved otherwise" has the conditional lo5 dropped; the lamp lab can be passed at full
+  marks after one test by a student who reads lo3 r1's "runs briefly has a storage problem" (frozen scoring, as on
+  `master`). The flat-iron `tp-cord` is 6.11's already; no scenario touched. Mutation: an em dash in the new lo4 r1
+  "is a mains appliance" sentence failed `dash` in `tests/course-content.test.ts`; restored from a byte copy, `cmp`
+  clean. No browser check (none for a safety read). `npm test` 1372 of 1372, `npx tsc -b` clean,
+  `tests/content-freeze.test.ts` untouched and passing.
