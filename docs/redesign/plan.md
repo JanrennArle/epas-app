@@ -450,7 +450,7 @@ For every safety read:
 |---|---|---|---|---|
 | [x] 6.1 write, [x] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
 | [x] 6.2 write, [x] 6.2s read | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
-| [ ] 6.3, [ ] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
+| [x] 6.3, [ ] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [ ] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [ ] 6.6, [ ] 6.6s | M6 | 2 | activity | |
@@ -2445,3 +2445,85 @@ unreviewed banner that 2.1 removed). No code.
   read). Mutation: an em dash put into the new lo4 r2 sentence failed `dash` in `tests/course-content.test.ts`;
   restored, `cmp` clean. `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and
   passing.
+- 2026-11-25, task 6.3 write (Opus 5.5): Module 3 is in the new shape, commit `12c134b`. Outline: lo1 "How appliance
+  motors work" (r1 "Motors in household appliances", r2 "Servicing a motor appliance safely"), lo2 "Testing a motor
+  appliance" (r1 "Testing from the plug to the motor", r2 "Reading what the meter shows", lab1 "Fault-finding lab:
+  find the fault in a fan", `troubleshoot` `{ scenario: 'fan' }`, 10 min). Prose 287, 447, 259, 381 words; 5, 6, 4, 5
+  minutes. Old ids `l1` are gone from m3; no test pointed at an m3 item key, so no test file changed.
+- 6.3, **for the 6.3s safety read, every old safety sentence and power transition.** Old lo1 safety: "Unplug the
+  appliance before opening it, every time, with no exception for a quick look." word for word in lo1 r2's safety
+  block; the second sentence **made exact**: the old "A fan or blender that appears dead can still hold charge in its
+  run capacitor" put a run capacitor in a blender (a universal motor has none, as r1's own table says), so it now
+  reads "A fan that appears dead can still hold charge in its run capacitor, and a fan or blender motor that starts
+  unexpectedly while your hand is near the blades causes serious injury". Old lo1 note (never bridge a thermal fuse,
+  house fire): word for word, **promoted to a `safety` block** in lo1 r1 (fire injures; 6.2's precedent). Old lo1 six
+  steps: all in lo1 r2's nine, in order (unplug = 2, open and photograph = 3, shaft = 4, inspect = 5, test from the
+  plug inward = 6, clean, lubricate = 7, reassemble and run under load = 8), so `m3-lo1-q3` reads straight off them.
+  The old step 1 "let any capacitor discharge" is now stronger: step 2 says the capacitor may still hold its charge
+  and step 3 measures it on the highest DC volts range, discharges through a bleeder and measures again to close to
+  zero before anything else touches. Old lo2 safety: second sentence word for word in lo2 r1's safety block; the
+  first **changed on purpose**: "before you put a meter or a finger on its terminals" banned the DC volts probe the
+  house pattern (and step 1) requires (rule 3), so it is now "before you measure it in ohms or capacitance, and
+  before a finger goes near its terminals", with the positive list and the DC volts check after it. Old lo2 texts
+  (fixed order, continuity question) word for word in lo2 r1; old lo2 table in lo2 r2, with the first row
+  **corrected**: "Plug pins, switch on: under an ohm, meter beeps" is wrong for a motor appliance (across the pins with
+  the switch on you read through the winding), so the row is now "Each cord conductor, flexed", pin to its terminal
+  inside, which is Task 3 step 4.
+- 6.3, **added (the row's "watch for", written in from the start):** blades coast after switch-off, wait until blades
+  and shaft have stopped (safety, lo1 r2 steps 2 and 9, lo2 r1 steps 1 and 9, both examples); a resettable thermal
+  cutout can restart a stopped motor that is still plugged in (lo1 r2 intro); hands, hair, loose clothing and tools
+  away from blades and shaft while plugged in; plug in only with cord, plug and case whole (m1's list) **and** the
+  blade guard, or a blender's jar and lid, fitted; set the switch to off before the plug goes in and switch on with
+  hands clear; a motor that does not turn is switched off within a few seconds (a stalled winding heats fast); stop
+  at once on sparks, smoke or a hot smell; positive list (insulated probes and bleeder clips only) until each motor
+  capacitor reads close to zero on the highest DC volts range (6.2s); workshop with the teacher (A3); the plug kept in
+  sight; a run recharges the capacitor, so a failed repair goes back to the discharge step (Task 3 step 10's rule);
+  capacitance measured with one lead lifted (Task 3 step 7); earth pin to touchable metal only if there is an earth
+  pin (Task 3 step 5); "never put the meter on continuity or resistance across anything that may be live" (the lab's
+  own safety line). The capacitor start motor is in r1's type table (a larger start capacitor, cut out by a switch
+  inside the motor); r1 does not claim how it discharges, the steps treat every motor capacitor as charged until
+  measured. **Power trace, lo1 r2:** 1 plugged in, housing closed, guard fitted; 2 isolates; 3 to 7 "With the plug
+  still pulled"/"Still unplugged"; 8 closes, fits the guard, switch off, only then plugs in; 9 isolates and goes back
+  to 3. **lo2 r1:** 1 to 8 unplugged; 9 closes, then plugs in; failing, isolates and goes back to 1. Both examples
+  trace the same way (given ends isolated; every step unplugged; the result restores only after closing).
+- 6.3, **hand checks.** Rule 8: every name, title, `learn` line and the brief read against `m3-lo1-q1` (failed run
+  capacitor), `m3-lo2-q1` (each test you pass...), `m3-lo2-q2` (opened, find why), the two true/false items, the
+  order item and the four bank keys; none names a key, by my reading. **For 6.3s to judge:** lo1 r1 teaches "a hum
+  means current reaches the winding, silence means the path is broken" and keeps the old table row "loses
+  capacitance, so the motor hums but will not start"; together they are the reasoning `m3-lo1-q1`, `b-m3-c1-b` and
+  `b-m3-c2-b` test, without either bank case (no nudge, no "windings read a sensible resistance"). Both were in the
+  old lesson. r1's type table answers `b-m3-c1-a` as the old text did (the competency, not the case). Rule 9: the bank
+  has no numbers; no stem or keyed option appears (guard). Rule 10: the examples are a desk fan running slow and hot
+  with a dry bush (lo1) and a stand fan with one silent speed, the switch's speed 1 contact open (lo2); neither is a
+  formative case, and **neither is the lab's case** (a dead fan with an open thermal fuse), which a worked example
+  would have keyed. Numbers: 0.3 V and 0.2 V after discharge, 0.3 ohm cord, a 2.5 microfarad 5 percent capacitor in
+  text (the lab's is 1.5). Rule 11: all six m3 items answered from the new text; I added "it is the only one of the
+  four with brushes" so `m3-lo1-q1`'s last rationale is stated, not inferred. No rationale contradicted.
+- 6.3, **decisions.** (1) No diagram: the order of the path is a list, and the tables and steps say it. (2) lo1 r2 was
+  484 words in draft and was trimmed to 447 rather than split, because the safety block must sit in the reading whose
+  procedure it protects. (3) The lab sits after both lo2 readings, and its brief says how `diagnose.ts` scores (a wrong
+  fault 0; a right one loses 0.15 per test past `requiredTests`, the position of the fault's test point in plug
+  inward order) without naming any fault. (4) Section names avoid the old title "Working from the plug inward" as a
+  name; it is close to `m3-lo2-q1`'s stem but not its key, and "Testing from the plug to the motor" is kept as a title.
+- 6.3, **found, not mine to fix:** the fan scenario's first test point (`src/content/scenarios/fan.ts`, `tp-plug`) is
+  "Continuity across the plug pins with the switch on speed 1", reading "0.6 ohm, meter beeps" when healthy; on a real
+  fan that path runs through the winding and reads hundreds of ohms. The reading now teaches each cord conductor pin to
+  terminal, so the text is right and the lab is the odd one out. Changing a scenario changes the research instrument;
+  **6.11 or 7.3** should decide.
+- 6.3, mutation checks (from a byte copy, restored, `cmp` clean): an em dash in a lo1 r1 learn line, "Spot a failed run
+  capacitor" as a lo2 r1 learn line, `b-m3-c2-a`'s keyed option pasted into lo2 r1 text, and the lab's scenario
+  changed to `lamp`, together: `dash`, `answer-surface` and `bank-case` in "m3 passes every rule", and the freeze's
+  labs hash (2 tests failed); then the surface and bank mutations each alone (each reported only its own rule). Red
+  first: none possible (no new test is listed).
+- 6.3, browser check (epas-dev, light; JS reads of the live DOM). **390 x 844:** cleared storage, declined consent;
+  the module page lists 9 items, two competency lines, every lesson row "Opens after the pre-test", and the Task 3
+  card "in Module 4"; sat the 2-question pre-test through the page (lessons opened); all four readings: one `h1`, the
+  authored `h2`s, a safety note in each but lo2 r2 (none written there), steps 9 and 4 (lo1 r2), 9 (lo2 r1), 3 (lo2
+  r2), tables 520 inside a 350 wrapper, `scrollWidth` 390 and nothing past the right edge. Lab from its item: brief
+  shown, troubleshooter mounted; ticked the three safety lines, tested cord, switch, fuse in that order, named the
+  open thermal fuse: "Correct, after 3 tests", one `troubleshoot` record for m3, score 1, evidence `scenario: 'fan'`.
+  lo2 practice quiz answered from the readings: "You scored 3 out of 3". **1280 x 800:** article 656 on every reading,
+  tables 576 with no inner scroll, the lab item 925 with its frame 845, the outline's four sections, `scrollWidth` 1265
+  as on m2. Console: only the dev server's WebSocket noise, no warnings. **Not done:** the lo1 practice quiz (its
+  order item needs a drag; all three were answered on paper from the text).
+- 6.3 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
