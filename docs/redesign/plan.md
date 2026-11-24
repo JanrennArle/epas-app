@@ -448,7 +448,7 @@ For every safety read:
 
 | Task | Module | Outcomes | Labs it carries | Watch for |
 |---|---|---|---|---|
-| [x] 6.1 write, [ ] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
+| [x] 6.1 write, [x] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
 | [ ] 6.2, [ ] 6.2s | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
 | [ ] 6.3, [ ] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
@@ -2323,3 +2323,21 @@ unreviewed banner that 2.1 removed). No code.
   localhost:4173 tab in the pane had its storage cleared by my mistake before I switched to the dev server tab.
 - 6.1 checks: `npm test` 1372 of 1372 (1371 plus the new lo3 test), `npx tsc -b` clean, `tests/content-freeze.test.ts`
   untouched and passing.
+- 2026-11-25, task 6.1s safety read (Opus 5.5, did not write m1): `docs/redesign/safety-reads/m1.md`. Every old safety
+  sentence and power transition found. Six fixes, all in lo1 r2 of `src/content/m1.ts`: (1) step 4 now re-measures
+  after discharging, until close to zero, before anything else touches the board (it let a student bleed once and
+  handle the board unproven); (2) the plug-in rule was a negative list ("if cut, cracked or burnt, do not plug in"),
+  now "only when its cord, plug and case are whole", listing what whole means, "if not, or if you are not sure",
+  in the safety block, step 1 and the summary; (3) step 1 stops at once on sparks, smoke or a hot smell; (4) step 7
+  names the transition for a repair that fails ("go back to step 2 and isolate it again before the case is opened");
+  (5) the example said the rectifier was "one stage after the fuse", it is two by the reading's own table; (6) the
+  example now refits the lifted diode legs before closing. Three non-safety phrases were cut to hold lo1 r2 at 448
+  words (was 444, rose to 465), still 6 minutes; one of them, "Note what it does and when", echoed `b-m1-c1-a`'s key.
+  lo2 and lo3: none. **Open questions judged:** lo1 r1's "Replacing a part before testing it..." against
+  `b-m1-c1-b` is the competency taught, not its case: kept. The Free look lab's fixed 4.7 kilohm part (= `m1-lo2-q1`)
+  is a weak tell, not an exploit; **6.11 or 7.3** should change `FREE_SAMPLE`'s nominal in
+  `src/interactives/meter/MeterLab.tsx` to a value no m1 item, bank item or reading uses. Also for 6.11: lo3's summary
+  "reads the part and not the rest of the board" paraphrases `b-m1-c3-b`'s key (approved sample, judged a concept,
+  not changed); for 6.8s and 6.9s: keep "capacitors" plural where an appliance has several, since the m1 sample
+  says "the filter capacitor". No browser check (none for a safety read). `npm test` 1372 of 1372, `npx tsc -b`
+  clean, `tests/content-freeze.test.ts` untouched and passing.
