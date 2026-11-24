@@ -449,7 +449,7 @@ For every safety read:
 | Task | Module | Outcomes | Labs it carries | Watch for |
 |---|---|---|---|---|
 | [x] 6.1 write, [x] 6.1s read | M1 | 3 (`lo3` is the sample: paste it) | multimeter x2 | The sample is approved (A3): paste it unchanged |
-| [ ] 6.2, [ ] 6.2s | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
+| [x] 6.2 write, [ ] 6.2s read | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
 | [ ] 6.3, [ ] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [ ] 6.4, [ ] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [ ] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
@@ -2348,3 +2348,80 @@ unreviewed banner that 2.1 removed). No code.
   `a39efc3`. **Decision:** 6.11 now names `src/interactives/meter/MeterLab.tsx` for the one `FREE_SAMPLE`
   value 6.1s flagged (the Free look part is m1-lo2-q1's case). Free look writes no `SimRecord`, so the
   research data is not touched.
+- 2026-11-25, task 6.2 write (Opus 5.5): Module 2 is in the new shape, commit `015517e`. Outline: lo1 "Designing and
+  making a PCB" (r1 "From schematic to layout", r2 "Transferring and etching the board"), lo2 "Soldering and
+  desoldering" (r1 "Making a solder joint", r2 "Removing solder from a joint"), lo3 "Kinds of power supply" (r1 "Four
+  kinds of power supply"), lo4 "Building a regulated power supply" (r1 "Following the voltage through a supply", r2
+  "Assembling the supply and powering it up", lab1 "Power supply lab: build and test a supply", `psu` preset
+  `assembly`, 10 min). Prose words 320, 340, 266, 440, 404, 436, 347; every reading computes to 5 min. **lo1's title is
+  now the full Budget of Work wording** ("..., including design software and layout transfer techniques"), so its
+  competency line prints; `NO_COMPETENCY_LINE` in `tests/course-content.test.ts` is now `[]` with its comment
+  rewritten (mutation: the short title back fails `competency-missing`). The 3.5 rename is done: "Heat the joint, not
+  the solder" is gone from every surface (the phrase survives only as body teaching, "heating the pad and the lead
+  together", which is the skill, not a surface).
+- 6.2, **for the 6.2s safety read, every safety sentence and power transition.** Old lo1 safety (etchant, UV, transfer
+  iron): word for word in lo1 r2's safety block. Old lo1 steps: all six in lo1 r2's steps; **the PCB lab toner-sheet
+  sentence is word for word in step 1**; added: measure the 50 mm bar (step 1), rest the iron on its stand and switch it
+  off and unplug it after the transfer (step 3), gloves and eye protection named in the etch step (5). Old lo1 note
+  (track width) word for word in lo1 r1. Old lo2 safety (300 to 400 degrees, stand, ventilation, never flick solder):
+  word for word in lo2 r1's safety block; **added there**: solder only on an unplugged board; if it has ever been
+  powered, measure the filter capacitor on DC volts, discharge through a bleeder and measure again until close to zero
+  before the iron touches it; wash hands, no eating or drinking at the bench. lo2 r1 steps: the old five word for
+  word as steps 2 to 6, plus a new step 1 (the unplugged and discharged check) and "Rest the iron in its stand" in
+  step 5. **New lo2 r2 safety**: pump and braid solder as hot as the tip, point the pump away from people, let braid
+  cool, and the same unplugged and discharged board rule. Old lo3 had no safety; **new lo3 safety**: a switching
+  supply's input capacitor charges to about 310 V from a 220 V outlet and can stay charged; a positive list (only
+  insulated probes and bleeder clips until a meter on DC volts shows it close to zero); open one only in the workshop
+  with the teacher. Old lo4 safety (primary at mains; wire and insulate the primary before an outlet; never work on
+  the primary plugged in): word for word in lo4 r2's first safety block. Old lo4 note (electrolytic backwards heats,
+  vents, bursts; check the stripe twice; easy and loud): word for word, **promoted to a `safety` block** (it injures).
+  **Added in lo4 r2 safety**: plug a built supply in only in the workshop with the teacher; while plugged in, only meter
+  probes and clips touch the board, only on the low voltage side named as a positive list (rectifier, filter capacitor,
+  regulator, output terminals), everything else including primary wiring, inlet, fuse and switch off limits; clip leads
+  on before the plug goes in; a probe may be moved while running only on the low voltage side by its insulated grip
+  (this is what Task 2 step 6 requires, so it is permitted, not banned; Task 1's "connect your meter before you apply
+  power" is the default); measure, discharge and measure again before anything else touches; heatsink before the
+  loaded test and let the regulator cool. **lo4 r2 power trace:** 1 to 5 "unplugged"/"Still unplugged"; 6 meter clipped
+  with the supply still unplugged and no load, only then plugged in, stop at once on sparks, smoke or a hot smell; 7
+  pull the plug, measure, discharge, measure again to close to zero, connect the load while isolated; 8 restore and read
+  under load, same stop condition; 9 pull the plug, discharge and re-measure, let the regulator cool, correct a fault
+  while isolated, disconnect the load and go back to step 6. Old step "Power up with no load and confirm the output
+  voltage, then repeat under load" is steps 6 to 8 with the isolation between them (Task 1 step 7's pattern). The note
+  says the supply is plugged in only in steps 6 and 8.
+- 6.2, **hand checks.** Rule 8: every title, section name, `learn` line and the lab brief read against the 12 m2 quiz
+  keys and the 8 bank keys by meaning. Changed one learn line during the check ("Estimate the ripple left on a filter
+  capacitor" to "Work out how far a filter capacitor droops between pulses") so the word "ripple" is not on a surface
+  beside b-m2-c3-a, whose key is the only option saying "ripple". **For 6.2s to judge:** lo4 r1 "Describe how a
+  variable supply sets its output" and its body sentence (output can be set only as high as the input trough less about
+  2 V) teach the concept b-m2-c4-b keys, without its case (no 9 V, no "will not rise"); lo4 r1's text on a bridge
+  topping up twice per cycle teaches what b-m2-c3-b and m2-lo4-q2 key, in neither's words. Rule 9: the bank's numbers
+  are 12 V, 13 V and 9 V; the readings use a 7805 at 5 V (0.4 A from 11 V for the heat example; 8 V RMS, bridge,
+  1000 uF, 0.3 A, 60 Hz for the ripple example, trough 7.4 V against 7 V), a 50 mm print bar measured at 47 mm, a 220 uF
+  capacitor desoldered at 350 degrees. The old lo3 case "12 volt regulator fed from 20 volts at half an amp" is gone (it
+  was also the lab's own 12 V and 500 mA). No example value equals a lab capacitor choice (100, 470, 2200, 4700 uF).
+  Rule 10: no example uses a formative case (m2-lo4-q1 is 12 V, 10.5 V, 500 mA). Rule 11: all twelve m2 quiz items
+  answered from the new text; lo1-q2 was not answerable from the old lesson (it never said why the print is mirrored),
+  so lo1 r2 now explains it; no rationale contradicted (lo4-q2's "two diodes" agrees with lo4 r1's 1.4 V drop).
+- 6.2, **decisions.** (1) No diagram: nothing spatial needed one that the tables and steps do not already say. (2) lo3
+  is one reading (404 words); a second would be padding. (3) The lab sits after both lo4 readings (lessons.md 2's
+  order), and its brief says how it scores ("the fewer configurations you test before one holds, the higher your
+  score", which is `PowerSupplySim`'s 1 minus 0.2 per extra configuration) and never which rectifier or capacitor.
+  (4) lo1 r1 states the PCB lab's numbers (1.5 mm, 2.0 mm on a power pad, 1.0 mm minimum width, 0.5 mm clearance, from
+  `pcb.ts` and `pcbCheck.ts`); these are rules the lab's own check prints, not a layout.
+- 6.2, **files beyond the plan's list:** `tests/player.test.tsx` (one m2 key, `lo2/l1` to `lo2/r1`, as 6.1 predicted;
+  no other m2 key in any test pointed at a legacy item) and `tests/course-content.test.ts` (the pinned exception).
+- 6.2, mutation checks (each restored from a byte copy, `cmp` clean): lo1's short title back (`competency-missing`, 1
+  failed); an em dash in a reading title, b-m2-c1-b's keyed option pasted into lo1 r1 text, and the lab preset changed,
+  together (`dash`, `bank-case`, and the freeze's labs hash: 2 tests failed). Red first: none possible (no new test).
+- 6.2, browser check (epas-dev, light; JS reads of the live DOM). **390 x 844:** cleared storage, declined consent; the
+  module page lists 14 items, **four competency lines** (lo1's now printed), every lesson row locked with "Opens after
+  the pre-test"; sat the 4-question pre-test through the page; read all seven readings: one `h1` each, the authored
+  `h2`s, safety notes where written (two in lo4 r2), steps 6, 6, 9, examples, the terms list, `scrollWidth` 390 and no
+  element past the right edge outside a table wrapper. Lab from its item: brief shown, simulator mounted; tested half
+  wave 100u (not stable, score 0), then full wave bridge 4700u (stable): two `psu` records for m2 with
+  `preset: 'assembly'`, the second score 0.8. lo2 practice quiz: answered from the reading, "You scored 3 out of 3",
+  "Go to next item" shown. **1280 x 800:** article 656 on every reading, tables 576 with no inner scroll, the lab
+  frame 925, outline with the four section names, `scrollWidth` 1265 as before. Console: only the dev server's
+  WebSocket noise and a duplicate-key warning on "Colour" and "Digit" in the tab's log, the one 6.1 traced to m1's
+  old four-column table (no m2 table has a repeated header); I did not reload to confirm it is only old history.
+- 6.2 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
