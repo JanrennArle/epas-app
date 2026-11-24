@@ -1214,3 +1214,54 @@ body.lab-fullscreen { overflow: hidden; }
   .scale i { background: CanvasText; }
   .scale i.c { background: Highlight; }
 }
+
+/* ---------- Evaluate (screens/evaluate.md) ----------
+   The survey as the shared option rows and a five-point scale of 44px pills. Saving is
+   Evaluate.tsx's and unchanged: a pill is a real radio, so the arrow keys move along it. */
+.evaluate h1 { margin-top: 8px; }
+.evaluate .lede { margin: 16px 0 8px; color: var(--ink-2); }
+.evaluate p.meta { margin: 0 0 8px; }
+.evaluate .ev-group, .evaluate .ev-item { min-width: 0; margin: 0; padding: 0; border: 0; }
+.evaluate .ev-group { margin: 24px 0 8px; }
+.evaluate .ev-group legend {
+  float: left; width: 100%; margin: 0 0 12px; padding: 0;
+  font-size: var(--text-md); line-height: var(--text-md-lh); font-weight: 650; color: var(--ink);
+}
+.evaluate .ev-group legend + * { clear: both; }
+.evaluate .ev-category { margin: 40px 0 0; }
+.evaluate .ev-category h2 {
+  margin: 0 0 4px; font-size: var(--text-sm); line-height: var(--text-sm-lh); font-weight: 600; color: var(--ink-3);
+}
+.evaluate .ev-item { padding: 20px 0 22px; border-top: 1px solid var(--line); }
+.evaluate .ev-item:first-of-type { border-top: 0; }
+.evaluate .ev-item legend {
+  float: left; width: 100%; margin: 0 0 14px; padding: 0;
+  font-size: var(--text-md); line-height: var(--text-md-lh); font-weight: 600; color: var(--ink);
+}
+.evaluate .ev-item legend + * { clear: both; }
+.likert { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 8px; }
+.likert .pill {
+  position: relative; display: grid; place-items: center; min-height: 44px; border-radius: var(--radius-pill);
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--control-line); cursor: pointer;
+  font-size: var(--text-md); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums;
+  transition: box-shadow var(--dur-press) ease, background-color var(--dur-press) ease, transform var(--dur-press) var(--ease-out);
+}
+.likert .pill:active { transform: scale(0.97); }
+.likert .pill input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.likert .pill:has(input:checked) { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); color: var(--accent); }
+.likert .pill:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .likert .pill:not(:has(input:checked)):hover { box-shadow: inset 0 0 0 1px var(--ink-3); }
+}
+.likert-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: var(--text-xs); line-height: 1.385; color: var(--ink-3); }
+.evaluate .ev-comments { display: block; margin: 40px 0 10px; font-size: var(--text-md); font-weight: 650; color: var(--ink); }
+.textarea {
+  display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--control-line);
+  font: inherit; font-size: var(--text-md); line-height: var(--text-md-lh); resize: vertical;
+  transition: box-shadow var(--dur-press) ease;
+}
+.textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px var(--accent-soft); }
+.evaluate .ev-status { margin: 24px 0 8px; color: var(--ink-2); }
+.evaluate > .btn { margin-top: 20px; }
+@media (prefers-reduced-motion: reduce) { .likert .pill:active { transform: none; } }

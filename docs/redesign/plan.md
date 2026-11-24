@@ -402,7 +402,7 @@ the spec.
 Read `screens/progress.md`. Files: `src/routes/Progress.tsx` (find). Tests: `tests/export.test.ts` and
 `tests/merge.test.ts` (find) unchanged. Browser: as the spec, including the byte comparison.
 
-### [ ] 5.3 Evaluate · Sonnet
+### [x] 5.3 Evaluate · Sonnet
 Read `screens/evaluate.md`. Files: `src/routes/Evaluate.tsx` (find). Tests: `tests/survey.test.ts`
 (find) unchanged. Browser: as the spec.
 
@@ -2090,3 +2090,7 @@ unreviewed banner that 2.1 removed). No code.
   taking part in the study", Evaluate card shows "Answered", the survey-count note gone. Keyboard: Tab from "Open the
   survey" reaches Teacher with a 2.4px blue focus ring; Enter goes to `#/teacher` with Progress the current tab.
 - 5.2 checks: `npm test` 1321 of 1321, `npx tsc -b` clean.
+- 2026-11-18, task 5.3 (Sonnet 5.5): Evaluate. `src/routes/Evaluate.tsx` restyled to `screens/evaluate.md` (`.reading.evaluate`, back link to Progress, respondent as the shared `.option` rows, each category an `h2` with its statements as hairline-parted fieldsets, each a five-pill `.likert` scale of real radios, end labels "Strongly disagree" and "Strongly agree" under it, a `.textarea`). CSS block "Evaluate" appended to `src/index.css`. Save logic (debounce, unmount flush, `setSurvey` on every click), the 20 items, the reserved keys and all copy are untouched; `tests/survey.test.ts`, the freeze test and the rest pass (1321 of 1321), `npx tsc -b` clean. No new test (styling only, as the plan says).
+- 5.3, **decisions:** (1) the spec says "One primary Submit", but today nothing is submitted: answers save as you click, and CLAUDE.md and the spec both pin when they are saved. A Submit that does nothing would be false, so the primary plate is "Done" (a link to Progress; the unmount flush writes the last keystroke), and the status line still says there is nothing to submit. (2) A pill shows 1 to 5; its word is a visually hidden span inside the label, so a screen reader hears "3 Neutral" while only the two end words are drawn (the end labels are `aria-hidden` to avoid reading them twice). (3) The word "Strongly agree" etc. are the existing LIKERT strings, unchanged.
+- 5.3, browser check (epas-dev, declined consent, storage cleared; JS reads plus screenshots). **390:** no horizontal scroll (scrollWidth 390), 100 pills (20 items x 5), every pill 44 px high and at least 54 px wide, h1 30 px; keyboard only: focused the first pill, three ArrowRights selected 4, the focus ring is a 3 px solid outline on the pill, and `epas.v1` `survey` held `{fs1: 4}` after the debounce, matching what was chosen. **1280:** reading column 656 px, pills 44 x 109, no horizontal scroll, categories and hairlines read cleanly. Not done: a pass answering all twenty by keyboard only, and the respondent rows by keyboard (same native radio behaviour).
+
