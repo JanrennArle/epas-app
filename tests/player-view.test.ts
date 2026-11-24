@@ -35,36 +35,36 @@ const m2 = mod('m2')
 
 describe('playerView: the next-item bar (design-system.md 7.5)', () => {
   it('a reading not yet done: primary "Go to next item", which marks it done and goes to the next item', () => {
-    const v = view(m1, 'lo1/l1', PRE)
+    const v = view(m1, 'lo1/r2', PRE)
     expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo1/quiz').route, variant: 'primary', effect: 'mark-and-go' })
     expect(v.quiet).toBeNull()
   })
 
   it('a reading already done only navigates', () => {
-    const v = view(m1, 'lo1/l1', { ...PRE, itemsDone: { 'lo1/l1': 't' } })
+    const v = view(m1, 'lo1/r2', { ...PRE, itemsDone: { 'lo1/r2': 't' } })
     expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo1/quiz').route, variant: 'primary', effect: 'go' })
   })
 
   it('a lab not yet marked: "Mark lab as done" in the secondary style, which stays on the lab', () => {
-    const v = view(m1, 'lo2/l1-lab1', PRE)
-    expect(v.primary).toEqual({ label: 'Mark lab as done', to: item(m1, 'lo2/l1-lab1').route, variant: 'secondary', effect: 'mark' })
+    const v = view(m1, 'lo2/lab1', PRE)
+    expect(v.primary).toEqual({ label: 'Mark lab as done', to: item(m1, 'lo2/lab1').route, variant: 'secondary', effect: 'mark' })
     expect(v.quiet).toBeNull()
   })
 
   it('a lab marked: "Go to next item", navigation only', () => {
-    const v = view(m1, 'lo2/l1-lab1', { ...PRE, itemsDone: { 'lo2/l1-lab1': 't' } })
+    const v = view(m1, 'lo2/lab1', { ...PRE, itemsDone: { 'lo2/lab1': 't' } })
     expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo2/quiz').route, variant: 'primary', effect: 'go' })
   })
 
   it('a practice quiz not submitted: no primary, a quiet "Skip for now" that marks nothing', () => {
     const v = view(m1, 'lo1/quiz', PRE)
     expect(v.primary).toBeNull()
-    expect(v.quiet).toEqual({ label: 'Skip for now', to: item(m1, 'lo2/l1').route, variant: 'quiet', effect: 'go' })
+    expect(v.quiet).toEqual({ label: 'Skip for now', to: item(m1, 'lo2/r1').route, variant: 'quiet', effect: 'go' })
   })
 
   it('a practice quiz complete: "Go to next item", navigation only', () => {
     const v = view(m1, 'lo1/quiz', { ...PRE, completedOutcomes: ['lo1'] })
-    expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo2/l1').route, variant: 'primary', effect: 'go' })
+    expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo2/r1').route, variant: 'primary', effect: 'go' })
     expect(v.quiet).toBeNull()
   })
 
@@ -75,7 +75,7 @@ describe('playerView: the next-item bar (design-system.md 7.5)', () => {
 
   it('a practice quiz just submitted: "Go to next item", which completes the outcome and goes on', () => {
     const v = submitted(m1, 'lo1/quiz', PRE)
-    expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo2/l1').route, variant: 'primary', effect: 'complete-and-go' })
+    expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo2/r1').route, variant: 'primary', effect: 'complete-and-go' })
     expect(v.quiet).toBeNull()
   })
 
@@ -86,12 +86,12 @@ describe('playerView: the next-item bar (design-system.md 7.5)', () => {
 
   it('a quiz already complete and submitted again only navigates', () => {
     const v = submitted(m1, 'lo1/quiz', { ...PRE, completedOutcomes: ['lo1'] })
-    expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo2/l1').route, variant: 'primary', effect: 'go' })
+    expect(v.primary).toEqual({ label: 'Go to next item', to: item(m1, 'lo2/r1').route, variant: 'primary', effect: 'go' })
   })
 
   it('"submitted" changes nothing for a reading, a lab, a task or a locked quiz', () => {
-    expect(submitted(m1, 'lo1/l1', PRE).primary).toEqual(view(m1, 'lo1/l1', PRE).primary)
-    expect(submitted(m1, 'lo2/l1-lab1', PRE).primary).toEqual(view(m1, 'lo2/l1-lab1', PRE).primary)
+    expect(submitted(m1, 'lo1/r1', PRE).primary).toEqual(view(m1, 'lo1/r1', PRE).primary)
+    expect(submitted(m1, 'lo2/lab1', PRE).primary).toEqual(view(m1, 'lo2/lab1', PRE).primary)
     expect(submitted(m2, 'task/t1', PRE).primary).toEqual(view(m2, 'task/t1', PRE).primary)
     const locked = submitted(m1, 'lo1/quiz', NONE)
     expect(locked.primary).toBeNull()
@@ -121,13 +121,13 @@ describe('playerView: the next-item bar (design-system.md 7.5)', () => {
     const v = view(m2, 'task/t2', NONE)
     expect(v.primary).toEqual({ label: 'Take the pre-test first', to: '/m/m2/test/pre', variant: 'primary', effect: 'go' })
     // A reading done with old progress and no pre-test: the quiz after it is locked.
-    const r = view(m1, 'lo1/l1', { ...NONE, itemsDone: { 'lo1/l1': 't' } })
+    const r = view(m1, 'lo1/r2', { ...NONE, itemsDone: { 'lo1/r2': 't' } })
     expect(r.primary?.label).toBe('Take the pre-test first')
     expect(r.primary?.effect).toBe('go')
   })
 
   it('a locked item offers nothing in the bar: the lock card holds the one primary', () => {
-    for (const key of ['lo1/l1', 'lo2/l1-lab1', 'lo1/quiz']) {
+    for (const key of ['lo1/r1', 'lo2/lab1', 'lo1/quiz']) {
       const v = view(m1, key, NONE)
       expect(v.state, key).toBe('locked')
       expect(v.primary, key).toBeNull()
@@ -161,12 +161,12 @@ describe('playerView: the next-item bar (design-system.md 7.5)', () => {
 
 describe('playerView: Previous and where an item leads', () => {
   it('Previous is the item before, by route', () => {
-    expect(view(m1, 'lo1/quiz', PRE).prev).toBe(item(m1, 'lo1/l1').route)
-    expect(view(m1, 'lo2/l1', PRE).prev).toBe(item(m1, 'lo1/quiz').route)
+    expect(view(m1, 'lo1/quiz', PRE).prev).toBe(item(m1, 'lo1/r2').route)
+    expect(view(m1, 'lo2/r1', PRE).prev).toBe(item(m1, 'lo1/quiz').route)
   })
 
   it('Previous never leads back into a test: a retake after the lesson would rewrite the pre-test', () => {
-    expect(view(m1, 'lo1/l1', PRE).prev).toBeNull()
+    expect(view(m1, 'lo1/r1', PRE).prev).toBeNull()
     for (const m of MODULES) {
       for (const i of itemsOf(m)) {
         const prev = playerView(m, MODULES, outlineOf(m), PRE, i, null).prev
@@ -193,20 +193,20 @@ describe('playerView: Previous and where an item leads', () => {
   })
 
   it('after: the next item\'s route, used when a quiz is finished in its own body', () => {
-    expect(view(m1, 'lo1/quiz', PRE).after).toBe(item(m1, 'lo2/l1').route)
+    expect(view(m1, 'lo1/quiz', PRE).after).toBe(item(m1, 'lo2/r1').route)
   })
 })
 
 describe('playerView: the outline (design-system.md 7.3)', () => {
   it('the current row is the item on screen, not the first item still open', () => {
-    const v = view(m1, 'lo2/l1', PRE)
+    const v = view(m1, 'lo2/r1', PRE)
     const current = v.sections.flatMap(s => s.rows).filter(r => r.current).map(r => r.key)
-    expect(current).toEqual(['lo2/l1'])
+    expect(current).toEqual(['lo2/r1'])
     expect(v.currentSection).toBe('lo2')
   })
 
   it('the head: module title, "Module n • Week", and "d of t items done"', () => {
-    const v = view(m1, 'lo1/l1', { ...PRE, itemsDone: { 'lo1/l1': 't' } })
+    const v = view(m1, 'lo1/r1', { ...PRE, itemsDone: { 'lo1/r1': 't' } })
     expect(v.title).toBe(m1.title)
     expect(v.meta).toBe(`Module 1 • ${m1.week}`)
     expect(v.words).toBe(`2 of ${v.progress.total} items done`)
@@ -214,7 +214,7 @@ describe('playerView: the outline (design-system.md 7.3)', () => {
   })
 
   it('rows keep the module page\'s states and lock reason, and the section counts', () => {
-    const v = view(m1, 'lo1/l1', NONE)
+    const v = view(m1, 'lo1/r1', NONE)
     const rows = v.sections.flatMap(s => s.rows)
     expect(rows.find(r => r.key === 'pre')?.state).toBe('todo')
     expect(rows.find(r => r.key === 'lo1/quiz')?.lockReason).toBe('Opens after the pre-test')
@@ -222,18 +222,18 @@ describe('playerView: the outline (design-system.md 7.3)', () => {
   })
 
   it('the scale matches Home and the module page: no blue tick on a module not started', () => {
-    expect(view(m1, 'lo1/l1', NONE).ticks.every(t => t.state === 'todo')).toBe(true)
-    const started = view(m1, 'lo1/l1', PRE).ticks
+    expect(view(m1, 'lo1/r1', NONE).ticks.every(t => t.state === 'todo')).toBe(true)
+    const started = view(m1, 'lo1/r1', PRE).ticks
     expect(started.map(t => t.state).slice(0, 2)).toEqual(['done', 'current'])
   })
 
   it('the landing tick is the one item just finished, only when it is done, and only one', () => {
-    const f = { ...PRE, itemsDone: { 'lo1/l1': 't' } }
-    const v = view(m1, 'lo1/quiz', f, 'lo1/l1')
+    const f = { ...PRE, itemsDone: { 'lo1/r1': 't' } }
+    const v = view(m1, 'lo1/quiz', f, 'lo1/r1')
     expect(v.ticks.map(t => t.land)).toEqual(v.ticks.map((_, i) => i === 1))
     expect(view(m1, 'lo1/quiz', f, null).ticks.some(t => t.land)).toBe(false)
     // Not done (a stale key): nothing lands.
-    expect(view(m1, 'lo1/quiz', f, 'lo2/l1').ticks.some(t => t.land)).toBe(false)
+    expect(view(m1, 'lo1/quiz', f, 'lo2/r1').ticks.some(t => t.land)).toBe(false)
     // A bench task has no tick, so nothing lands for it.
     expect(view(m2, 'post', { ...PRE, itemsDone: { 'task/t1': 't' } }, 'task/t1').ticks.some(t => t.land)).toBe(false)
   })

@@ -1,4 +1,4 @@
-import type { Block, LabItem, LearningOutcome, Module, ReadingItem } from '../../../src/lib/types'
+import type { Block, LabItem, LearningOutcome, Lesson, Module, ReadingItem } from '../../../src/lib/types'
 import { BANK } from '../../../src/content/bank'
 import { proseWords } from '../../../src/lib/course'
 import { goodModule } from './good'
@@ -90,6 +90,36 @@ if (!POST_STEM) throw new Error('bank item b-m1-c1-b is missing')
 
 const EM = '\u2014'
 const EN = '\u2013'
+
+/**
+ * Turns Module 1's `lo1` back into the legacy shape and returns its lesson.
+ * Until 6.10 the guard still reads legacy outcomes (Modules 2 to 9), and these
+ * fixtures prove it does. Module 1 itself has no legacy outcome since 6.1, so
+ * the lesson is `lo1` as it was on master, copied here: test data, not content.
+ */
+function legacyLo1(m: Module): Lesson {
+  const o = outcome(m, 'lo1')
+  delete o.items
+  delete o.name
+  const lesson: Lesson = {
+    id: 'l1',
+    title: 'What servicing actually involves',
+    blocks: [
+      { kind: 'text', md: 'Servicing an electronic product means restoring it to its working condition by finding the fault, correcting it, and proving the repair.' },
+      { kind: 'safety', md: 'Never open a mains-powered appliance while it is plugged in. Unplug it, then confirm with a meter that stored charge has drained before touching any internal part.' },
+      { kind: 'steps', items: [
+        'Confirm the complaint. Operate the unit yourself and see the fault.',
+        'Isolate the unit from the supply before opening it.',
+        'Inspect visually for burning, swelling, corrosion, or broken joints.',
+        'Divide the system into stages and test from the power source outward.',
+        'Repair or replace the confirmed faulty part.',
+        'Reassemble, then test the unit under normal operation before returning it.',
+      ] },
+    ],
+  }
+  o.lessons = [lesson]
+  return lesson
+}
 
 export const BAD: CourseFixture[] = [
   // Each outcome has exactly one of `lessons` and `items`.
@@ -216,9 +246,7 @@ export const BAD: CourseFixture[] = [
     r1.blocks.push({ kind: 'diagram', diagramId: 'no-such-diagram', alt: 'A drawing of a meter.' })
   }, ['probe-hold']),
   variant('a diagram in a legacy lesson that is not in the registry', ['diagram'], ({ m }) => {
-    const lesson = outcome(m, 'lo1').lessons?.[0]
-    if (!lesson) throw new Error('no legacy lesson')
-    lesson.blocks.push({ kind: 'diagram', diagramId: 'no-such-diagram', alt: 'A drawing of a bench.' })
+    legacyLo1(m).blocks.push({ kind: 'diagram', diagramId: 'no-such-diagram', alt: 'A drawing of a bench.' })
   }),
 
   // No em dash and no en dash.
@@ -246,9 +274,7 @@ export const BAD: CourseFixture[] = [
     r1.blocks.push({ kind: 'diagram', diagramId: 'probe-hold', alt: 'Two probes.', caption: `Probes ${EM} held by the grips` })
   }, ['probe-hold']),
   variant('an en dash in a legacy lesson', ['dash'], ({ m }) => {
-    const lesson = outcome(m, 'lo1').lessons?.[0]
-    if (!lesson) throw new Error('no legacy lesson')
-    lesson.blocks.push({ kind: 'note', md: `Steps 1${EN}3 come first.` })
+    legacyLo1(m).blocks.push({ kind: 'note', md: `Steps 1${EN}3 come first.` })
   }),
 
   // Surfaces do not carry answers. Module 1 keys: m1-lo3-q1 "It is within
@@ -319,6 +345,8 @@ export const BAD: CourseFixture[] = [
     outcome(m, 'lo2').name = lo3.name ?? ''
   }),
   variant('a name equal to another outcome\'s title', ['name-unique'], ({ m, lo3 }) => {
+    // lo1 unnamed, so the outline shows its title (since 6.1 the real lo1 has a name).
+    delete outcome(m, 'lo1').name
     lo3.name = outcome(m, 'lo1').title
   }),
 
@@ -388,6 +416,7 @@ export const EDGE: CourseFixture[] = [
     r1.blocks.push({ kind: 'text', md: 'When the reading sits inside the band, it is within tolerance and is good.' })
   }),
   variant('a legacy outcome with a name', [], ({ m }) => {
+    legacyLo1(m)
     outcome(m, 'lo1').name = 'What servicing involves'
   }),
 ]

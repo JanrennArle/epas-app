@@ -125,7 +125,7 @@ describe('/m/:moduleId/lo/:outcomeId redirects to an item', () => {
     const m = mod('m1')
     const o = m.outcomes[0]!
     renderApp([`/m/m1/lo/${o.id}`])
-    const first = o.lessons?.[0]?.id
+    const first = outcomeItems(o)[0]?.id
     expect(first).toBeTruthy()
     expect(here).toBe(`/m/m1/lo/${o.id}/${first}`)
   })

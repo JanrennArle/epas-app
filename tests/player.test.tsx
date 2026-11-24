@@ -152,8 +152,8 @@ beforeEach(() => {
 describe('changing item in one mounted router (player.md "Done when")', () => {
   it('a reading to another reading: body, h1 and current outline row are all the second item\'s', () => {
     preTest('m1')
-    const a = find(m1, 'lo1/l1')
-    const b = find(m1, 'lo2/l1')
+    const a = find(m1, 'lo1/r1')
+    const b = find(m1, 'lo2/r1')
     renderApp(a.route)
     expect(h1()).toHaveTextContent(a.title)
     expect(screen.getByText(readingText(m1, a.key))).toBeInTheDocument()
@@ -192,8 +192,8 @@ describe('changing item in one mounted router (player.md "Done when")', () => {
   it('a lab to another lab: the second is a fresh mount, so no run of the first survives', () => {
     // Both are the multimeter, so without the key React would reuse the first lab's instance.
     preTest('m1')
-    const a = find(m1, 'lo2/l1-lab1')
-    const b = find(m1, 'lo3/l1-lab1')
+    const a = find(m1, 'lo2/lab1')
+    const b = find(m1, 'lo3/lab1')
     renderApp(a.route)
     expect(sims.mounts).toHaveLength(1)
     chooseRow(outlineNav(), b.route)
@@ -205,8 +205,8 @@ describe('changing item in one mounted router (player.md "Done when")', () => {
 
   it('choosing an outline row moves to that item, scrolls to the top and focuses its h1', () => {
     preTest('m1')
-    const a = find(m1, 'lo1/l1')
-    const b = find(m1, 'lo3/l1')
+    const a = find(m1, 'lo1/r1')
+    const b = find(m1, 'lo3/r1')
     renderApp(a.route)
     const scroll = vi.fn()
     window.scrollTo = scroll as unknown as typeof window.scrollTo
@@ -219,14 +219,14 @@ describe('changing item in one mounted router (player.md "Done when")', () => {
 
   it('does not take focus on the first arrival', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     expect(document.activeElement).not.toBe(h1())
   })
 })
 
 describe('a locked item', () => {
   it('a reading before the pre-test: the lock card, none of the item\'s text, no next action', () => {
-    const a = find(m1, 'lo1/l1')
+    const a = find(m1, 'lo1/r1')
     renderApp(a.route)
     expect(h1()).toHaveTextContent(a.title)
     expect(screen.getByText('This opens after the pre-test')).toBeInTheDocument()
@@ -237,27 +237,27 @@ describe('a locked item', () => {
   })
 
   it('a lab before the pre-test is neither looked up nor mounted', () => {
-    renderApp(find(m1, 'lo2/l1-lab1').route)
+    renderApp(find(m1, 'lo2/lab1').route)
     expect(screen.getByText('This opens after the pre-test')).toBeInTheDocument()
     expect(sims.requested).toEqual([])
     expect(sims.mounts).toEqual([])
   })
 
   it('moving from an open item to a locked one locks the body', () => {
-    const a = find(m1, 'lo1/l1')
+    const a = find(m1, 'lo1/r1')
     markItemDone('m1', a.key)
     renderApp(a.route)
     expect(screen.getByText(readingText(m1, a.key))).toBeInTheDocument()
-    go(find(m1, 'lo2/l1').route)
+    go(find(m1, 'lo2/r1').route)
     expect(screen.getByText('This opens after the pre-test')).toBeInTheDocument()
-    expect(screen.queryByText(readingText(m1, 'lo2/l1'))).toBeNull()
+    expect(screen.queryByText(readingText(m1, 'lo2/r1'))).toBeNull()
   })
 })
 
 describe('the next-item bar', () => {
   it('"Go to next item" on a reading records itemsDone for that key, changes nothing else, and moves on', () => {
     preTest('m1')
-    const a = find(m1, 'lo1/l1')
+    const a = find(m1, 'lo1/r2')
     renderApp(a.route)
     const before = loadState()
     fireEvent.click(screen.getByRole('link', { name: /Go to next item/ }))
@@ -276,19 +276,19 @@ describe('the next-item bar', () => {
     renderApp(find(m1, 'lo1/quiz').route)
     const before = JSON.stringify(loadState())
     fireEvent.click(screen.getByRole('link', { name: 'Previous item' }))
-    expect(here).toBe(find(m1, 'lo1/l1').route)
+    expect(here).toBe(find(m1, 'lo1/r2').route)
     expect(JSON.stringify(loadState())).toBe(before)
   })
 
   it('no Previous on the first reading: it would lead back into the pre-test', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     expect(screen.queryByRole('link', { name: 'Previous item' })).toBeNull()
   })
 
   it('"Mark lab as done" marks the lab, turns into "Go to next item" and does not remount the lab', () => {
     preTest('m1')
-    const lab = find(m1, 'lo2/l1-lab1')
+    const lab = find(m1, 'lo2/lab1')
     renderApp(lab.route)
     expect(sims.mounts).toHaveLength(1)
     const before = loadState()
@@ -308,7 +308,7 @@ describe('the next-item bar', () => {
   // replaced the element focus was on and the keyboard fell to the page body.
   it('after "Mark lab as done", focus is on the "Go to next item" that replaced it', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo2/l1-lab1').route)
+    renderApp(find(m1, 'lo2/lab1').route)
     const mark = screen.getByRole('button', { name: 'Mark lab as done' })
     mark.focus()
     fireEvent.click(mark, { detail: 0 })
@@ -317,9 +317,9 @@ describe('the next-item bar', () => {
 
   it('the lab gets exactly the simId, config and moduleId of its block', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo3/l1-lab1').route)
+    renderApp(find(m1, 'lo3/lab1').route)
     const o = m1.outcomes.find(x => x.id === 'lo3')!
-    const lab = outcomeItems(o).find(i => i.id === 'l1-lab1')
+    const lab = outcomeItems(o).find(i => i.id === 'lab1')
     if (!lab || lab.kind !== 'lab') throw new Error('no lab')
     expect(sims.requested).toEqual([lab.simId])
     expect(sims.mounts).toEqual([{ moduleId: 'm1', config: lab.config }])
@@ -331,7 +331,7 @@ describe('the next-item bar', () => {
     expect(screen.queryByRole('link', { name: /Go to next item/ })).toBeNull()
     const before = JSON.stringify(loadState())
     fireEvent.click(screen.getByRole('link', { name: 'Skip for now' }))
-    expect(here).toBe(find(m1, 'lo2/l1').route)
+    expect(here).toBe(find(m1, 'lo2/r1').route)
     expect(JSON.stringify(loadState())).toBe(before)
   })
 
@@ -397,7 +397,7 @@ describe('the next-item bar', () => {
 
   it('the player bar\'s count follows a lab marked in place', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo2/l1-lab1').route)
+    renderApp(find(m1, 'lo2/lab1').route)
     const bar = document.querySelector('.playerbar')!
     expect(bar.textContent).toMatch(/1 of \d+ items done/)
     fireEvent.click(screen.getByRole('button', { name: 'Mark lab as done' }))
@@ -418,13 +418,13 @@ describe('the outline drawer (below 1024 px)', () => {
 
   it('is not a dialog while closed', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('opens as a modal dialog, moves focus to its close button and locks the page scroll', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     const dialog = open()
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(dialog).toHaveAttribute('id', 'outline')
@@ -434,7 +434,7 @@ describe('the outline drawer (below 1024 px)', () => {
 
   it('traps focus: Tab from the last stop goes to the first, Shift+Tab from the first to the last', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     const dialog = open()
     const stops = focusables(dialog)
     expect(stops.length).toBeGreaterThan(2)
@@ -449,7 +449,7 @@ describe('the outline drawer (below 1024 px)', () => {
 
   it('pulls focus back in if it lands outside while open', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     const dialog = open()
     act(() => { (document.querySelector('.brand') as HTMLElement).focus() })
     expect(dialog.contains(document.activeElement)).toBe(true)
@@ -457,7 +457,7 @@ describe('the outline drawer (below 1024 px)', () => {
 
   it('Escape closes it, returns focus to the Outline button and releases the scroll', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     const dialog = open()
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -467,7 +467,7 @@ describe('the outline drawer (below 1024 px)', () => {
 
   it('the close button and the scrim close it too', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     let dialog = open()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hide the outline' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -479,9 +479,9 @@ describe('the outline drawer (below 1024 px)', () => {
 
   it('choosing an item closes it and focuses the new item\'s h1', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     const dialog = open()
-    const b = find(m1, 'lo2/l1')
+    const b = find(m1, 'lo2/r1')
     chooseRow(dialog, b.route)
     expect(here).toBe(b.route)
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -491,7 +491,7 @@ describe('the outline drawer (below 1024 px)', () => {
 
   it('leaving the player releases the scroll lock', () => {
     preTest('m1')
-    const view = renderApp(find(m1, 'lo1/l1').route)
+    const view = renderApp(find(m1, 'lo1/r1').route)
     open()
     view.unmount()
     expect(document.body.classList.contains('outline-open')).toBe(false)
@@ -501,20 +501,20 @@ describe('the outline drawer (below 1024 px)', () => {
 describe('the outline itself', () => {
   it('names the module, shows the count and opens the current item\'s section', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo2/l1').route)
+    renderApp(find(m1, 'lo2/r1').route)
     const nav = outlineNav()
     expect(screen.getByRole('heading', { level: 2, name: m1.title })).toBeInTheDocument()
-    const section = within(nav).getByRole('button', { name: new RegExp(esc(m1.outcomes[1]!.title)) })
+    const section = within(nav).getByRole('button', { name: new RegExp(esc(m1.outcomes[1]!.name ?? m1.outcomes[1]!.title)) })
     expect(section).toHaveAttribute('aria-expanded', 'true')
     // Below 1024 px the other sections start closed.
-    const other = within(nav).getByRole('button', { name: new RegExp(esc(m1.outcomes[0]!.title)) })
+    const other = within(nav).getByRole('button', { name: new RegExp(esc(m1.outcomes[0]!.name ?? m1.outcomes[0]!.title)) })
     expect(other).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(other)
     expect(other).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('a locked row is not a link and says why', () => {
-    renderApp(find(m1, 'lo1/l1').route)
+    renderApp(find(m1, 'lo1/r1').route)
     const nav = outlineNav()
     const quizRoute = find(m1, 'lo1/quiz').route
     expect(nav.querySelector(`a[href="${quizRoute}"]`)).toBeNull()
@@ -564,7 +564,7 @@ describe('the lab item and its frame (task 4.3)', () => {
 
   it('frames the lab under its name, with the saved-on-this-device line under the frame', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo2/l1-lab1').route)
+    renderApp(find(m1, 'lo2/lab1').route)
     const frame = screen.getByRole('region', { name: 'Multimeter lab' })
     expect(frame).toHaveClass('lab-frame')
     expect(within(frame).getByText('simulation probe')).toBeInTheDocument()
@@ -576,7 +576,7 @@ describe('the lab item and its frame (task 4.3)', () => {
 
   it('full screen and back is a class on the same mounted frame and never remounts the lab', () => {
     preTest('m1')
-    const lab = find(m1, 'lo2/l1-lab1')
+    const lab = find(m1, 'lo2/lab1')
     renderApp(lab.route)
     const frame = document.querySelector<HTMLElement>('.lab-frame')!
     expect(sims.mounts).toHaveLength(1)
@@ -609,7 +609,7 @@ describe('the lab item and its frame (task 4.3)', () => {
 
   it('while full screen, focus that leaves the frame is brought back to it', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo2/l1-lab1').route)
+    renderApp(find(m1, 'lo2/lab1').route)
     fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
     const exit = screen.getByRole('button', { name: 'Exit full screen' })
     screen.getByRole('button', { name: 'Mark lab as done' }).focus()
@@ -623,10 +623,10 @@ describe('the lab item and its frame (task 4.3)', () => {
 
   it('full screen does not survive a move to another lab, and leaves no scroll lock behind', () => {
     preTest('m1')
-    renderApp(find(m1, 'lo2/l1-lab1').route)
+    renderApp(find(m1, 'lo2/lab1').route)
     fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
     expect(document.body).toHaveClass('lab-fullscreen')
-    go(find(m1, 'lo3/l1-lab1').route)
+    go(find(m1, 'lo3/lab1').route)
     expect(sims.mounts).toHaveLength(2)
     expect(document.querySelector('.lab-frame')).not.toHaveClass('is-fullscreen')
     expect(document.body).not.toHaveClass('lab-fullscreen')

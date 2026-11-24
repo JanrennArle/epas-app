@@ -356,7 +356,8 @@ const REAL: Context = {
 }
 
 function check(f: CourseFixture): Violation[] {
-  return checkModule(f.module, { ...REAL, diagramIds: new Set(f.diagramIds ?? []) })
+  // The registry's own drawings resolve too, since 6.1 put one in Module 1, which every fixture is built on.
+  return checkModule(f.module, { ...REAL, diagramIds: new Set([...REAL_DIAGRAM_IDS, ...(f.diagramIds ?? [])]) })
 }
 
 function rulesOf(v: Violation[]): string[] {
@@ -411,6 +412,12 @@ describe('the nine modules, in transition mode', () => {
 describe('the lessons.md sample as Module 1 lo3', () => {
   it('passes every rule inside Module 1, against its quiz keys and the whole bank', () => {
     expect(checkModule(goodModule(), REAL)).toEqual([])
+  })
+
+  it('is Module 1 lo3 as shipped, pasted unchanged (A3)', () => {
+    const lo3 = MODULES.find(m => m.id === 'm1')?.outcomes.find(o => o.id === 'lo3')
+    expect(lo3?.name).toBe(sampleOutcome().name)
+    expect(lo3?.items).toEqual(sampleOutcome().items)
   })
 
   it('keeps Module 1 lo3 quiz as it is', () => {

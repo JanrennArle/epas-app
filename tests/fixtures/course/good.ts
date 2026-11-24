@@ -133,9 +133,11 @@ export function sampleOutcome(): LearningOutcome {
 }
 
 /**
- * Module 1 as it is today, with `lo3` replaced by the sample. The other two
- * outcomes stay in the legacy shape, which is what the guard's transition
- * mode must accept. A fresh deep copy on every call, so a fixture may edit it.
+ * Module 1 as it is today, with `lo3` replaced by the sample. Since 6.1 the
+ * module's own `lo3` is the sample, so the replacement changes nothing; it is
+ * kept so this stays the sample if `lo3` is ever edited. The fixtures that need
+ * a legacy outcome make one themselves (`legacyLo1` in bad.ts). A fresh deep
+ * copy on every call, so a fixture may edit it.
  */
 export function goodModule(): Module {
   const m = structuredClone(m1)
