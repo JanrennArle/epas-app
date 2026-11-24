@@ -468,7 +468,10 @@ Browser: one item of each kind in three modules.
 ### [ ] 6.11 Phase 6 review · Opus
 Confirm nine safety-read files exist and each names its checks. Re-run the exploit-family hunt over all
 28 section names, every reading and lab title and every `learn` line, against all 84 formative keys and
-all 56 bank keys, by hand as well as by guard. `npm test`, `npx tsc -b`.
+all 56 bank keys, by hand as well as by guard. `npm test`, `npx tsc -b`. Also (6.1s): change the Free
+look part in `src/interactives/meter/MeterLab.tsx` (`FREE_SAMPLE`, now 4.7 kilohms, yellow violet red
+gold, which is practice item `m1-lo2-q1`'s case) to a value no m1 item, bank item or reading uses; that
+one constant only, nothing else in the file. Free look records nothing, so no `SimRecord` changes.
 
 ---
 
@@ -2341,3 +2344,7 @@ unreviewed banner that 2.1 removed). No code.
   not changed); for 6.8s and 6.9s: keep "capacitors" plural where an appliance has several, since the m1 sample
   says "the filter capacitor". No browser check (none for a safety read). `npm test` 1372 of 1372, `npx tsc -b`
   clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, coordinator (Opus 5.5), after 6.1s: re-ran `npm test` (1372) and `npx tsc -b` (clean) on
+  `a39efc3`. **Decision:** 6.11 now names `src/interactives/meter/MeterLab.tsx` for the one `FREE_SAMPLE`
+  value 6.1s flagged (the Free look part is m1-lo2-q1's case). Free look writes no `SimRecord`, so the
+  research data is not touched.
