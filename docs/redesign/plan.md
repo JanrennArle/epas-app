@@ -406,7 +406,7 @@ Read `screens/progress.md`. Files: `src/routes/Progress.tsx` (find). Tests: `tes
 Read `screens/evaluate.md`. Files: `src/routes/Evaluate.tsx` (find). Tests: `tests/survey.test.ts`
 (find) unchanged. Browser: as the spec.
 
-### [ ] 5.4 Teacher and Consent · Opus
+### [x] 5.4 Teacher and Consent · Opus
 Read `screens/teacher.md`, `screens/consent.md`. Files: `src/routes/Teacher.tsx` (find),
 `src/routes/Consent.tsx` (find). Tests: unchanged, plus the gate test. Browser: as the specs, including
 the byte comparison of the merged CSV and the declined-student path.
@@ -2093,4 +2093,76 @@ unreviewed banner that 2.1 removed). No code.
 - 2026-11-18, task 5.3 (Sonnet 5.5): Evaluate. `src/routes/Evaluate.tsx` restyled to `screens/evaluate.md` (`.reading.evaluate`, back link to Progress, respondent as the shared `.option` rows, each category an `h2` with its statements as hairline-parted fieldsets, each a five-pill `.likert` scale of real radios, end labels "Strongly disagree" and "Strongly agree" under it, a `.textarea`). CSS block "Evaluate" appended to `src/index.css`. Save logic (debounce, unmount flush, `setSurvey` on every click), the 20 items, the reserved keys and all copy are untouched; `tests/survey.test.ts`, the freeze test and the rest pass (1321 of 1321), `npx tsc -b` clean. No new test (styling only, as the plan says).
 - 5.3, **decisions:** (1) the spec says "One primary Submit", but today nothing is submitted: answers save as you click, and CLAUDE.md and the spec both pin when they are saved. A Submit that does nothing would be false, so the primary plate is "Done" (a link to Progress; the unmount flush writes the last keystroke), and the status line still says there is nothing to submit. (2) A pill shows 1 to 5; its word is a visually hidden span inside the label, so a screen reader hears "3 Neutral" while only the two end words are drawn (the end labels are `aria-hidden` to avoid reading them twice). (3) The word "Strongly agree" etc. are the existing LIKERT strings, unchanged.
 - 5.3, browser check (epas-dev, declined consent, storage cleared; JS reads plus screenshots). **390:** no horizontal scroll (scrollWidth 390), 100 pills (20 items x 5), every pill 44 px high and at least 54 px wide, h1 30 px; keyboard only: focused the first pill, three ArrowRights selected 4, the focus ring is a 3 px solid outline on the pill, and `epas.v1` `survey` held `{fs1: 4}` after the debounce, matching what was chosen. **1280:** reading column 656 px, pills 44 x 109, no horizontal scroll, categories and hairlines read cleanly. Not done: a pass answering all twenty by keyboard only, and the respondent rows by keyboard (same native radio behaviour).
+- 2026-11-25, task 5.4 (Opus 5.5): Teacher and Consent. Both files were where the plan said, and both were identical to
+  `master` (`e48d8c8`) before this task. Both routes dropped `LegacyPage`. CSS: one "Consent and Teacher" block at the end
+  of `src/index.css` (`.page.consent`, `.page.tool`, `.field-label`, `.input--text`, `.field-error`, `.consent-answers`,
+  `.tool-*`, `.file-input` with its picker button drawn as the secondary capsule, `.tool-table`).
+- 5.4, **the 0.4 snapshot hole is closed for Teacher too.** New engine `src/lib/teacher.ts` holds every line of glue the
+  screen used to hold: `checkPin` (the two PIN messages as constants), `readExport` (a file's text to a `LoadedFile`, or a
+  rejection with `parseBundle`'s reason), `foldRejected`, `mergeView`, `fileRows`, `forExport`, and the three saves
+  `classFile(groups)`, `codebookFile()`, `rubricFile(groups)`. **`classFile` takes every group and filters through
+  `includedStudents` itself**, so no caller can hand it a list that skipped the consent rule. Nothing in it decides who
+  is in the study; it only calls `merge.ts`. `tests/fixtures/characterise/export-store.ts` now reads each fixture file
+  through `readExport` and builds the class table, codebook and rubric through the engine; the snapshot still passes
+  against `export.json` unchanged. `merge.ts`, `export.ts`, `tests/merge.test.ts`, `tests/export.test.ts`,
+  `tests/export-snapshot.test.ts`, `tests/shell.test.tsx` and `tests/content-freeze.test.ts` are untouched and passing.
+- 5.4, decisions: (1) **The spec's "per-file table" did not exist on master**, so it was added, derived in `fileRows`:
+  one row per file read (in load order), then one per file that could not be read; columns File, Student code, Taking
+  part (Yes, No, "No answer" for a file from before the choice) and In the class table ("Yes" only for the included
+  student's newest file, "No, a newer file is used", "No, left out", "Could not be read"). Consent is per student here
+  too: the agreeing file of a student whose files disagree reads "No, left out" (tested, mutation-checked). (2) The
+  existing summary messages are kept word for word; "Left out on purpose" and the repeated hand-in warning are now
+  `callout--caution` (the warning gained the lede "Handed in more than once"; its `role="alert"` is kept). (3) Four cards
+  as the spec lists: the PIN (locked state), "Files handed in", the read summary with the table, "Files to save". The
+  card headings "Files handed in" and "Files to save" and the table's headers are new words; the file input is labelled
+  by the first. (4) The PIN field gained a visible `<label>` "PIN" and `aria-describedby` to its error; the Consent name
+  field's label is now tied to it with `htmlFor` (it was not on master). Neither changes a word of the screen. (5) A name
+  or a PIN is typed in the sans face (`.input--text`), not the mono `.input` face, which design-system.md 11 keeps for
+  measurements. (6) No form element was added, so Enter in the PIN field still does nothing, as on master. (7) Both
+  screens are one 720 px column at every width (neither is an index, so neither splits at 1024).
+- 5.4, tests (written first, red against the old screens): `tests/teacher.test.ts` (17, engine),
+  `tests/teacher-screen.test.tsx` (12, real route table, `src/ui/download` mocked, files selected through the real input;
+  jsdom's `File` has no `text()`, so the test gives each file one), `tests/consent-screen.test.tsx` (7). The Consent text
+  test pins every text node of master's screen in order; it passed against master's file before the restyle, which is
+  what proves the pin right. The Teacher screen test compares `toCsv` of each saved file with `export.json`, and walks a
+  declined student from the Consent screen to the class table.
+- 5.4, mutation checks (byte-safe runner, every file compared with `cmp` afterwards): engine: `classFile` without
+  `includedStudents` (killed by all three files), `filesFromStudent: 1`, the oldest file reported, `research` read as
+  true (killed by all three), PIN length 3, PIN trimmed, `foldRejected` keeping read names, `fileRows` newest swapped,
+  `fileRows` deciding consent per file, the rubric filtered by consent (all three), `repeated` counting single files;
+  screen: rubric from the included list, Save not primary, the left-out callout red, the repeat warning without
+  `role="alert"`, PIN never stored, the table unwrapped, Start again keeping files, a second selection replacing the
+  first, the screen forcing `research: true`; Consent: "I agree" primary, decline recorded as yes, one word changed,
+  navigating elsewhere, the label untied. All killed. Three first survived and the tests were strengthened before the
+  rerun: `forExport` reporting `files[0]` (both files of the "twice" case had the same state), per-file consent (the
+  agreeing file was the older one), and `filesFromStudent` on the screen. `filesFromStudent: 1` still survives the
+  snapshot alone, unavoidably: `export.json` has one file per student. It is killed by both other files.
+- 5.4, **byte comparison** (epas-dev; `URL.createObjectURL` and the anchor click intercepted in the page, raw bytes read
+  with `arrayBuffer`, because `Blob.text()` silently drops the BOM and made an identical file look 3 bytes short): the
+  three fixture students' files (AGREED, DECLINED, LEGACY saved at the `export.json` times) selected through the real
+  file input with a `DataTransfer`, the three real buttons pressed: `epas-class.csv` 2282 bytes, `epas-codebook.csv`
+  19749, `epas-rubric-sheet.csv` 10268, each starting EF BB BF and **byte-identical** to BOM plus master's
+  `classCsv`, `codebookCsv`, `rubricCsv`. Table: FIX2A3 Yes/Yes, FIX3B4 No/"No, left out", FIX4C5 Yes/Yes.
+- 5.4, **declined-student path** (390 x 844, real clicks): cleared storage, deep link `#/m/m1/lo/lo3/r2` landed on
+  `#/consent` in bare chrome (no tabs, no tab bar); typed "Ana Cruz", pressed "Use the app without taking part": stored
+  `research: false`, no name, `consentedAt` set, Home with the tab bar. Opened m1, an m1 lesson, the lighting-parts lab and
+  Progress, all rendered. "Save my results for my teacher" wrote `epas-EPAS-7P6T7Q.json` (321 bytes, `research: false`,
+  no name). On `#/teacher`: "123" gave "Choose at least four characters." in the caution brown, "1234" opened "Merge a
+  class". That real file plus AGREED and LEGACY: "2 students will be in the table, from 3 files.", the declined code in
+  the caution callout with "chose not to take part in the study", its table row "No, left out"; the saved class table
+  (2282 bytes) and rubric sheet (10268 bytes) are byte-identical to master's glue run in the page (`take` and the inline
+  `forExport` from `git show master:src/routes/Teacher.tsx`, over the unchanged `merge.ts` and `export.ts`); the class
+  table lacks the declined code and the rubric sheet has it. "Start again" emptied the table and the file input.
+- 5.4, browser check, layout. **390:** Consent card 350 wide, `h1` 30px in `--ink`, the code in Geist Mono, both answers
+  `btn--secondary` 310 x 44 stacked, no primary, `scrollWidth` 390. Teacher locked: one primary "Set this PIN". Teacher
+  open: three cards 350 wide, one primary "Save the class table", the picker button a 44px capsule, the 520px table
+  scrolling inside its 310px wrapper, nothing else past the right edge. **480:** both answers side by side, 195 x 60 each
+  (the long label wraps; the grid keeps both the same height). **1280:** Consent card 720 at x 272, answers side by side
+  327 x 44 each, no tabs; Teacher column 720, `h1` 40px, Progress the current tab, table 664 wide with no scroll. Tab from
+  the name field reached "I agree to take part" with the 2.4px accent ring; Enter recorded `research: true` with the
+  trimmed name and went Home. Console: only the Vite HMR websocket noise. Screenshots of an emulated width come back
+  cropped, as earlier tasks noted, so figures are JS reads.
+- 5.4 checks: `npm test` 1357 of 1357, `npx tsc -b` clean. Not done: Windows forced-colours on the picker button (a
+  `ButtonText` border is set for it), and the Teacher screen with a file that reads but fails `csvRow` (the "Saved, with
+  gaps" callout; its logic is unchanged and `classTable` holds it in `tests/export.test.ts`).
 

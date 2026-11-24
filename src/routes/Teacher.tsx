@@ -1,36 +1,20 @@
 import { useMemo, useRef, useState } from 'react'
 import { Warning } from '@phosphor-icons/react'
-import { classTable, codebookRows, parseBundle, rubricRows } from '../lib/export'
 import { setTeacherPin, teacherPin } from '../lib/store'
-import { addLoaded, excludedStudents, groupByStudent, includedStudents, markingList, whyLeftOut } from '../lib/merge'
-import type { LoadedFile, StudentGroup } from '../lib/merge'
+import { addLoaded, whyLeftOut, type LoadedFile } from '../lib/merge'
+import {
+  NOT_READ_FROM_DISK, checkPin, classFile, codebookFile, fileRows, foldRejected, mergeView, readExport,
+  rubricFile, type Rejected,
+} from '../lib/teacher'
 import { downloadCsv } from '../ui/download'
-import type { CSSProperties } from 'react'
-import { Tape } from '../ui/board/Tape'
-import { PlateButton } from '../ui/board/Plate'
+import { Button, Card } from '../ui/kit'
 
-interface Rejected {
-  file: string
-  reason: string
-}
-
-const note: CSSProperties = {
-  fontSize: 13.5, lineHeight: 1.6, color: 'var(--ink-2)', margin: '0 0 4px',
-}
-
-/** What `classTable` needs from a merged student, and nothing more. */
-function forExport(g: StudentGroup) {
-  return {
-    code: g.code,
-    state: g.newest.state,
-    from: {
-      inStudy: 'yes',
-      exportedAt: g.newest.exportedAt,
-      filesFromStudent: g.files.length,
-    },
-  }
-}
-
+/**
+ * Teacher (screens/teacher.md): the PIN, then the merge of a class's files into one CSV.
+ * Every decision is src/lib/teacher.ts, which asks merge.ts who is in the study; this
+ * screen draws what those return and saves exactly the files they name. The consent rule
+ * broke three times in glue like this screen used to hold, so none is left here.
+ */
 export default function Teacher() {
   const [unlocked, setUnlocked] = useState(false)
   const [pin, setPin] = useState('')
@@ -44,15 +28,11 @@ export default function Teacher() {
   const [unreadable, setUnreadable] = useState<string[]>([])
 
   function unlock() {
-    const stored = teacherPin()
-    if (stored === undefined) {
-      if (pin.length < 4) { setPinError('Choose at least four characters.'); return }
-      setTeacherPin(pin)
-      setUnlocked(true)
-      return
-    }
-    if (pin === stored) { setUnlocked(true); setPinError('') }
-    else setPinError('That does not match the PIN set on this device.')
+    const result = checkPin(teacherPin(), pin)
+    if (!result.ok) { setPinError(result.error); return }
+    if (result.set !== undefined) setTeacherPin(result.set)
+    setUnlocked(true)
+    setPinError('')
   }
 
   async function take(files: FileList | null) {
@@ -64,26 +44,15 @@ export default function Teacher() {
       try {
         text = await file.text()
       } catch {
-        bad.push({ file: file.name, reason: 'This file could not be read from the disk.' })
+        bad.push({ file: file.name, reason: NOT_READ_FROM_DISK })
         continue
       }
-      const result = parseBundle(text)
-      if (!result.ok) { bad.push({ file: file.name, reason: result.reason }); continue }
-      const state = result.bundle.state
-      ok.push({
-        file: file.name,
-        code: state.participant.code,
-        state,
-        research: state.participant.research,
-        exportedAt: result.bundle.exportedAt,
-      })
+      const result = readExport(file.name, text)
+      if (result.ok) ok.push(result.file)
+      else bad.push(result.rejected)
     }
-    const failedNames = bad.map(b => b.file)
     setLoaded(prev => addLoaded(prev, ok))
-    setRejected(prev => [
-      ...prev.filter(p => !failedNames.includes(p.file) && !ok.some(o => o.file === p.file)),
-      ...bad,
-    ])
+    setRejected(prev => foldRejected(prev, ok, bad))
   }
 
   const fileInput = useRef<HTMLInputElement>(null)
@@ -97,142 +66,170 @@ export default function Teacher() {
     if (fileInput.current) fileInput.current.value = ''
   }
 
-  const groups = useMemo(() => groupByStudent(loaded), [loaded])
-  const included = includedStudents(groups)
-  const excluded = excludedStudents(groups)
-  // Who the blank marking grid covers is a consent question, so merge.ts
-  // decides it, next to the filter the class table uses.
-  const marking = markingList(groups)
-  const repeated = groups.filter(g => g.files.length > 1)
+  const view = useMemo(() => mergeView(loaded), [loaded])
+  const { included, excluded, marking, repeated } = view
+  const rows = useMemo(() => fileRows(loaded, rejected), [loaded, rejected])
+  const anyFiles = loaded.length + rejected.length > 0
 
   if (!unlocked) {
     const first = teacherPin() === undefined
     return (
-      <div style={{ maxWidth: '48ch' }}>
-        <Tape as="h1">Teacher tools</Tape>
-        <p style={{ ...note, margin: '18px 0 4px' }}>
-          {first
-            ? 'Choose a PIN for this device. It keeps a student who wanders in from seeing this screen. It is not a password and it protects nothing else.'
-            : 'Enter the PIN set on this device.'}
-        </p>
-        <input value={pin} onChange={e => { setPin(e.target.value); setPinError('') }}
-          type="password" inputMode="numeric" autoComplete="off"
-          style={{
-            width: '100%', maxWidth: 220, minHeight: 44, padding: '10px 12px',
-            borderRadius: 3, border: '1px solid var(--line)', background: 'var(--surface)',
-            font: 'inherit', fontSize: 14, color: 'var(--ink)', margin: '10px 0',
-          }} />
-        {pinError && <p role="alert" style={{ fontSize: 13, color: 'var(--caution)', margin: '0 0 10px' }}>{pinError}</p>}
-        <div>
-          <PlateButton variant="primary" onClick={unlock}>{first ? 'Set this PIN' : 'Unlock'}</PlateButton>
-        </div>
+      <div className="page tool">
+        <h1>Teacher tools</h1>
+        <Card className="tool-card">
+          <p className="tool-note">
+            {first
+              ? 'Choose a PIN for this device. It keeps a student who wanders in from seeing this screen. It is not a password and it protects nothing else.'
+              : 'Enter the PIN set on this device.'}
+          </p>
+          <label className="field-label" htmlFor="teacher-pin">PIN</label>
+          <input id="teacher-pin" className="input input--text tool-pin" value={pin}
+            onChange={e => { setPin(e.target.value); setPinError('') }}
+            type="password" inputMode="numeric" autoComplete="off"
+            aria-invalid={pinError ? true : undefined}
+            aria-describedby={pinError ? 'teacher-pin-error' : undefined} />
+          {pinError && <p id="teacher-pin-error" role="alert" className="field-error">{pinError}</p>}
+          <div className="tool-actions">
+            <Button variant="primary" onClick={unlock}>{first ? 'Set this PIN' : 'Unlock'}</Button>
+          </div>
+        </Card>
       </div>
     )
   }
 
   return (
-    <div style={{ maxWidth: '70ch' }}>
-      <Tape as="h1">Merge a class</Tape>
-      <p style={{ ...note, margin: '18px 0 4px' }}>
+    <div className="page tool">
+      <h1>Merge a class</h1>
+      <p className="tool-lede">
         Select the JSON files your students handed in. Everything happens on this device;
         nothing is uploaded. You can select more than once if your files sit in different
         folders. You get one table with a row per student, and a codebook that explains
         what each column means.
       </p>
 
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', margin: '14px 0 18px' }}>
-        <input ref={fileInput} type="file" accept="application/json,.json" multiple
-          onChange={e => { void take(e.target.files) }}
-          style={{ font: 'inherit', fontSize: 13.5, color: 'var(--ink-2)' }} />
-        {loaded.length + rejected.length > 0 && (
-          <PlateButton onClick={clearAll}>Start again</PlateButton>
-        )}
-      </div>
+      <Card className="tool-card">
+        <h2 id="teacher-files-h">Files handed in</h2>
+        <div className="tool-actions">
+          <input ref={fileInput} className="file-input" type="file" accept="application/json,.json" multiple
+            aria-labelledby="teacher-files-h"
+            onChange={e => { void take(e.target.files) }} />
+          {anyFiles && <Button onClick={clearAll}>Start again</Button>}
+        </div>
+      </Card>
 
-      {loaded.length + rejected.length > 0 && (
-        <div className="sign" style={{ margin: '0 0 18px' }}>
-          <p style={{ ...note, color: 'var(--ink)', fontWeight: 600 }}>
+      {anyFiles && (
+        <Card className="tool-card" role="group" aria-labelledby="teacher-read-h">
+          <h2 id="teacher-read-h">
             {included.length} student{included.length === 1 ? '' : 's'} will be in the table,
             from {loaded.length} file{loaded.length === 1 ? '' : 's'}.
-          </p>
+          </h2>
 
           {excluded.length > 0 && (
-            <>
-              <p style={{ ...note, margin: '12px 0 4px', fontWeight: 600 }}>Left out on purpose</p>
-              <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.6, color: 'var(--ink-2)' }}>
+            <div className="callout callout--caution">
+              <strong><Warning weight="fill" aria-hidden />Left out on purpose</strong>
+              <ul>
                 {excluded.map(g => (
-                  <li key={g.code} style={{ marginBottom: 4 }}>
-                    <strong style={{ fontFamily: 'var(--font-mono)' }}>{g.code}</strong> {whyLeftOut(g)}.{' '}
-                    <span style={{ color: 'var(--ink-3)' }}>({[...new Set(g.files.map(f => f.file))].join(', ')})</span>
+                  <li key={g.code}>
+                    <strong className="code-inline">{g.code}</strong> {whyLeftOut(g)}.{' '}
+                    <span className="tool-files">({[...new Set(g.files.map(f => f.file))].join(', ')})</span>
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
 
           {repeated.length > 0 && (
-            <p role="alert" style={{ ...note, margin: '12px 0 0', color: 'var(--caution)' }}>
-              {repeated.map(g => g.code).join(', ')} appear{repeated.length === 1 ? 's' : ''} in more
-              than one file. Where the files agree, the most recent one is used. Check before you
-              analyse: this is usually one student handing in twice, or two students who were never
-              given separate codes on a shared machine.
-            </p>
+            <div role="alert" className="callout callout--caution">
+              <strong><Warning weight="fill" aria-hidden />Handed in more than once</strong>
+              <p>
+                {repeated.map(g => g.code).join(', ')} appear{repeated.length === 1 ? 's' : ''} in more
+                than one file. Where the files agree, the most recent one is used. Check before you
+                analyse: this is usually one student handing in twice, or two students who were never
+                given separate codes on a shared machine.
+              </p>
+            </div>
           )}
 
           {rejected.length > 0 && (
             <>
-              <p style={{ ...note, margin: '12px 0 4px', fontWeight: 600 }}>Could not be read</p>
-              <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.6, color: 'var(--ink-2)' }}>
-                {rejected.map(r => <li key={r.file} style={{ marginBottom: 4 }}>{r.file}. {r.reason}</li>)}
+              <h3>Could not be read</h3>
+              <ul className="tool-list">
+                {rejected.map(r => <li key={r.file}>{r.file}. {r.reason}</li>)}
               </ul>
             </>
           )}
+
+          <div className="table-wrap tool-table">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">File</th>
+                  <th scope="col">Student code</th>
+                  <th scope="col">Taking part</th>
+                  <th scope="col">In the class table</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(r => (
+                  <tr key={r.key}>
+                    <td>{r.file}</td>
+                    <td className="code-inline">{r.code}</td>
+                    <td>{r.takingPart}</td>
+                    <td>{r.inTable}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      <Card className="tool-card">
+        <h2>Files to save</h2>
+        <div className="tool-actions">
+          <Button
+            variant="primary"
+            onClick={() => {
+              const f = classFile(view.groups)
+              setUnreadable(f.unreadable)
+              downloadCsv(f.name, f.rows)
+            }}
+            disabled={included.length === 0}>
+            Save the class table
+          </Button>
+          <Button onClick={() => { const f = codebookFile(); downloadCsv(f.name, f.rows) }}>
+            Save the codebook
+          </Button>
+          <Button
+            onClick={() => { const f = rubricFile(view.groups); downloadCsv(f.name, f.rows) }}
+            disabled={marking.length === 0}>
+            Save the rubric scoring sheet
+          </Button>
         </div>
-      )}
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <PlateButton
-          variant="primary"
-          onClick={() => {
-            const table = classTable(included.map(forExport))
-            setUnreadable(table.unreadable)
-            downloadCsv('epas-class.csv', table.rows)
-          }}
-          disabled={included.length === 0}>
-          Save the class table
-        </PlateButton>
-        <PlateButton onClick={() => downloadCsv('epas-codebook.csv', codebookRows())}>
-          Save the codebook
-        </PlateButton>
-        <PlateButton
-          onClick={() => downloadCsv('epas-rubric-sheet.csv', rubricRows(marking))}
-          disabled={marking.length === 0}>
-          Save the rubric scoring sheet
-        </PlateButton>
-      </div>
-
-      {marking.length > 0 && (
-        <p style={{ ...note, marginTop: 12, color: 'var(--ink-3)', fontSize: 12.5 }}>
-          The class table holds the {included.length === 1 ? 'one student' : `${included.length} students`} who
-          agreed to take part. The rubric scoring sheet is a blank marking grid and covers
-          all {marking.length}, because a student who declined the study is still a student
-          whose performance tasks you mark.
-        </p>
-      )}
-
-      {unreadable.length > 0 && (
-        <div role="status" className="callout callout--caution" style={{ marginTop: 14, fontSize: 13 }}>
-          <strong><Warning weight="bold" aria-hidden />Saved, with gaps</strong>
-          <p style={{ margin: '0 0 6px' }}>
-            The table saved, but {unreadable.length === 1 ? 'one student' : `${unreadable.length} students`} could
-            not be read into a row. Those rows carry the code and nothing else, so the table is
-            still usable. Ask them to export and hand in again.
+        {marking.length > 0 && (
+          <p className="meta tool-foot">
+            The class table holds the {included.length === 1 ? 'one student' : `${included.length} students`} who
+            agreed to take part. The rubric scoring sheet is a blank marking grid and covers
+            all {marking.length}, because a student who declined the study is still a student
+            whose performance tasks you mark.
           </p>
-          <ul style={{ margin: 0, paddingLeft: 20 }}>
-            {unreadable.map(code => <li key={code} style={{ marginBottom: 2 }}>{code}</li>)}
-          </ul>
-        </div>
-      )}
+        )}
+
+        {unreadable.length > 0 && (
+          <div role="status" className="callout callout--caution">
+            <strong><Warning weight="fill" aria-hidden />Saved, with gaps</strong>
+            <p>
+              The table saved, but {unreadable.length === 1 ? 'one student' : `${unreadable.length} students`} could
+              not be read into a row. Those rows carry the code and nothing else, so the table is
+              still usable. Ask them to export and hand in again.
+            </p>
+            <ul>
+              {unreadable.map(code => <li key={code}>{code}</li>)}
+            </ul>
+          </div>
+        )}
+      </Card>
     </div>
   )
 }

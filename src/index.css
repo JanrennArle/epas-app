@@ -1265,3 +1265,57 @@ body.lab-fullscreen { overflow: hidden; }
 .evaluate .ev-status { margin: 24px 0 8px; color: var(--ink-2); }
 .evaluate > .btn { margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .likert .pill:active { transform: none; } }
+
+/* ---------- Consent and Teacher (screens/consent.md, screens/teacher.md) ----------
+   The same cards, buttons, inputs and callouts as the mocked screens; nothing new to look at.
+   Both screens are one 720px column at every width: neither is an index, so neither splits. */
+.page.consent, .page.tool { max-width: calc(720px + 2 * var(--gutter)); }
+:is(.consent, .tool) h1 { color: var(--ink); font-size: var(--text-2xl); line-height: var(--text-2xl-lh); font-weight: 700; letter-spacing: -0.025em; text-wrap: balance; }
+:is(.consent, .tool) .code-inline { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
+.consent .card { color: var(--ink-2); }
+.consent .card h2 { margin: 28px 0 8px; font-size: var(--text-md); line-height: var(--text-md-lh); font-weight: 650; letter-spacing: -0.01em; color: var(--ink); }
+.consent-lede { margin-top: 14px; }
+.consent .card ul { padding-left: 20px; }
+.consent .card li + li { margin-top: 6px; }
+.field-label { display: block; margin: 28px 0 8px; font-size: var(--text-sm); line-height: var(--text-sm-lh); font-weight: 650; color: var(--ink); }
+/* A name or a PIN is not a measurement, so it is not set in the measurement face (11). */
+.input--text { font-family: var(--font-sans); font-weight: 400; max-width: 360px; }
+.field-error { margin-top: 8px; font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--caution); }
+/* Equal weight: both secondary, the same width, side by side from 480 px, stacked below. */
+.consent-answers { display: grid; gap: 10px; margin-top: 28px; }
+@media (min-width: 480px) { .consent-answers { grid-template-columns: 1fr 1fr; } }
+.consent-answers .btn { white-space: normal; text-align: center; padding-block: 10px; line-height: 1.25; }
+
+.tool-lede { margin-top: 14px; max-width: 62ch; color: var(--ink-2); }
+.tool-card { margin-top: 24px; }
+.tool > h1 + .tool-card { margin-top: 28px; }
+.tool-card h2 { font-size: var(--text-lg); line-height: var(--text-lg-lh); font-weight: 650; letter-spacing: -0.012em; color: var(--ink); text-wrap: balance; }
+.tool-card h3 { margin: 20px 0 6px; font-size: var(--text-sm); line-height: var(--text-sm-lh); font-weight: 650; color: var(--ink); }
+.tool-note { color: var(--ink-2); }
+.tool-card .field-label { margin-top: 20px; }
+.tool-pin { max-width: 240px; }
+.tool-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.tool-card .callout { margin: 16px 0 0; max-width: none; font-size: var(--text-sm); line-height: var(--text-sm-lh); }
+.tool-card .callout ul, .tool-list { padding-left: 20px; }
+.tool-card .callout li + li, .tool-list li + li { margin-top: 4px; }
+.tool-list { font-size: var(--text-sm); line-height: var(--text-sm-lh); color: var(--ink-2); }
+.tool-files { color: var(--ink-3); }
+.tool-foot { margin-top: 14px; }
+/* The native picker, its button drawn as the secondary capsule (7.7). */
+.file-input { max-width: 100%; font: inherit; font-size: var(--text-sm); color: var(--ink-2); }
+.file-input::file-selector-button {
+  min-height: 44px; margin-right: 12px; padding: 0 20px; border: 0; border-radius: var(--radius-pill);
+  background: var(--fill-strong); color: var(--ink); font: inherit; font-size: var(--text-md); font-weight: 600;
+  letter-spacing: -0.005em; cursor: pointer; transition: background-color var(--dur-press) ease;
+}
+@media (hover: hover) and (pointer: fine) { .file-input::file-selector-button:hover { background: rgba(29, 28, 26, 0.12); } }
+/* The per-file table: the reading's table (7.8), scrolling sideways in its own wrapper on a phone. */
+.tool-table { margin: 20px 0 0; }
+.tool-table table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: var(--text-sm); line-height: var(--text-sm-lh); font-variant-numeric: tabular-nums; }
+.tool-table th, .tool-table td { text-align: left; padding: 12px 16px 12px 0; vertical-align: top; }
+.tool-table th { font-size: var(--text-xs); font-weight: 650; color: var(--ink-2); border-bottom: 1px solid var(--ink); }
+.tool-table tr + tr td { border-top: 1px solid var(--line); }
+.tool-table td { color: var(--ink-2); }
+.tool-table td:first-child { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.tool-table td.code-inline { font-weight: 500; }
+@media (forced-colors: active) { .file-input::file-selector-button { border: 1px solid ButtonText; } }

@@ -1,15 +1,17 @@
 import type { Attempt, StoreV1 } from '../../../src/lib/store'
 import type { LoadedFile } from '../../../src/lib/merge'
-import { groupByStudent, includedStudents, markingList } from '../../../src/lib/merge'
-import { classTable, codebookRows, parseBundle, rubricRows, toBundle, toCsv } from '../../../src/lib/export'
+import { groupByStudent } from '../../../src/lib/merge'
+import { toBundle, toCsv } from '../../../src/lib/export'
 import { dataFile, spreadsheetFile } from '../../../src/lib/progress'
+import { classFile, codebookFile, readExport, rubricFile } from '../../../src/lib/teacher'
 
 /**
  * Fixed stores for `tests/export-snapshot.test.ts` (task 0.2), and the export
  * pipeline run over them exactly as the Progress and Teacher screens run it.
- * Progress's glue is called, not copied (`dataFile` and `spreadsheetFile` in
- * src/lib/progress.ts, task 5.2); the class table below is still a copy of
- * `forExport` in Teacher.tsx until task 5.4 moves it.
+ * Neither screen's glue is copied: Progress's is `dataFile` and
+ * `spreadsheetFile` in src/lib/progress.ts (task 5.2), Teacher's is
+ * `readExport`, `classFile`, `codebookFile` and `rubricFile` in
+ * src/lib/teacher.ts (task 5.4), and both screens call exactly these.
  * Not a test file: it holds no `it`, so importing it runs nothing.
  *
  * The stores are written to reach every branch of the row that matters to
@@ -118,18 +120,14 @@ export interface ExportSnapshot {
 export function buildExportSnapshot(): ExportSnapshot {
   const files: LoadedFile[] = [AGREED, DECLINED, LEGACY].map((state, n) => {
     const exportedAt = `2026-11-1${n + 1}T09:00:00.000Z`
-    const parsed = parseBundle(JSON.stringify(toBundle(state, exportedAt)))
-    if (!parsed.ok) throw new Error(parsed.reason)
-    const s = parsed.bundle.state
-    return { file: `epas-${s.participant.code}.json`, code: s.participant.code, state: s, research: s.participant.research, exportedAt: parsed.bundle.exportedAt }
+    // As the Teacher screen reads a selected file (src/lib/teacher.ts).
+    const read = readExport(`epas-${state.participant.code}.json`, JSON.stringify(toBundle(state, exportedAt)))
+    if (!read.ok) throw new Error(read.rejected.reason)
+    return read.file
   })
   const groups = groupByStudent(files)
-  // As `forExport` in src/routes/Teacher.tsx.
-  const table = classTable(includedStudents(groups).map(g => ({
-    code: g.code,
-    state: g.newest.state,
-    from: { inStudy: 'yes', exportedAt: g.newest.exportedAt, filesFromStudent: g.files.length },
-  })))
+  // The Teacher screen's own glue: it filters through `includedStudents` itself.
+  const table = classFile(groups)
 
   // The student's two files come from the Progress screen's own code (task 5.2), so a
   // change to what that screen saves fails the snapshot. `downloadJson` and
@@ -139,7 +137,7 @@ export function buildExportSnapshot(): ExportSnapshot {
     studentCsv: toCsv(spreadsheetFile(AGREED, EXPORTED_AT).rows),
     classCsv: toCsv(table.rows),
     unreadable: table.unreadable,
-    codebookCsv: toCsv(codebookRows()),
-    rubricCsv: toCsv(rubricRows(markingList(groups))),
+    codebookCsv: toCsv(codebookFile().rows),
+    rubricCsv: toCsv(rubricFile(groups).rows),
   }
 }
