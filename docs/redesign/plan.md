@@ -456,7 +456,7 @@ For every safety read:
 | [x] 6.6, [x] 6.6s | M6 | 2 | activity | |
 | [x] 6.7, [x] 6.7s | M7 | 2 | troubleshoot | |
 | [x] 6.8, [x] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
-| [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
+| [x] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
 
 ### [ ] 6.10 Remove the legacy path · Opus
 Delete `Lesson`, `lessons?`, the `interactive` block kind and the derivation in `course.ts`; make
@@ -3358,3 +3358,138 @@ unreviewed banner that 2.1 removed). No code.
   WebSocket noise, no warnings. Word counts were taken with `npx tsx` (fetched into the npx cache; nothing added to
   the project).
 - 6.9 part 1 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.9 part 2 write (Opus 5.5), **6.9 part 2** (session 2 of 2): lo4 to lo6 of `src/content/m9.ts` are in
+  the new shape, commit `4f10946`; **Module 9 is now fully in items** and 6.9 is ticked (6.9s is not). lo1 to lo3 are
+  byte for byte as part 1 left them (`cmp` of the first 379 lines against `HEAD` before the edit). Outline: lo4
+  "Finding the fault in a motor controller" (r1 "How a decision travels through a control system", r2 "Testing a motor
+  control system, step by step", lab1 "Fault-finding lab: find the fault in a motor control board", `troubleshoot`
+  `motor-control`, 10 min); lo5 "Sensors and actuators" (r1 "The two ends of every control system", the old lesson
+  title kept as the reading title); lo6 "Servicing sensors and actuators" (r1 "How sensors and actuators are tested",
+  r2 "Working on a machine's sensors and actuators, step by step"). Prose words 402, 390, 428, 430, 334; minutes 5, 5,
+  7 (two tables), 5, 5. lo5 and lo6 carry no lab (they had none). Old ids `l1` are gone from m9; no test resolved an
+  m9 item key, so no test file changed. No diagram. **The row's rename is done:** "Testing by changing what it
+  senses" is on no surface (the phrase survives only as body teaching, as m2's did).
+- 6.9 part 2, **for 6.9s, every old safety sentence and power transition in lo4 to lo6.** Old lo4 safety (four
+  clauses, "Isolate the supply and lock it off ... rather than leaving a note."): word for word at the start of lo4
+  r2's first safety block. Old lo4 texts (the decision chain; the relay's two failures) and old note (welded contacts
+  are a symptom) word for word in lo4 r1. Old lo5 text, both tables, the "important habit" text and the note word for
+  word in lo5 r1 (old lo5 had no safety block). Old lo6 safety (two sentences, "Isolate and lock off before working on
+  any actuator ... about to operate.") word for word at the start of lo6 r2's first safety block. Old lo6 text 1 is in
+  lo6 r1 split into three paragraphs (it had eight sentences), every sentence kept, with two exact changes: "A
+  thermistor is warmed **between your fingers** while you watch resistance", and the proximity sentence keeps its old
+  words and adds "the control supply restored, the motor branch isolated and locked off, as the next reading
+  describes". Old lo6 text 2: "from a bench supply" added to the relay sentence, and "**feel** the plunger pull" is now
+  "**watch** the plunger pull in" (hands off a moving plunger). Old lo6 note word for word. Old lo6 six steps: each is
+  in the new nine in order (1 isolate; 2 decide; 3 and 4 the sensor; 5 the wiring; 6 the actuator off the machine; 7 to
+  9 refit, restore, confirm every position), reworded to Task 8's steps 2 to 10 with their power transitions. Old lo4
+  had no steps block.
+- 6.9 part 2, **added (house patterns).** lo4 r2 first block, after the old sentences: isolating defined as in lo3 r1
+  (isolator locked off with the teacher present, or the plug pulled and kept in sight); the enclosure opened only in
+  the workshop with the teacher (A3); "Even isolated, a raised part can fall and a spring can let go"; **the old "keep
+  clear of the driven mechanism even with the supply removed" made exact, not dropped:** out at the mechanism the one
+  part a step asks you to touch is the switch under test, by its lever or button with its cover on, the mechanism at
+  rest and the motor branch locked off (the frozen lab's own `tp-switch` has "an assistant operates it by hand");
+  rectified mains about 310 V on the supply capacitors and the positive list (probes and bleeder clips only until
+  each reads close to zero on the highest DC volts range). lo4 r2 second block, **Task 7's teacher-marked positive list
+  with an empty-list path, m8's and m9 lo2's pattern:** steps 6 and 7 are the only powered ones and only the control
+  supply, the motor branch isolated and locked off "so the motor cannot run whatever the relay does"; the teacher marks
+  the two points across the relay coil; every unmarked point is mains (supply terminals, fuse, large capacitors); leads
+  clipped on isolated and isolated again before either moves; while on, nothing inside but the clips, hands only on the
+  meter, the control supply isolator, the machine's start and stop controls and the switch under test; **no marked
+  points, or no isolator of the motor branch's own, means no powered checks** (steps 6 and 7 left out, said in the
+  notes; step 5 sends the student to step 8; step 8 has the teacher take them while the student watches, or the board
+  is referred on). ESD as a `note`. lo5 r1 safety (new): every sensor test in the table is made isolated and locked off
+  except the proximity sensor's, taken only as lo6 teaches, plus the isolation definition. lo6 r2 first block: the
+  isolation definition, tell the operator (Task 8's words), prove the load side dead at the point you touch (Task 8
+  step 2), A3, the capacitor positive list. lo6 r2 second block: **Task 8's safety line 2, made exact** ("Where a step
+  asks you to move it by hand, **or to present a target to a sensor beside it**, the motor branch is isolated and
+  locked off first"), because step 4's target is presented by hand near the mechanism with the control supply on;
+  steps 4 and 8 restore the control supply only, enclosure closed, motor branch locked off; **no isolator of the motor
+  branch's own means step 4 and step 8's input check are left out** (the teacher decides the proximity test; step 9's
+  run checks the rest); **bench powering only for a low voltage actuator** (12 or 24 V DC), connected with the bench
+  supply off, held by its body; a mains rated coil is measured on ohms and the teacher takes its powered test (old lo6
+  said "apply the rated coil voltage" with no limit, which on a mains coil is mains on the bench). Step 6: a valve
+  comes off only once the teacher has shut off what flows through it and released its pressure.
+- 6.9 part 2, **power trace.** lo4 r2 (`m9-lo4-q3`'s six are steps 2, 3, 4, 6, 7 and 8, in order, and the lab's test
+  point order, switch, wiring, input, coil, contacts, is the same): 1 before anything is isolated, ask and read the
+  wiring diagram, do not run it to the fault; 2 isolate and lock off, the motor branch's own isolator too if it has
+  one, tell the operator, prove the load side dead (AC volts highest range, then DC volts, each pair of motor terminals
+  and each to earth), open, measure, bleed, re-measure each capacitor, readings written with the meter setting; 3
+  "Still isolated and locked off", the switch on continuity worked by its lever; 4 "Still isolated", the wiring, then
+  inspect by the edges; 5 "Still isolated", **insulation check before the board is powered open** (each incoming
+  supply terminal OL to the enclosure; a fail is shown to the teacher), the teacher marks, none or no separate motor
+  isolator goes to step 8, else meter on highest DC volts and clip on; 6 "With the motor branch still isolated and
+  locked off, restore the control supply only", hands off the board, watch the input indicator as the switch is
+  worked; 7 "Still on the control supply only", press start, work the switch, DC volts across the coil (rated voltage
+  while called for, close to zero when told to stop), stop condition isolates at once; 8 "Isolate again and lock it
+  off, if the control supply is on", discharge and re-measure, only then leads off, relay out, contacts on continuity
+  and coil on ohms; 9 "Still isolated", fit what was condemned at the same rating, find a weld's cause first, close the
+  enclosure, guard in place, everyone clear, only then the full supply, every position; a fail isolates and locks off
+  and goes back to step 2. lo6 r2 (`m9-lo6-q3`'s six are steps 1, 2, 3, 5, 6 and 7 to 9): 1 isolate, lock off (motor
+  branch too), tell, prove dead at the point you touch, open, capacitors; 2 "Still isolated", decide from the symptom,
+  the diagram and what the indicators showed; 3 "Still isolated and open", passive sensors; 4 proximity: if the motor
+  branch has its own isolator, close the enclosure, control supply only, present the target, watch the sensor body's
+  indicator, isolate and lock off again and open before touching inside; 5 "Still isolated and open", wiring; 6
+  actuators off the machine, the machine isolated throughout, the bench actuator the only thing energised; 7 "Still
+  isolated and locked off", fit only what was condemned, refit each actuator to its own place, secure; 8 "Still
+  isolated and locked off, close the enclosure", then (if the motor branch has its own isolator) control supply only,
+  watch the inputs from outside as the mechanism is moved by hand; 9 full supply, guard, everyone clear, every
+  position; a fail isolates, locks off and goes back to step 2. **Examples:** lo4 r1 "A gate that will not start"
+  (isolated throughout: start button OL released, 0.2 ohm pressed; one core 0.3 ohm, the other OL where it enters the
+  button's box; "No powered check is needed"; repaired isolated, supply restored only with the enclosure closed, guard
+  in place, everyone clear). lo5 r1 "A light that stays off after dark" (the front panel indicator still shows
+  daylight, so the controller is misinformed; next morning isolated, one wire off, 1.8 kilohms in daylight and still
+  1.8 covered; replaced isolated, supply restored once every cover is on). lo6 r1 "A valve that never opens" (24 V DC
+  valve, machine isolated, water shut off and pressure released by the teacher, bench supply off to connect, on at 24
+  V: nothing; off, disconnected, OL even on the highest ohms range; fitted, supply restored with the enclosure closed,
+  guard in place, everyone clear).
+- 6.9 part 2, **hand checks.** Rule 8: every name, title, `learn` line and the lab brief read by meaning against the
+  nine lo4 to lo6 items and all 12 m9 bank items. Kept off every surface: "relay", "weld", "stuck", "will not stop",
+  "find the cause", "a solenoid", "a thermistor", "warm", "responds", "plausible", "change", "off the machine",
+  "jam", "proven", "from outside". The lab brief is m8's and lo2's word for word. Rule 9: the m9 bank has no numbers;
+  no stem or keyed option appears (guard); "12 or 24 volts DC" in lo6 r2 is a bench supply rule, not `b-m2-*`'s 12 V
+  regulator case. Rule 10: the examples are a gate that will not start (a wiring break), a light sensor, and a 24 V
+  valve with an open coil; none is a formative case. Rule 11: all nine lo4 to lo6 items answered from the new text,
+  3 of 3 on each practice quiz in the browser; `m9-lo5-q3`'s rationale ("checking whether the controller received the
+  right information") was not stated in the old lo5, so lo5 r1 now says it, and `m9-lo6-q1`'s key (good on the bench,
+  so the signal or the mechanism) is now stated in lo6 r1 rather than inferred. No rationale contradicted. **For 6.9s
+  to judge, all the competency rather than the case by my reading:** lo5's light sensor example teaches `m9-lo5-q1`
+  and `b-m9-c5-b`'s idea (a sensible static value proves nothing) on a different sensor and numbers; lo6's valve
+  example shares `m9-lo6-q1`'s opening symptom (an actuator that does not act when called for) with the opposite
+  result (an open coil, found off the machine, which is `b-m9-c6-a`'s idea); lo4 r1's table lists the links in the
+  order `m9-lo4-q3` and the lab score (body, needed for rule 11 and for the brief's "order this outcome teaches"), and
+  its summary states the relay's two failures (the old text's own idea, which `m9-lo4-q1` and `b-m9-c4-a` key).
+- 6.9 part 2, **decisions.** (1) lo4's example sits in r1 and is unpowered (the taught order finds the break at the
+  wiring, so the powered checks are never reached), which kept r2 under 450 with both safety blocks; lo6's example
+  sits in r1 for the same reason. (2) lo4 r2 step 1 confirms the fault before isolating (Task 7 step 1) but forbids
+  running the machine to the fault. (3) **lo4 powers the board open (Task 7's pattern) while lo6 closes the enclosure
+  before every control supply step (Task 8's pattern)**: lo4's coil reading needs probes inside, lo6's checks are read
+  from the sensor body and from outside. (4) The coil reading is DC volts, as the lab's `tp-coil` has it, for a
+  transistor-driven board relay (lo3 r1); an AC contactor coil is not taught. (5) lo5 stays one reading (428 words,
+  7 minutes with two tables); two would split the two tables from the habit they support.
+- 6.9 part 2, **for 6.9s to judge, open questions.** (a) lo4 step 5's insulation check reads each incoming supply
+  terminal to the enclosure; on a wired-in machine behind a single pole isolator the neutral may read low to earth
+  through the supply's own bond, a false fail that errs safe (the student shows the teacher). (b) lo4's student works
+  the switch while the control supply is on (step 6 and 7); if the limit switch sits in a mains control circuit, "by
+  its lever with its cover on" is the only guard. (c) lo6 step 8 moves the mechanism by hand with the control supply
+  on, as Task 8 step 9 does; Task 8's rubric marks exactly this. (d) The frozen `motor-control` scenario's second safety
+  line ("Keep hands ... clear of the driven mechanism at all times, even with the supply removed") sits beside its own
+  `tp-switch` "while an assistant operates it by hand"; the lesson's exact form resolves it, the lab cannot be edited.
+- 6.9 part 2, mutation checks (from a byte copy, restored, `cmp` clean): an em dash in a lo5 learn line, "Explain why
+  the relay contacts have welded closed" as a lo4 r1 learn line, `b-m9-c6-a`'s keyed option pasted into lo6 r1 text,
+  and the lo4 lab's scenario changed to `tv`, together: "m9 passes every rule" (5 violations: `dash`, `answer-surface`
+  twice for the formative and the bank key, `bank-case` on the learn line and on the pasted text) and the freeze's labs
+  test (2 tests failed); then one `m9-lo4-q1` option given a full stop failed "the m9 formative quiz items are
+  unchanged". Red first: none possible (no new test; the guard passed on the legacy lo4 to lo6).
+- 6.9 part 2, browser check (epas-dev, light; JS reads of the live DOM). **390 x 844:** cleared storage, the consent
+  screen came up, declined; the module page lists 23 items, six competency lines, every outcome under its new name;
+  sat the 6-question pre-test through the page ("Pre-test recorded"); all five new readings: one `h1`, the authored
+  `h2`s, safety and note blocks (1, 3, 2, 1, 2), steps 9 in lo4 r2 and lo6 r2, examples of 3 steps in lo4 r1, lo5 r1
+  and lo6 r1, tables 520 inside a 350 wrapper, no em or en dash in the rendered text, `scrollWidth` 390 and nothing
+  past the right edge outside a scroller (a screenshot at the emulated width came back cropped, so widths are JS
+  measurements). Lab from its item: three safety lines ticked, switch, wiring, input, coil, contacts, named the welded
+  contacts: "Correct, after 5 tests", one `troubleshoot` record (`motor-control`, score 1). All three practice quizzes
+  answered from the readings (both order items tap to place): 3 of 3 each. **1280 x 800:** article 656 on every
+  reading, tables 576 with no inner scroll, the lab item 925, `scrollWidth` 1265 as on m2 to m8. Console: only the
+  dev server's WebSocket noise and the React DevTools notice, no warnings. Server stopped.
+- 6.9 part 2 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
