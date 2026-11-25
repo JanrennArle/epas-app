@@ -453,7 +453,7 @@ For every safety read:
 | [x] 6.3, [x] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [x] 6.4, [x] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [x] 6.5, [x] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
-| [ ] 6.6, [ ] 6.6s | M6 | 2 | activity | |
+| [x] 6.6, [ ] 6.6s | M6 | 2 | activity | |
 | [ ] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
 | [ ] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
 | [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
@@ -2835,3 +2835,89 @@ unreviewed banner that 2.1 removed). No code.
   enough". No browser check (none for a safety read). Mutation: an em dash in the new overhead wire sentence failed
   `dash` in `tests/course-content.test.ts`; restored from a byte copy, `cmp` clean. `npm test` 1372 of 1372, `npx tsc
   -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.6 write (Opus 5.5): Module 6 is in the new shape, commit `0474d43`. Outline: lo1 "How a fire
+  alarm system works" (r1 "The parts of a fire alarm system", r2 "Zones and the end of line resistor", lab1 "Ordering
+  lab: the path of an alarm", `sequence` `fas-signal`, 5 min); lo2 "Installing a fire alarm zone" (r1 "Planning and
+  wiring a zone", r2 "Installing a zone, step by step"; no lab). Prose words 383, 274, 365, 450; minutes 5, 4, 4, 6.
+  Old ids `l1` are gone from m6; no test resolved an m6 item key, so no test file changed. **One new diagram**,
+  `zone-wiring` (`src/content/diagrams/ZoneWiring.tsx`, registered in `index.ts`): a zone as one run ending at the end of
+  line resistor, and a run with a spur whose detector is "not watched". How devices connect is the spatial fact
+  `lessons.md` 3 names; no red, 13 px text (13.4 px at 390, 460 wide at 1280).
+- 6.6, **for the 6.6s safety read, every old safety sentence and power transition.** Old lo1 had no safety block. Old
+  lo1 texts: the first paragraph word for word in lo1 r1; the end of line paragraph word for word in lo1 r2, **split
+  after its third sentence** (six sentences, and a paragraph holds at most four). Old table word for word in lo1 r1;
+  old lo1 note (heat detector in a kitchen) word for word in lo1 r1. Old lo2 safety, all five clauses (tell the
+  responsible person; isolate the sounders; never leave a system disabled at the end of a day without telling someone
+  in writing; the enclosure's mains and standby battery; not opened without the teacher present) word for word at the
+  start of lo2 r2's safety block. Old lo2 text and note word for word in lo2 r1. Old lo2 six steps: every one word for
+  word in lo2 r2's nine (1 = 1; 2 = 2; 3 and 4 merged into 3, bases then resistor, to free a step; 5 = 4; 6 = 7), so
+  `m6-lo2-q3` reads straight off them. **The old lesson had no power transition at all**; the new one names the state
+  in every step. **Added:** the enclosure opened only with the teacher at the panel, rings and watches off, no loose
+  tools inside; a positive list for the open enclosure (nothing inside but an insulated screwdriver held by its handle
+  and the new zone's pair held by its insulation, touching only that zone's two terminals; mains terminals, battery and
+  leads and everything else off limits); closed as soon as that work is done, never left open while you walk away
+  (Task 6's line); **the empty list**: if the teacher is not there or the terminals are not labelled with the zone,
+  the connection is left to the teacher; someone at the foot of the ladder; drill only at teacher-approved spots, with
+  eye protection; detectors tested only with a tester made for them, never a flame; never open a detector head (some
+  smoke detectors hold a radioactive source); sounders loud enough to damage hearing, warn everyone before they are
+  restored (Task 6). **Power and state trace, lo2 r2:** intro says a panel already protecting other zones stays
+  powered throughout and the new zone carries no voltage until step 6; 1 to 5 "Nothing is connected to the panel" /
+  "Still not connected"; 5 measures the pair on ohms, still not connected (a dead cable, the m1 rule); 6 tells the
+  responsible person, puts the panel in test with the sounders isolated, isolates the new zone, connects with the
+  teacher, closes the enclosure, only then de-isolates and checks for no fault light, with a stop condition (alarm or
+  fault: isolate again, the teacher disconnects, back to 5; sparks, smoke or a hot smell in the panel: step back,
+  teacher); 7 tests every device with the panel still in test and the sounders still isolated, resetting after each;
+  8 a failed device: sounders kept isolated, zone isolated before the device is touched, head reseated or replaced,
+  de-isolated, back to 7; a wiring fault: the teacher disconnects the zone, back to 5; 9 reset, check no alarm and no
+  fault on any zone, warn, restore the sounders, out of test, tell the responsible person; unfinished: the same with
+  only that zone isolated, written handover saying what protects the area (`m6-lo2-q2`'s rationale). The example
+  traces the same way (every step "not connected"; the result connects only as step 6 says).
+- 6.6, **hand checks.** Rule 8: every name, title, `learn` line, the caption and the brief read by meaning against the
+  six m6 formative items and the four bank items. Rewritten before commit: lo1 r2's title "How the panel watches a
+  zone" (leaned on `m6-lo1-q1`'s "standing resistance to monitor") is now "Zones and the end of line resistor", and its
+  in-body heading "The panel watches its own wiring" is "What the panel reads"; a draft learn line "Explain how the
+  panel keeps watch on its own wiring" became "Explain what the end of line resistor is for". The guard caught one of
+  mine: the example's first resistor, 10 kilohms, is `b-m1-c2-b`'s keyed option ("10 kilohms", the guard checks every
+  module's bank), now 3.3 kilohms. **For 6.6s to judge, all the competency rather than the case by my reading:** lo1 r2 teaches that a
+  conventional panel shows which zone operated and not which device (the idea `b-m6-c1-b`, a post-test item, keys,
+  without its case of a call point and a detector sharing a zone; it is also why lo2 plans one zone per area); lo2 r1
+  teaches that a mains cable alongside can induce noise the panel reads as an alarm or a fault (`b-m6-c2-a`'s idea, a
+  pre-test item, in other words); lo1 r2's table says a broken wire reads open and shows a fault but **does not name a
+  missing resistor as a cause**, so `b-m6-c2-b` (post-test, an open fault on a new zone) stays a transfer; lo1 r1
+  teaches the path detector, zone wiring, panel, sounders, with the battery off the path, before the ordering lab (as
+  m5 lo1 r1 did and 6.5s kept). Rule 9: the bank has no numbers; no stem or keyed option appears (guard). Rule 10:
+  lo1's example chooses detectors for a school block (a corridor, a soldering workshop, a paper store, two exits), not
+  `m6-lo1-q2`'s kitchen; lo2's example is a new zone reading 0.4 ohms before connection (a clip through the cable),
+  then 3.27 kilohms on a 3.3 kilohm resistor, which is no formative item's case and not the m7 lab's (an open zone, 6.8
+  kilohms). Rule 11: all six m6 items answered from the new text, in the browser 3 of 3 on each practice quiz; no
+  rationale contradicted (`m6-lo1-q1`'s "sounders are on their own circuit" is now stated in lo1 r1; `m6-lo1-q3`'s
+  "defined resistance rather than zero ohms" in lo1 r2).
+- 6.6, **decisions.** (1) The diagram above. (2) lo2 r2 holds the whole procedure from planning to handover, because the
+  safety block must sit before every step it protects (ladder and drill in 2 and 4, the enclosure in 6, testing in 7);
+  lo2 r1 is the "understand" half. lo2 r2 is at exactly 450 words. (3) The ohms check of the unconnected zone (step 5)
+  is new; it uses the same reading Task 6 step 4 and the m7 `fas-zone` lab take (the zone pair off the panel, compared
+  with the end of line value). (4) **Working at the zone terminals of a powered panel is permitted, not banned**: Task 6
+  steps 4 and 7 do exactly that with the teacher at the panel, and powering the whole panel down would take every other
+  zone out of service. The positive list and the teacher condition carry it. **For 6.6s to judge.** (5) The sequence
+  lab brief is m5's, word for word (same lab component, same scoring).
+- 6.6, **found, not mine to fix:** none in `fas-signal`. Task 6 (`t6.ts`, frozen) is placed in m7, not m6; its steps
+  agree with the lesson (test state, zone isolated before a device is touched, teacher at the panel, enclosure closed
+  before walking the run). `m6-lo1-q3`'s rationale says many panels can tell a dead short from an activation; the lesson
+  says "some", which does not contradict it.
+- 6.6, mutation checks (from a byte copy, restored, `cmp` clean): an em dash in a lo1 r1 learn line, `m6-lo1-q1`'s key
+  as a lo1 r2 learn line, `b-m6-c2-b`'s keyed option pasted into lo2 r1 text, `zone-wiring` unregistered, and the lab's
+  activity changed to `cctv-signal`, together: `dash`, `answer-surface`, `bank-case` and `diagram` in "m6 passes every
+  rule", and the freeze's labs test (2 tests failed); then one `m6-lo1-q1` option changed: "the m6 formative quiz items
+  are unchanged" failed. Red first: the guard's real `bank-case` hit on "10 kilohms" above.
+- 6.6, browser check (epas-dev, light; JS reads of the live DOM). **390 x 844:** cleared storage, declined consent; the
+  module page lists 9 items, two competency lines, every lesson row "Opens after the pre-test", the Task 6 card "in
+  Module 7"; sat the 2-question pre-test through the page ("Pre-test recorded"); all four readings: one `h1`, the
+  authored `h2`s, a note in lo1 r1 and lo2 r1 and the safety note in lo2 r2, steps 9 in lo2 r2, examples in lo1 r1 and
+  lo2 r2, tables 520 inside a 350 wrapper, the diagram 350 x 235 with no label clipped or overlapping, `scrollWidth`
+  390 and nothing past the right edge outside a scroller. Lab from its item: brief shown, placed smoke detector, zone
+  wiring, control panel, sounder and strobe: "You placed 4 of 4 correctly", one `sequence` record for m6
+  (`fas-signal`, score 1). Both practice quizzes answered from the readings (the order item is tap to place): 3 of 3
+  each. **1280 x 800:** article 656 on every reading, tables 576 with no inner scroll, the diagram 460 x 308, the lab
+  item 925, the outline's two section names, `scrollWidth` 1265 as on m2 to m5. Console: only the dev server's
+  WebSocket noise, no warnings.
+- 6.6 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
