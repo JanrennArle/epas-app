@@ -3575,3 +3575,7 @@ unreviewed banner that 2.1 removed). No code.
   px the hotspot diagram is a fixed 400 px SVG and the lab frame's `overflow: hidden` clips its right 38 px;
   7.3 or the teacher should check no hotspot region sits in that strip.
 - 6.10 checks: `npm test` 1370 of 1370, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, coordinator (Opus 5.5), after 6.10: re-ran `npm test` (1370) and `npx tsc -b` (clean) on
+  `753ec2a`. Checked 6.10's flat-iron hotspot clip at 390 px against `flat-iron-parts.ts`: the regions sit
+  at 13 to 63 percent of a 400 wide box (furthest x 252) and the drawing ends at x 350, so the clipped
+  strip (about x 362 to 400) holds no region and no part; scoring is unaffected. Cosmetic only.
