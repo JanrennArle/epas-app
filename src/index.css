@@ -191,8 +191,6 @@ input, select, textarea { --line: var(--control-line); }
 ol { list-style: decimal; }
 ul { list-style: disc; }
 
-.wrap { width: min(100% - var(--pitch) * 2, calc(var(--pitch) * 34)); margin-inline: auto; }
-
 /* Anything pressable that is not a plate. */
 .press, .tile { transition: transform 140ms var(--ease-out); }
 .press:active, .tile:active { transform: scale(0.98); }
@@ -204,15 +202,6 @@ ul { list-style: disc; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .prose-link, .reading p a:where(:not(.lab-frame *)), .reading li a:where(:not(.lab-frame *)) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 .stack > * + * { margin-top: 16px; }
-
-/* ---------- headings that used to be label tape: plain headings now ----------
-   The text stays a real h1/h2/h3. Tape.tsx still renders these classes until
-   its last use is replaced (7.14); the sizes are the type scale's. */
-.tape { background: none; box-shadow: none; text-shadow: none; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: none; }
-.tape-heading { margin: 0; font-family: var(--font-display); font-weight: 700; color: var(--ink); text-wrap: balance; }
-.tape-heading--hero { font-size: var(--text-display); line-height: var(--text-display-lh); letter-spacing: -0.03em; }
-.tape-heading--page { font-size: var(--text-2xl); line-height: var(--text-2xl-lh); letter-spacing: -0.025em; max-width: 32ch; }
-.tape-heading--section { font-size: var(--text-xl); line-height: var(--text-xl-lh); font-weight: 650; letter-spacing: -0.015em; }
 
 /* ---------- buttons (7.7): every button is a capsule ---------- */
 .btn, .plate {
@@ -430,14 +419,6 @@ a.outline-item:active { background: var(--fill-strong); }
 }
 .back svg { width: 1.25em; height: 1.25em; }
 @media (hover: hover) and (pointer: fine) { .back:hover { background: var(--fill); } }
-
-.nav-link {
-  display: inline-flex; align-items: center; min-height: 44px; padding-inline: 10px;
-  font-family: var(--font-sans); font-weight: 500; font-size: var(--text-sm); line-height: 1;
-  letter-spacing: 0; text-transform: none; text-decoration: none; color: var(--ink-3);
-}
-.nav-link[aria-current="page"] { color: var(--ink); font-weight: 650; }
-@media (hover: hover) and (pointer: fine) { .nav-link:hover { color: var(--ink); } }
 
 /* ---------- the shell (screens/shell.md; design-system.md 6, 7.1, 7.2) ----------
    Four modes on .shell: app (top bar, tab bar below 768 px), player (the player bar
@@ -987,30 +968,6 @@ body.lab-fullscreen { overflow: hidden; }
 :is(div, main, article, section).reading p.lab-note { margin: 0; font-size: var(--text-xs); line-height: var(--text-xs-lh); color: var(--ink-3); }
 .lab-missing { margin: 0; color: var(--ink-3); }
 
-/* ---------- the rack: a module list painted on the board ---------- */
-.rack { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--pitch) * 0.5); grid-template-columns: 1fr; }
-@media (min-width: 768px) { .rack { grid-template-columns: repeat(12, 1fr); } .rack > li { grid-column: span var(--span, 4); } }
-.rack a {
-  position: relative; display: grid; grid-template-columns: calc(var(--pitch) * 1.8) 1fr; gap: calc(var(--pitch) * 0.5); align-items: center;
-  min-height: calc(var(--pitch) * 3); height: 100%;
-  padding: calc(var(--pitch) * 0.5);
-  color: var(--ink); text-decoration: none;
-  border: 2px dashed color-mix(in srgb, var(--chrome) 55%, transparent);
-  border-radius: 6px;
-  transition: transform 140ms var(--ease-out), background-color 160ms ease;
-}
-.rack a:active { transform: scale(0.985); }
-@media (hover: hover) and (pointer: fine) { .rack a:hover { background: color-mix(in srgb, var(--chrome) 7%, transparent); } }
-.rack svg { width: 100%; height: auto; color: var(--chrome); }
-.rack .t { display: block; margin-top: 4px; font-family: var(--font-display); font-weight: 700; font-size: clamp(1.1rem, 0.6vw + 1rem, 1.3rem); line-height: 1.15; letter-spacing: 0.01em; }
-.rack .w { display: block; margin-top: 6px; font-size: 0.92rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.rack .here a { border-style: solid; border-color: var(--chrome); background: color-mix(in srgb, var(--plate) 16%, transparent); }
-.rack .hung a { border-style: solid; }
-/* Labs cards: a small icon column so the title and blurb get most of the
-   card's width instead of wrapping to three lines. The home screen's module
-   rack keeps its own wider icon column. */
-.rack--labs a { grid-template-columns: calc(var(--pitch) * 1.1) 1fr; }
-
 /* The instrument panels keep their dark skin in both themes; yellow reads on it.
    --chrome is overridden here too: light mode's near-black chrome is
    unreadable on this panel's dark ground (about 1.3:1), so the focus ring
@@ -1107,27 +1064,6 @@ body.lab-fullscreen { overflow: hidden; }
 .wb-control input[type="range"] { flex: 1; accent-color: var(--chrome); }
 .wb-control input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--chrome); }
 @media (prefers-reduced-motion: reduce) { .wb-chip { transition: none; } }
-
-/* ---------- lesson rail: on a wide desktop the reading column keeps its own
-   measure, so above 1100px the rest of the board carries the module itself
-   rather than sitting bare. Hidden below that width, where the reading
-   column already uses the room it has. ---------- */
-.lesson-layout { display: grid; grid-template-columns: 1fr; gap: calc(var(--pitch) * 1.5); align-items: start; }
-/* Grid items default to min-width: auto, so without this a wide table inside
-   .lesson-main refuses to shrink the column below its own min-content width
-   and the page itself scrolls sideways on a phone instead of the table's own
-   overflow-x: auto doing the job. */
-.lesson-main, .lesson-rail { min-width: 0; }
-.lesson-rail { display: none; }
-@media (min-width: 1100px) {
-  .lesson-layout { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); }
-  .lesson-rail {
-    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;
-    position: sticky; top: calc(var(--pitch) * 1);
-    padding: calc(var(--pitch) * 1) calc(var(--pitch) * 0.6);
-  }
-  .lesson-rail svg { width: 100%; max-width: 200px; height: auto; color: var(--chrome); }
-}
 
 /* ---------- the PCB layout lab ----------
    The board is drawn from the component side: parts on top, the copper

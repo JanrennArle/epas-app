@@ -11,7 +11,6 @@ import {
   nextItem,
   outcomeEntry,
   outcomeItem,
-  outcomeItems,
   preparesFor,
   prevItem,
   proseWords,
@@ -168,32 +167,6 @@ describe('moduleOutline: order of sections and items', () => {
   })
 })
 
-describe('outcomeItems', () => {
-  it("returns every outcome's authored items as they are, in order", () => {
-    for (const m of [multi, ...MODULES]) {
-      for (const o of m.outcomes) expect(outcomeItems(o)).toBe(o.items)
-    }
-    expect(outcomeItems(multi.outcomes[2]!).map(i => i.id)).toEqual(['l1', 'l1-lab1', 'l1-lab2', 'l2', 'l2-lab1'])
-  })
-
-  it('an outcome with no items gives just its quiz', () => {
-    expect(outcomeItems({ id: 'o', title: 't', items: [], quiz: [] })).toEqual([])
-    const m: Module = { ...fresh, outcomes: [{ id: 'lo1', title: 'Bare', items: [], quiz: [tf('e1')] }] }
-    expect(keys(moduleOutline(m, [], 1))).toEqual(['pre', 'lo1/quiz', 'post'])
-  })
-
-  it('ids are stable: an item added later does not renumber an earlier one', () => {
-    const grown: Module = {
-      ...multi,
-      outcomes: multi.outcomes.map(o => o.id !== 'lo3' ? o : { ...o, items: [...o.items, plain('l3', 'Added', [])] }),
-    }
-    const before = keys(multiOutline)
-    const after = keys(moduleOutline(grown, TASKS_X, 3))
-    expect(after.filter(k => before.includes(k))).toEqual(before)
-    expect(after.filter(k => !before.includes(k))).toEqual(['lo3/l3'])
-  })
-})
-
 describe("labName: the lab frame's head", () => {
   it('names each simulation by its kind, and an unknown one plainly', () => {
     expect(labName('multimeter')).toBe('Multimeter lab')
@@ -211,9 +184,26 @@ describe("labName: the lab frame's head", () => {
   })
 })
 
+describe('moduleOutline: outcome items', () => {
+  it('an outcome with no items gives just its quiz', () => {
+    const m: Module = { ...fresh, outcomes: [{ id: 'lo1', title: 'Bare', items: [], quiz: [tf('e1')] }] }
+    expect(keys(moduleOutline(m, [], 1))).toEqual(['pre', 'lo1/quiz', 'post'])
+  })
+
+  it('ids are stable: an item added later does not renumber an earlier one', () => {
+    const grown: Module = {
+      ...multi,
+      outcomes: multi.outcomes.map(o => o.id !== 'lo3' ? o : { ...o, items: [...o.items, plain('l3', 'Added', [])] }),
+    }
+    const before = keys(multiOutline)
+    const after = keys(moduleOutline(grown, TASKS_X, 3))
+    expect(after.filter(k => before.includes(k))).toEqual(before)
+    expect(after.filter(k => !before.includes(k))).toEqual(['lo3/l3'])
+  })
+})
+
 describe('moduleOutline: a new-format outcome', () => {
   it('uses the authored items as they are, and the section takes the short name', () => {
-    expect(outcomeItems(fresh.outcomes[0]!)).toBe(fresh.outcomes[0]!.items)
     expect(freshOutline[1]).toMatchObject({ id: 'lo1', name: 'Doing the thing', competency: 'Do the thing.' })
     expect(freshOutline[1]!.items.map(i => i.key)).toEqual(['lo1/r1', 'lo1/r2', 'lo1/lab1', 'lo1/quiz'])
   })

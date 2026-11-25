@@ -165,18 +165,3 @@ export function Shell({ children }: { children: ReactNode }) {
     </ShellContext.Provider>
   )
 }
-
-/**
- * The page frame every screen had before the redesign: the old width and padding. The
- * shell's `main` no longer sets one, because the rebuilt screens bring their own
- * (`.page`, the player). `App.tsx` wraps each screen not yet rebuilt in this; a task
- * that rebuilds a screen drops the wrapper on its route, and 7.1 deletes this once
- * nothing uses it.
- */
-export function LegacyPage({ children }: { children: ReactNode }) {
-  return (
-    <div className="wrap" style={{ paddingBlock: 'calc(var(--pitch) * 0.5) calc(var(--pitch) * 2)' }}>
-      {children}
-    </div>
-  )
-}

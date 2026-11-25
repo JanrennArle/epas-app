@@ -1,6 +1,5 @@
 import type { Lab } from '../content/labs'
 import type { Module } from './types'
-import { outcomeItems } from './course'
 
 export type LabKind = 'lab' | 'fault' | 'activity'
 
@@ -43,7 +42,7 @@ export function moduleNumbersFor(lab: Lab, modules: Module[]): number[] {
     const n = Number(m.id.replace(/^m/, ''))
     if (!Number.isFinite(n)) continue
     for (const o of m.outcomes) {
-      for (const item of outcomeItems(o)) {
+      for (const item of o.items) {
         if (item.kind !== 'lab' || item.simId !== lab.simId) continue
         if (wanted === undefined || exerciseOf(item.config) === wanted) out.add(n)
       }

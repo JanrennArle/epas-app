@@ -4,7 +4,7 @@
  * Pure and total, like every engine in this folder. Specified in
  * docs/redesign/data.md section 3; replaces `board.ts`.
  */
-import type { LearningOutcome, Module, OutcomeItem, PerformanceTask, ReadingItem } from './types'
+import type { LearningOutcome, Module, PerformanceTask, ReadingItem } from './types'
 
 export type ItemKind = 'pretest' | 'reading' | 'lab' | 'quiz' | 'task' | 'posttest'
 
@@ -81,11 +81,6 @@ export function labName(simId: string): string {
   return Object.prototype.hasOwnProperty.call(LAB_NAMES, simId) ? LAB_NAMES[simId] ?? 'Lab' : 'Lab'
 }
 
-/** An outcome's readings and labs, in order, as authored. */
-export function outcomeItems(o: LearningOutcome): OutcomeItem[] {
-  return o.items
-}
-
 function words(s: string): number {
   return s.split(/\s+/).filter(Boolean).length
 }
@@ -160,7 +155,7 @@ export function moduleOutline(m: Module, tasks: PerformanceTask[], testLength: n
   }
 
   const outcomes: CourseSection[] = m.outcomes.map(o => {
-    const items: CourseItem[] = outcomeItems(o).map(i => {
+    const items: CourseItem[] = o.items.map(i => {
       const minutes = i.kind === 'reading' ? estimateMinutes(i) : i.minutes
       const label = i.kind === 'reading' ? 'Reading' : 'Lab'
       return {

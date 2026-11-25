@@ -8,7 +8,6 @@ import {
   moduleOutline,
   outcomeEntry,
   outcomeItem,
-  outcomeItems,
   playerView,
   taskItem,
   type CourseItem,
@@ -260,7 +259,7 @@ function ItemBody({ module: m, item, onQuizSubmitted, onTaskMarked }: {
     return <QuizBody items={outcome.quiz} moduleId={m.id} onSubmit={onQuizSubmitted} />
   }
 
-  const body = outcomeItems(outcome).find(i => `${outcome.id}/${i.id}` === item.key)
+  const body = outcome.items.find(i => `${outcome.id}/${i.id}` === item.key)
   if (!body) return null
   if (body.kind === 'reading') return <ReadingBody reading={body} />
   return <LabBody lab={body} moduleId={m.id} />

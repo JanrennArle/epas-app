@@ -487,7 +487,7 @@ the sounders are restored, and treats any alarm nobody made on purpose as a real
 
 ## Phase 7: finishing
 
-### [ ] 7.1 Remove what is dead · Sonnet
+### [x] 7.1 Remove what is dead · Sonnet
 Delete the unused CSS (`.tape*`, `.board`, `.lamp`, `.slot`, `.rack`, `.lesson-rail`), the unused
 theme's leftovers, `Tape.tsx` if nothing imports it, and the Barlow Condensed dependency and its imports
 (`package.json`, find the import site). Keep every legacy token a simulation reads. Tests:
@@ -3684,3 +3684,4 @@ unreviewed banner that 2.1 removed). No code.
      key's idea (6.2s).
   12. **A 24 V AC camera** reads near zero on DC volts; m5, its bank and its lab are all 12 V DC (6.5s).
   13. **The Free look part's practice twin:** `FIRST_SPEC` in `MeterLab.tsx` is still 4.7 kilohms (this review).
+- 2026-11-25, task 7.1 (Sonnet 5.5): **deleted** `src/ui/board/Tape.tsx` (nothing imported it), `LegacyPage` from `Shell.tsx`, `outcomeItems` from `course.ts` (inlined to `o.items` in `course.ts`, `labsGallery.ts`, `Player.tsx` and the tests that called it; its describe in `tests/course.test.ts` went, and its two outcome-outline tests were kept under `moduleOutline: outcome items`), the `@fontsource/barlow-condensed` package (`npm uninstall`), and from `src/index.css` the `.tape`/`.tape-heading*`, `.rack`/`.rack--labs`, `.lesson-layout`/`.lesson-main`/`.lesson-rail`, `.nav-link` and `.wrap` rules. `.board`, `.lamp` and the board keyframes were already gone (3.5). **Kept:** `.slot` (`Quiz.tsx`'s order item uses `li.slot` and `.order .chosen li.slot`), and the tokens `--tape`, `--tape-ink`, `--lamp`, which `tests/tokens.test.ts` pins as legacy aliases. New guard in `tests/tokens.test.ts`: the CSS carries none of the deleted class names (mutation-checked by appending `.rack`; red, then removed; the regex uses `String.raw` because a plain template literal ate the backslashes). `npm test` 1392 of 1392, `npx tsc -b` clean, `verify:offline` passed (22 files, 9 fonts). Browser (epas-dev, 390 and 1280 px): all 19 lab routes under `#/labs/` (multimeter, psu, workbench, pcb, the 8 fault labs, the 7 parts/signal/board activities) rendered their h1 and content with no horizontal overflow and no page errors; the emulated 390 px screenshot comes back cropped, so overflow was measured by JS. No test other than the above changed.

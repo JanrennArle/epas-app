@@ -213,6 +213,12 @@ describe('nothing reaches off the bundle', () => {
   it('no longer bundles the Barlow display face', () => {
     expect(css).not.toMatch(/barlow/i)
   })
+
+  it('carries none of the old board classes (task 7.1)', () => {
+    for (const cls of ['tape', 'tape-heading', 'rack', 'lesson-layout', 'lesson-rail', 'nav-link', 'wrap']) {
+      expect(css, `.${cls}`).not.toMatch(new RegExp(String.raw`\.${cls}(?![\w-])`))
+    }
+  })
 })
 
 // Task 1.3, the Phase 1 review. Each of these was a defect found by driving the

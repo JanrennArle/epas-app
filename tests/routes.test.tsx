@@ -5,7 +5,7 @@ import { routes } from '../src/App'
 import { MODULES } from '../src/content'
 import { bankFor } from '../src/content/bank'
 import { TASKS } from '../src/content/tasks'
-import { moduleOutline, outcomeItems, type CourseItem } from '../src/lib/course'
+import { moduleOutline, type CourseItem } from '../src/lib/course'
 import { markItemDone, recordAttempt, setConsent, loadState } from '../src/lib/store'
 import type { Module } from '../src/lib/types'
 
@@ -107,7 +107,7 @@ const [labA, labB] = items(labModule).filter(i => i.kind === 'lab') as [CourseIt
 /** The first text block of an outcome's first reading: text a locked deep link must never show. */
 function firstText(m: Module, outcomeIndex: number): { route: string; text: string } {
   const o = m.outcomes[outcomeIndex]!
-  const reading = outcomeItems(o).find(i => i.kind === 'reading')
+  const reading = o.items.find(i => i.kind === 'reading')
   if (!reading || reading.kind !== 'reading') throw new Error('no reading')
   const block = reading.blocks.find(b => b.kind === 'text')
   if (!block || block.kind !== 'text') throw new Error('no text block')
@@ -125,7 +125,7 @@ describe('/m/:moduleId/lo/:outcomeId redirects to an item', () => {
     const m = mod('m1')
     const o = m.outcomes[0]!
     renderApp([`/m/m1/lo/${o.id}`])
-    const first = outcomeItems(o)[0]?.id
+    const first = o.items[0]?.id
     expect(first).toBeTruthy()
     expect(here).toBe(`/m/m1/lo/${o.id}/${first}`)
   })
@@ -204,7 +204,7 @@ describe('the player routes', () => {
     preTest(labModule.id)
     renderApp([labA.route])
     const o = labModule.outcomes.find(x => x.id === labA.outcomeId)!
-    const lab = outcomeItems(o).find(i => `${o.id}/${i.id}` === labA.key)
+    const lab = o.items.find(i => `${o.id}/${i.id}` === labA.key)
     if (!lab || lab.kind !== 'lab') throw new Error('no lab')
     expect(sims.requested).toEqual([lab.simId])
     expect(sims.mounts).toEqual([{ moduleId: labModule.id, config: lab.config }])

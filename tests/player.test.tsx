@@ -5,7 +5,7 @@ import { routes } from '../src/App'
 import { MODULES } from '../src/content'
 import { bankFor } from '../src/content/bank'
 import { TASKS } from '../src/content/tasks'
-import { moduleOutline, outcomeItems, type CourseItem } from '../src/lib/course'
+import { moduleOutline, type CourseItem } from '../src/lib/course'
 import { loadState, markItemDone, recordAttempt, setConsent } from '../src/lib/store'
 import type { Module } from '../src/lib/types'
 
@@ -101,7 +101,7 @@ function h1(): HTMLElement {
 function readingText(m: Module, key: string): string {
   const [outcomeId, itemId] = key.split('/')
   const o = m.outcomes.find(x => x.id === outcomeId)!
-  const r = outcomeItems(o).find(i => i.id === itemId)
+  const r = o.items.find(i => i.id === itemId)
   if (!r || r.kind !== 'reading') throw new Error('no reading')
   const b = r.blocks.find(x => x.kind === 'text')
   if (!b || b.kind !== 'text') throw new Error('no text')
@@ -319,7 +319,7 @@ describe('the next-item bar', () => {
     preTest('m1')
     renderApp(find(m1, 'lo3/lab1').route)
     const o = m1.outcomes.find(x => x.id === 'lo3')!
-    const lab = outcomeItems(o).find(i => i.id === 'lab1')
+    const lab = o.items.find(i => i.id === 'lab1')
     if (!lab || lab.kind !== 'lab') throw new Error('no lab')
     expect(sims.requested).toEqual([lab.simId])
     expect(sims.mounts).toEqual([{ moduleId: 'm1', config: lab.config }])
