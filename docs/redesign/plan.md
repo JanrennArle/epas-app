@@ -478,6 +478,10 @@ Change only its `action` and its `'*'` reading to the per-conductor cord test m3
 `id`, its position, its `implicates` and its `cord` reading, so `requiredTests` and every score are
 unchanged. Prove it with the existing scenario suites and a score comparison over every answer order.
 Read every other scenario's readings the same way while there, and record any other you find.
+Also (6.7s): `src/content/m6.ts` lo2 r2 steps 7 and 8 test devices with the sounders isolated and nobody
+named at the panel. Carry m7 r2 step 1's rule into m6 (someone the teacher names stays at the panel until
+the sounders are restored, and treats any alarm nobody made on purpose as a real fire), and record it in
+`docs/redesign/safety-reads/m6.md` as an addendum.
 
 ---
 
@@ -3091,3 +3095,7 @@ unreviewed banner that 2.1 removed). No code.
   and `b-m7-c1-b`'s keyed option pasted into r3's new intro sentence failed `bank-case`, in
   `tests/course-content.test.ts`; restored from a byte copy, `cmp` clean. `npm test` 1372 of 1372, `npx tsc -b` clean,
   `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, coordinator (Opus 5.5), after 6.7s: re-ran `npm test` (1372) and `npx tsc -b` (clean) on
+  `392cbcd`. **Decision:** 6.11 now owns carrying m7's panel-watch rule back into m6 lo2 r2. The
+  `fas-zone` scoring question (an OL reading at the first junction scored as proof of a wiring break) and
+  the lab-order 0.85 are the teacher's call and are in the coordinator's report, not fixed.
