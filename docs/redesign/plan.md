@@ -458,7 +458,7 @@ For every safety read:
 | [x] 6.8, [x] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
 | [x] 6.9, [x] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
 
-### [ ] 6.10 Remove the legacy path · Opus
+### [x] 6.10 Remove the legacy path · Opus
 Delete `Lesson`, `lessons?`, the `interactive` block kind and the derivation in `course.ts`; make
 `items` required; tighten the guard. Files: `src/lib/types.ts`, `src/lib/course.ts`,
 `src/ui/blocks/BlockRenderer.tsx` (find), `tests/course.test.ts`, `tests/course-content.test.ts`,
@@ -3526,3 +3526,52 @@ unreviewed banner that 2.1 removed). No code.
   keyed option pasted into lo6 step 8's new exit failed `bank-case`, in `tests/course-content.test.ts`; each restored
   from a byte copy, `cmp` clean. `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched
   and passing.
+- 2026-11-25, task 6.10 (Opus 5.5): the legacy path is gone, commit `04985e3`. **Deleted:** `Lesson`,
+  `LearningOutcome.lessons`, the `interactive` block kind (`src/lib/types.ts`; `items` is now required),
+  `course.ts`'s derivation and `LEGACY_LABS` minutes, and `BlockRenderer`'s `interactive` case with its
+  `getSim` import, the muted "not available" style and the `moduleId` and `onSimEvent` props, which nothing
+  else read. `grep` of `src/` for `lessons`, `'interactive'` and `Lesson` finds only `LabBody`'s comment, now
+  worded as history. The session was cut off once by a usage limit and resumed; the tree was checked first.
+- 6.10, **decisions.** (1) **`outcomeItems` is kept** as `return o.items`, so `Player.tsx`, `labsGallery.ts`
+  and four test files did not change for it; 7.1 may inline it. (2) The title table survives as `LAB_NAMES`
+  behind `labName` (the frame head), own key only. (3) **Files beyond the plan's list**, each forced by
+  deleting the props or the kind: `src/ui/player/ReadingBody.tsx` (drops `moduleId`; comment no longer
+  mentions legacy lessons), `src/routes/Player.tsx` (one line), `src/ui/player/LabBody.tsx` (comment),
+  `tests/blocks.test.tsx` and `tests/reading-body.test.tsx` (`moduleId="m1"` removed from every call; the
+  "legacy lesson" empty-lists test kept and renamed, since an empty list still draws no box) and
+  `tests/registry.test.tsx` (its two block-renderer tests now render a lab item through `LabBody`, which
+  says "This activity is not available yet." for an unregistered sim, as the block did).
+  `tests/player.test.tsx`'s `pinnedLabs` still reads both shapes as untyped data, like the freeze test; left.
+- 6.10, **the guard, tightened** (`tests/course-content.test.ts`): `shape` now fires when an outcome's
+  `items` is missing or not an array, or when it carries a `lessons` key, read as data; a module that fails
+  `shape` reports nothing else (the outline and every rule read `items`). The new-shape rules run on every
+  outcome. `no-interactive` stays as a run-time check, reading `kind` as a string, because the type no longer
+  names it and only a cast could put one back. The header no longer says "transition mode".
+  `tests/fixtures/course/bad.ts`: `legacyLo1` deleted; added "an outcome in the legacy lessons shape only",
+  "an outcome whose items is not a list" and "an interactive block in a reading of another outcome" (lo1),
+  kept "both" and "neither" through a cast, converted the two legacy-lesson fixtures (diagram, en dash) to
+  lo1's reading, and **deleted the edge fixture "a legacy outcome with a name"** (nothing left to test).
+  `tests/activities.test.ts`: walks `lab` items only, **pins 18 labs** (was "more than 0"), and checks the
+  `simId` as an own key of `SIMS` (`getSim('constructor')` is defined, so the old check passed it).
+  `tests/course.test.ts`: the legacy fixture is now `multi`, a new-shape module with the same item ids the
+  derivation gave, so every key-based test keeps its meaning; the derivation block became `outcomeItems`
+  (3 tests) and `labName` (2, including prototype names). 1372 tests before, 1370 after.
+- 6.10, red first: the three new bad fixtures against `HEAD`'s guard: "legacy lessons shape only" and "items
+  not a list" failed (2 failed); the type deletion was red in `npx tsc -b` (only `moduleId` call sites left
+  once the content compiled, all fixed). Mutation checks, each from a byte copy and `cmp` clean: lessons-key
+  check off (1 failed), items-list check off (2), `no-interactive` off (3), no early return after `shape`
+  (3), new-shape rules on lo3 only (1), an m1 lab's `simId` set to `constructor` (activities: 1; **control:
+  the old truthiness check passed it, 14 of 14**), collector skipping lo4 (1, the count), `labName` without
+  the own-key check (1), `outcomeItems` dropping labs (the file fails to load), registry test pointed at an
+  unregistered sim (1).
+- 6.10, browser check (epas-dev, light; JS reads of the live DOM). Cleared storage, declined consent, sat the
+  m1, m4 and m9 pre-tests through the page. **390 x 844:** a reading, a lab, the practice quiz, a bench task
+  (m4 t3, m9 t8; m1 has none) and the post-test page in each: one `h1`, the reading's `h2`s and safety notes,
+  every lab framed with its simulation mounted and no "not available" text, the quizzes' radios and "Check
+  answers" / "Skip for now", "Mark lab as done" on labs, `scrollWidth` 390 everywhere. **1280 x 800:** articles
+  656, lab items 925 with an 845 frame headed "Multimeter lab", "Activity", "Fault finding lab"; the outline
+  beside every item; post-test pages 1280 wide. Console: only the dev server's WebSocket noise. **Found, not
+  mine (frozen `src/interactives/`, unchanged by this task):** on m4 lo1 lab1 (the flat iron hotspot) at 390
+  px the hotspot diagram is a fixed 400 px SVG and the lab frame's `overflow: hidden` clips its right 38 px;
+  7.3 or the teacher should check no hotspot region sits in that strip.
+- 6.10 checks: `npm test` 1370 of 1370, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
