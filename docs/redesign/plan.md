@@ -453,7 +453,7 @@ For every safety read:
 | [x] 6.3, [x] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [x] 6.4, [x] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [x] 6.5, [x] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
-| [x] 6.6, [ ] 6.6s | M6 | 2 | activity | |
+| [x] 6.6, [x] 6.6s | M6 | 2 | activity | |
 | [ ] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
 | [ ] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
 | [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
@@ -2921,3 +2921,28 @@ unreviewed banner that 2.1 removed). No code.
   item 925, the outline's two section names, `scrollWidth` 1265 as on m2 to m5. Console: only the dev server's
   WebSocket noise, no warnings.
 - 6.6 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.6s safety read (Opus 5.5, did not write m6): `docs/redesign/safety-reads/m6.md`. Every old safety
+  sentence found (the old lesson had no power transition at all); every procedure and example traced for the panel's
+  state and the building's protection, and checked against `m6-lo2-q1`/`-q2`/`-q3`, the four bank keys and Task 6 with
+  its rubric. Eight fixes, all in `src/content/m6.ts` (no diagram change): (1) **the open enclosure's list could not be
+  completed or built the q1 defect**: a panel's spare zone arrives with its maker's resistor across the terminals, and
+  the list (screwdriver and pair, two terminals) either blocked step 6 or left that resistor in, so the panel would read
+  a healthy zone it does not watch; now the teacher takes it out, the teacher connects any earth or screen conductor,
+  the empty list has a path in step 6 ("your teacher opens, connects and closes the enclosure while you watch, and you
+  go on from here"), and the list is scoped "for the new zone" so it bans nothing Task 6 does; (2) the intro said the
+  other zones "keep watching the building", now it says an alarm shows only at the panel while the sounders are
+  isolated, and step 6 tells the responsible person so; (3) the pair's end stays outside the enclosure until step 6
+  (step 5 measured "at the panel end" with the enclosure closed), ends stripped while closed, a readied cable entry
+  added to the empty list; (4) a mains cable on the route is left alone, and the route is on the approved drilling
+  plan; (5) the ladder helper named in steps 3, 5 and 8; (6) **the protection hole**: step 6's and step 8's failures go
+  back to step 5 with the panel in test and every sounder isolated, and the end of day rule sat inside step 9, so a
+  student stopping at step 5 left the building's sounders isolated overnight; it now applies "once step 6 has begun, at
+  whatever step you have reached"; (7) the example replaces the damaged length; (8) lo1 r2's "which device it was"
+  echoed `b-m6-c1-b`'s key, trimmed. lo2 r2 still 450 words (steps do not count). **Open questions judged:** all four
+  concept overlaps kept, decision 4 (zone terminals of a powered panel) agreed. **For 6.7 and 6.7s:** Task 6 step 4
+  lifts an existing pair and reads it with the enclosure open; m7 must give that its own positive list (lifted pair,
+  meter probes on the lifted ends, zone isolated first) with an empty list path, since m6's now covers the new zone
+  only. No browser check (none for a safety read). Mutation: an em dash in the new step 6 sentence failed `dash`, and
+  `b-m6-c2-b`'s keyed option pasted into step 6 failed `bank-case`, in `tests/course-content.test.ts`; each restored
+  from a byte copy, `cmp` clean. `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched
+  and passing.
