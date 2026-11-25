@@ -3229,3 +3229,132 @@ unreviewed banner that 2.1 removed). No code.
   read). Mutation: an em dash in the new 310 volt sentence failed `dash`, and `b-m8-c2-b`'s keyed option pasted into
   the new step 3 failed `bank-case`, in `tests/course-content.test.ts`; each restored from a byte copy, `cmp` clean.
   `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.9 part 1 write (Opus 5.5), **6.9 part 1** (session 1 of 2; 6.9 and 6.9s are **not ticked**):
+  lo1 to lo3 of `src/content/m9.ts` are in the new shape, commit `f8e6716`; **lo4, lo5 and lo6 are untouched in the
+  legacy `lessons` shape** (diffed byte for byte against the pre-edit file). Outline: lo1 "How a flat screen television
+  works" (r1 "What is behind the screen", r2 "What a symptom tells you", lab1 "Labelling lab: find the parts of a
+  television", `hotspot` `tv-boards`, 5 min); lo2 "Finding the fault in a television" (r1 "Looking at a black screen
+  with a torch", r2 "Testing inside a television, step by step", lab1 "Fault-finding lab: find the fault in a
+  television", `troubleshoot` `tv`, 10 min); lo3 "Control boards and motor controllers" (r1 "The parts of a control
+  board", r2 "How a motor controller sets direction and speed", lab1 "Matching lab: the parts of a control board",
+  `match` `control-board`, 5 min). Prose words 338, 321, 450, 450, 328, 308; minutes 5, 4, 6, 6, 5, 3. Old ids `l1`
+  gone from lo1 to lo3; no test resolved an m9 item key, so no test file changed. No diagram.
+- 6.9 part 1, **lo3's title (3.5's question): renamed.** "How a board keeps the mains away from the logic" names the
+  opto isolator's job (`m9-lo3-q1`'s key is the only option about keeping the two sides apart) and, worse, tells the
+  student the logic is kept safe from the mains, which is the misconception `m9-lo3-q3` (false) tests and the safety
+  block forbids. The section is "Control boards and motor controllers"; no lo3 surface says "half", "side", "light",
+  "gap" or "touch" (q1's key words), "failed" or "smooths" (q2's), "switch a load" or "carry" (b-m9-c3-a's).
+- 6.9 part 1, **for 6.9s, every old safety sentence and power transition in lo1 to lo3.** Old lo1 safety (panel glass,
+  five sentences, ending "Discharge it through a bleeder resistor and confirm with a meter before you touch the board."):
+  word for word at the start of lo1 r1's first safety block. Old lo1 texts word for word (the five sentence "four
+  blocks" paragraph split after its first sentence with one new sentence; the symptom paragraph opens lo1 r2). Old lo1
+  note (CRT, tens of kilovolts): word for word, **promoted to a `safety` block** (6.2 precedent) in lo1 r1. Old lo2
+  safety: sentence 1 ("Unplug the set, discharge ... before touching the board.") and sentence 3 ("Lay the set face down
+  ... get help to turn it.") word for word in lo2 r2's first safety block; sentence 2 **made exact on purpose**: it said
+  "The torch test and two of the measurements below need the set switched on with the back off", but the old note
+  (kept) and `m9-lo2-q2`/`-q3` put the torch test before the set is opened, and lo2 takes only one powered open
+  reading, so it now reads "Step 5 is the one reading taken with the set switched on and its back off, and it is taken
+  only this way", followed by the old clause word for word ("Clip the probes on before you switch on, keep one hand away
+  from the chassis, and switch off again before you move them."). Old lo2 text, table and note word for word in lo2 r1.
+  Old lo3 safety (two sentences) word for word in lo3 r1; old lo3 texts and table word for word (the motor controller
+  paragraph opens lo3 r2). **None of the old lo1, lo2 or lo3 lessons had a steps block.**
+- 6.9 part 1, **added (house patterns).** lo1 r1: the largest supply capacitor about 310 V from 220 V, nearly 400 V in
+  some larger sets (power factor correction); open only with the plug pulled, workshop, teacher (A3); positive list
+  (only insulated probes and bleeder clips until each capacitor reads close to zero on the highest DC volts range); a
+  tube set (deep case) is not opened but shown to the teacher. lo2 r1 safety: torch test with the set closed on its
+  stand, plugged in only if cord, plug and case are whole, nothing pressed against the panel, stop condition. lo2 r2
+  first block: 2.2 kilohm 5 W bleeder, never a screwdriver, 310/400 V, highest DC volts range, the positive list, plug
+  kept in sight while the back is off. lo2 r2 second block, **m9's own exception to m1's "Never open a mains-powered
+  appliance while it is plugged in"** (6.1s asked for it): the back comes off unplugged; the set is powered open only for
+  step 5, only at the two points the teacher marks on the backlight driver output; every unmarked point is mains (inlet,
+  fuse, the large capacitors); both leads clipped on unplugged with the capacitors proven empty; while it runs nothing
+  inside but the two clips, hands only on the meter, the plug and the set's switch or remote; **only on a set lit by LED
+  strips** (a fluorescent tube backlight driver puts out about a thousand volts AC, beyond the DT-9205A's 750 V AC
+  rating); **empty list**: no marked points means no powered reading, steps 5 and 6 left out and said so in the notes,
+  and step 7 has the teacher take the reading while the student watches and writes it down, or the set is referred on.
+  lo2 r2 note: boards by their edges (ESD). lo3 r1: some boards have no isolated half; isolating means the plug pulled
+  and in sight, or for a wired-in machine its isolator switched off and locked off with the teacher present; open only
+  isolated, workshop, teacher; the supply capacitors hold rectified mains, about 310 V, positive list until close to
+  zero. lo3 r2: a controller can start its motor the moment a signal changes; hands, hair, sleeves and tools clear of
+  what it drives whenever it has power.
+- 6.9 part 1, **power trace, lo2 r2 steps** (`m9-lo2-q3`'s six are steps 1, 2, 3, 5, 6 and 8 to 9, in order): 1 closed,
+  on its stand, plugged in only if whole, stop condition; 2 still closed and on, torch test, a crack switches off, pulls
+  the plug and ends the job; 3 switch off, plug pulled and in sight, stand off with help, face down, back off, each large
+  capacitor measured, bled, measured to close to zero, readings written down with the meter setting; 4 still unplugged,
+  inspect, **insulation check before the set is powered open** (power switch on if any, each supply pin to the metal
+  frame and every input socket's metal OL on the highest resistance range, an earth pin under an ohm; a fail stops and
+  goes to the teacher), teacher marks points, none marked goes to step 7, else clip on; 5 restore (plug in, switch on,
+  hands off), read from the first moment, switch off and pull the plug before a lead moves, stop condition; 6 unplugged
+  again, discharge and re-measure, only then clips off; 7 still unplugged, decide (or the teacher's reading, or referred
+  on); 8 still unplugged, heatsinks cool, exact part, ribbon latch lifted, strips by lifting the panel out with two
+  people and the teacher, whole set of strips; 9 back refitted, insulation check again, only then stand refitted and set
+  stood up with help, restore, an even picture; a fail or stop condition goes back to step 3 (a run recharges the
+  capacitors). Example ("A set that is completely dead": 43 inch, no standby, 0.6 V on the largest capacitor, the mains
+  fuse OL, a shorted switching transistor at 0.00 both ways on diode test): plug pulled throughout, the result finishes
+  as step 9 says.
+- 6.9 part 1, **hand checks.** Rule 8: every name, title, `learn` line and brief read by meaning against the nine lo1 to
+  lo3 items and all 12 m9 bank items. Rewritten before commit: lo1 r2's draft "Work out which blocks a symptom proves
+  are working" (primed `m9-lo1-q1`'s reasoning key); lo2 r2's "Make a television safe before anything touches its
+  boards" (paraphrased `b-m9-c2-b`'s stem), now "Open a television without damaging its panel"; every lo3 line with
+  "half" or "side" (q1's key is the only option saying "two sides"), and "Make a control board safe..." (implied
+  `m9-lo3-q3`'s false). **For 6.9s to judge, all the competency rather than the case by my reading:** lo1 r1's table
+  says the aerial and every input land on the main board (`b-m9-c1-a`, a pre-test item, and `m9-lo1-q2`; "the main
+  board" is a `BANK_TERM_KEYS` entry, and rule 11 needs it); lo1 r2 keeps the old "Sound but no picture usually means the
+  signal path is working and the light is not" (`b-m9-c1-b`'s idea; I wrote no sentence with its case of sound plus
+  remote plus a black screen); lo2 r1 keeps the old faint picture text (`b-m9-c2-a`); lo2 r2's first safety sentence is
+  old text and `b-m9-c2-b`'s key in other words (rule 5 forbids dropping it; m4 lo3 r2's precedent); lo3 r1 teaches a
+  relay's coil taking a small current and its contacts carrying the load's (`b-m9-c3-a`, without its words) and a
+  failed capacitor that can no longer smooth its supply upsetting the logic (`b-m9-c3-b` and `m9-lo3-q2`, without
+  "ripple" or "unpredictably"). lo2 r2's example says a new fuse alone would blow again, a cause-before-part idea that
+  `b-m9-c4-b` and `m9-lo4-q2` test on a relay. Rule 9: the bank has no numbers; guard clean. Rule 10: examples are a 40
+  inch set with a picture and no sound (volume bar 0 to 30), the dead 43 inch set, and a 24 V motor at 75 and 50
+  percent duty (18 V, 12 V); none is a formative case, and lo2's is not the lab's fault (backlight). Rule 11: all nine
+  lo1 to lo3 items answered from the new text, 3 of 3 on each practice quiz in the browser; lo3 r1 now states "A flat
+  top is normal" and that some boards have no isolated half, so q2's and q3's rationales are stated, not inferred. No
+  rationale contradicted.
+- 6.9 part 1, **decisions.** (1) No diagram. (2) lo2 r1 teaches what follows the torch: a faint picture sends you to
+  the backlight driver output (usually on the supply board, often over 100 V DC; a reading missing or dropping away
+  points at the driver or a strip it shut down for, a steady one with dark strips at the strips and connectors);
+  nothing under the torch tests the timing board (substituted, back refitted before power) and then the main board
+  (oscilloscope, else referred on). That is the lab's test point order (standby, torch, driver, timing, main), so the
+  brief is m8's ("testing in the order this outcome teaches"). (3) lo2 r2 holds both safety blocks and the procedure,
+  because every safety block must sit before the steps it protects; trimmed to exactly 450. (4) lo3 is two readings
+  (the board; the motor controller with a worked example) because the old lo3 had no example to carry.
+- 6.9 part 1, **found, not mine to fix:** the frozen `tv` scenario's first safety line still says "Three of the
+  measurements below need the set switched on with the back off" and "switch off again before you move them"; its
+  `tp-standby` (DC volts on the standby rail, set on) is a live reading the lesson does not take, since lo2 step 1
+  proves the same supply by sound and remote response with the set closed. Not unsafe in the lab (nothing is touched),
+  but **6.11 or 7.3** may want the scenario's safety line to name the teacher-marked points.
+- 6.9 part 1, **for session 2 (lo4 to lo6), keep consistent:** isolating a wired-in machine is "switching off its
+  isolator and locking it off with your teacher present" (lo3 r1), so lo4/lo6 and Task 8's student lock-off agree; lo3
+  r2 already says a controller starts its motor the moment a signal changes and to keep clear of what it drives whenever
+  it has power (old lo4 safety, word for word, must still land in lo4); the control board's supply capacitors hold
+  rectified mains, about 310 V (lo3 r1 and Task 7's first safety line); Task 7's powered checks on a control board need
+  m8's teacher-marked positive list with an empty list path; `m9-lo4-q3` and `m9-lo6-q3` carry "Restore the control
+  supply only" and "Isolate again" transitions that must sit in the steps in order, with Task 8's steps 4 and 9 (control
+  supply only, motor branch isolated and locked off, enclosure closed) as the pattern; lo6's "Testing by changing what
+  it senses" must be renamed (gives away `b-m9-c5-b`); every lo4 to lo6 surface must avoid "a solenoid" and "a
+  thermistor" (formative and bank keys, matched as whole words). Section names already in use: "How a flat screen
+  television works", "Finding the fault in a television", "Control boards and motor controllers".
+- 6.9 part 1, mutation checks (from a byte copy, restored, `cmp` clean): an em dash in a lo1 r1 learn line, "Explain
+  why the aerial lands on the main board" as a lo1 r2 learn line, `b-m9-c3-a`'s keyed option pasted into lo3 r1 text,
+  and the lo3 lab's activity changed to `tv-boards`, together: "m9 passes every rule" (4 violations: `dash`,
+  `answer-surface` twice for the formative and the bank key, `bank-case`) and the freeze's labs test (2 tests failed);
+  the learn line alone reported its 2 `answer-surface` hits; one `m9-lo1-q1` option given a full stop failed "the m9
+  formative quiz items are unchanged". Red first: the guard's real `prose` hit (lo2 r2 at 512 words in draft, cut to
+  450).
+- 6.9 part 1, browser check (epas-dev, light; JS reads of the live DOM). **390 x 844:** cleared storage, the consent
+  screen came up, declined; the module page lists 21 items, six competency lines, lo1 to lo3 under their new names,
+  lo4 to lo6 still legacy, every lesson row "Opens after the pre-test"; sat the 6-question pre-test through the page
+  ("Pre-test recorded"); all six readings: one `h1`, the authored `h2`s, safety and note blocks (2, 0, 2, 3, 1, 1),
+  steps 9 and the example's 4 in lo2 r2, examples in lo1 r2 and lo3 r2, tables 520 inside a 350 wrapper, no em or en
+  dash in the rendered text, `scrollWidth` 390 and nothing past the right edge outside a scroller (a screenshot at the
+  emulated width came back cropped, so widths are JS measurements). Labs from their items: labelling lab 4 of 4, one
+  `hotspot` record (`tv-boards`, score 1); the troubleshooter, three safety lines ticked, standby rail, torch, backlight
+  driver, named the failed backlight: "Correct, after 3 tests", one `troubleshoot` record (`tv`, score 1); matching lab
+  "You matched 5 of 5 correctly", one `match` record (`control-board`, score 1). All three practice quizzes answered
+  from the readings (lo2's order item tap to place): 3 of 3 each. **1280 x 800:** article 656 on every reading, tables
+  576 with no inner scroll, the lab items 925, `scrollWidth` 1265 as on m2 to m8. Console: only the dev server's
+  WebSocket noise, no warnings. Word counts were taken with `npx tsx` (fetched into the npx cache; nothing added to
+  the project).
+- 6.9 part 1 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
