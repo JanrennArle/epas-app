@@ -456,7 +456,7 @@ For every safety read:
 | [x] 6.6, [x] 6.6s | M6 | 2 | activity | |
 | [x] 6.7, [x] 6.7s | M7 | 2 | troubleshoot | |
 | [x] 6.8, [x] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
-| [x] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
+| [x] 6.9, [x] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
 
 ### [ ] 6.10 Remove the legacy path · Opus
 Delete `Lesson`, `lessons?`, the `interactive` block kind and the derivation in `course.ts`; make
@@ -3493,3 +3493,36 @@ unreviewed banner that 2.1 removed). No code.
   reading, tables 576 with no inner scroll, the lab item 925, `scrollWidth` 1265 as on m2 to m8. Console: only the
   dev server's WebSocket noise and the React DevTools notice, no warnings. Server stopped.
 - 6.9 part 2 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.9s safety read (Opus 5.5, did not write m9): `docs/redesign/safety-reads/m9.md`. All six outcomes
+  read in one session. Every old safety sentence and step found by a sentence-split script search (the misses are the
+  writers' recorded exact changes); every procedure and example traced, and checked against the 18 formative keys, the
+  12 bank keys, `m9-lo2-q3`/`-lo4-q3`/`-lo6-q3` (all still read straight off the steps), and Tasks 7 and 8 with their
+  rubrics (nothing banned; no step removed). Fourteen fixes, all in `src/content/m9.ts`: lo2 r2 (1) step 1's not-whole
+  path; (2) a set with nothing under the torch no longer gets an open powered driver reading its diagnosis does not
+  use; (3) the meter set to DC volts before the clips go on (it came out of the insulation check on ohms); (4) **the
+  backlight driver's output capacitor**, at the clipped points, read and bled before the clips come off (an LED string
+  stops conducting below its forward voltage, so it can hold 100 V plus); (5) **after the teacher's powered reading
+  (lo2 step 7) or checks (lo4 step 8) the next step said "Still unplugged/isolated" with every capacitor recharged**, now
+  re-isolated, proven and discharged; (6) the dead set example's "0.6 volts" on the 1000 V range (it counts in whole
+  volts), now 1 volt; lo4 and lo6 (7) **the board's incoming supply terminals were never proven dead**, only the motor's
+  (a single pole isolator on a two live conductor supply leaves one live), now proven once open and again after the
+  control supply; lo6 (8) step 4's control supply recharged the capacitors before step 5's hands went in, step 8 had no
+  exit, and **step 9's loop went to step 2, past lo6's isolation step 1**; (9) lo6 r1 bench powering limited to a low
+  voltage coil (agrees with lo6 r2); (10) the teacher, not the student, judges LED against tube backlight; (11) lo4's
+  coil points only on a coil fed from the board's low voltage DC (the reading is DC volts); (12) the switch's cover
+  "on and whole"; (13) **"the motor branch is locked off" stopped the motor and nothing else**: a solenoid or valve run
+  from the control supply could fire beside a hand in lo4 steps 6 and 7 and lo6 steps 4 and 8, now the teacher
+  disconnects it before those steps and reconnects it isolated; (14) **raised parts and springs** were named in lo4 with
+  no action and absent from lo6 (whose step 6 takes actuators off), now lowered, blocked or released by the teacher, who
+  removes the blocks before the mechanism moves or the full supply returns, with a summary line in lo4 r2 and lo6 r2.
+  Words: lo2 r2 450, lo4 r2 442 (6 minutes, was 5), lo6 r1 450, lo6 r2 401. **Open questions judged:** all the
+  competency-or-case questions from both writers kept; (a) the insulation false fail errs safe, kept; (b) the limit
+  switch worked live by its own lever with its cover on is in-service use, kept and made exact; (c) lo6 step 8's hand
+  moved mechanism kept for Task 8, with changes 13 and 14 and an exit; (d) and the `tv` scenario lines are 6.11's or
+  7.3's. **For 6.11, 7.3 and the teacher, not mine to fix:** Task 8's steps 4 and 9 have the control supply actuator
+  gap (change 13) and its step 6 has no bench voltage limit (change 9); no module teaches proving the meter on a known
+  live source before a prove dead test (not added: it would add student live work). No browser check (none for a
+  safety read). Mutation: an em dash in the new "your teacher disconnects it first" failed `dash`, and `b-m9-c6-a`'s
+  keyed option pasted into lo6 step 8's new exit failed `bank-case`, in `tests/course-content.test.ts`; each restored
+  from a byte copy, `cmp` clean. `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched
+  and passing.
