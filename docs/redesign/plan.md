@@ -455,7 +455,7 @@ For every safety read:
 | [x] 6.5, [x] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [x] 6.6, [x] 6.6s | M6 | 2 | activity | |
 | [x] 6.7, [x] 6.7s | M7 | 2 | troubleshoot | |
-| [ ] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
+| [x] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
 | [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
 
 ### [ ] 6.10 Remove the legacy path · Opus
@@ -3099,3 +3099,108 @@ unreviewed banner that 2.1 removed). No code.
   `392cbcd`. **Decision:** 6.11 now owns carrying m7's panel-watch rule back into m6 lo2 r2. The
   `fas-zone` scoring question (an OL reading at the first junction scored as proof of a wiring break) and
   the lab-order 0.85 are the teacher's call and are in the coordinator's report, not fixed.
+- 2026-11-25, task 6.8 write (Opus 5.5): Module 8 is in the new shape, commit `1030f92`. Outline: lo1 "Setting up a
+  sound system" (r1 "Where the speakers and microphones go", r2 "Connecting and switching on a system", lab1 "Ordering
+  lab: the path of the sound", `sequence` `audio-signal`, 5 min); lo2 "Servicing an audio amplifier" (r1 "Finding which
+  part has gone silent", r2 "Testing inside an amplifier, step by step", lab1 "Fault-finding lab: find the fault in an
+  amplifier", `troubleshoot` `amp`, 10 min). Prose words 319, 450, 450, 408; minutes 4, 6, 5, 7. Old ids `l1` are gone
+  from m8; no test resolved an m8 item key, so no test file changed. Each lab sits at the end of its own outcome.
+- 6.8, **the powered comparisons (the row's "watch for").** `m8-lo2-q3` keys "Restore the supply and compare the rails
+  feeding each output stage" and "Compare the output at each pair of speaker terminals", and Task 7 steps 5 and 6 need
+  them, so lo2 r2 teaches and permits them; nothing says "switch off before you move the probes". Its second safety block
+  is Task 7's boundary as a positive list: the teacher goes over the board and marks the points that may be probed while
+  it runs and the one point for the black lead; every unmarked point is mains (inlet, fuse, power switch, transformer,
+  anything unsure); the black lead is clipped on with the plug pulled; while it runs only that clip and the red probe tip
+  touch the inside, the probe held by its insulated grip, free hand off the chassis; **the red probe may be moved from
+  one marked point to another while it runs** (Task 7's own permission); keep the tip still (rails 80 V or more apart).
+  **Empty list:** no marked point means no powered comparisons: leave out steps 5 and 6, say so in your notes, work
+  from the unpowered tests (step 4 sends the student straight to step 7, and step 7 says "pull the plug, if it is in").
+- 6.8, **for the 6.8s safety read, every old safety sentence and power transition.** Old lo2 safety (two sentences, "The
+  filter capacitors in an amplifier supply hold their charge long after the mains is removed..." / "Unplug it, discharge
+  them through a bleeder resistor, and confirm with a meter before you touch the board."): word for word at the start of
+  lo2 r2's first safety block. Old lo2 note ("Set the volume low before every test..."), word for word, **promoted to a
+  `safety` block** (hearing injury; 6.2's precedent) at the start of lo2 r1's. Old lo2 texts (working channel as
+  reference; swapping) word for word in lo2 r1. Old lo1 texts word for word in lo1 r1; old lo1 note (amplifier on last,
+  off first) word for word in lo1 r2; old lo1 six steps word for word as lo1 r2 steps 1 to 6 (so `m8-lo1-q3` reads off
+  them), with additions inside them and a new step 7. Old lo1 had no safety block; old lo2 had no steps block, so its
+  only power statements were the safety sentences. **Added, lo1 r2 safety:** mixer, amplifier and player are mains
+  equipment, never opened in this outcome; plug in only with cord, plug and case whole; every speaker connection with the
+  amplifier off (tens of volts on its terminals, a public address amplifier up to 100 V, m7's figure); while on, a
+  positive list (the controls, a microphone, a signal lead by its plug, a speaker by its cabinet or stand), a signal lead
+  plugged in only on a channel turned fully down; hearing (master up slowly, down at once on a howl); stands spread and
+  locked, two people to lift, cables out of walkways or taped; a ladder only where it cannot reach an overhead wire, with
+  someone at its foot (m5s); stop condition. **lo2 r1 safety** (beside the old note): cord, plug and case whole; while
+  on, touch only controls, a signal lead by its plug, a speaker by its cabinet; volume fully down before an input lead
+  moves; a speaker lead moved only with the amplifier off; stop condition. **lo2 r2 safety:** a bleeder of about 2.2
+  kilohms 5 W, never a screwdriver; until each capacitor reads close to zero only the insulated probes and bleeder
+  clips touch the board (m1's list); workshop with the teacher (A3); plug kept in sight while open (Task 7); the
+  powered-comparison block above; volume fully down before every switch on (Task 7); output devices and heatsinks hot
+  enough to burn, let them cool (Task 7 step 7). ESD (board by its edges) is a `note`, since it damages parts, not people.
+  "Capacitors" stays plural throughout (a split supply has at least two; "measure across each filter capacitor").
+- 6.8, **power trace.** lo1 r2: 1 nothing plugged in; 2 connected with the amplifier off, master down; 3 switched on in
+  order, stop condition; 4 to 6 on (a howl pulls the master down at once); 7 master down, amplifier off first before any
+  speaker connection, on again only with every connection made, master down. lo2 r1's example: every lead move with the
+  volume down; the old lead tested unplugged at both ends. **lo2 r2:** 1 closed, plugged in only if whole, volume down
+  for the swap, stop condition; 2 switch off, pull the plug (in sight), open, highest DC volts across each filter
+  capacitor, bleed, measure again until close to zero; 3 and 4 "Still unplugged" (inspect by the edges, fuses, the teacher
+  marks points, black clip on); 5 volume down, switch off, plug in, then switch on, DC volts on the rails one channel
+  against the other, stop condition including a fuse that blows; 6 "Still powered and still only at the marked points",
+  test tone at one quarter (the lab's figure), AC volts at each channel's speaker terminals, volume down; 7 switch off,
+  pull the plug, discharge and re-measure, only then the clip comes off; speaker lead (each conductor, flexed, both ends
+  off) and speaker on ohms, unplugged; 8 "Still unplugged", cool, same rating; 9 close, insulation check (switch on,
+  each of the two supply pins to the chassis and every connector's metal OL on the highest resistance range, an earth
+  pin under an ohm to the chassis), only then volume down, switch off, plug in, switch on, both channels by ear at low
+  volume; failing or a stop condition, switch off, pull the plug, back to step 2. `m8-lo2-q3`'s six are steps 1, 2, 5,
+  6, 7 and 8 to 9 in order, and the lab's test point order (lead, rails, output, speaker lead, driver) is the same.
+- 6.8, **for 6.8s to judge.** (1) There is **no insulation check before step 5's plug-in with the case open**: the
+  amplifier has only been inspected since it came in plugged in at step 1, and the check is at step 9 before the closed
+  unit goes back in. (2) Step 6's speaker terminals: I wrote "only at the marked points" and the safety block's black lead
+  is the one marked earth point; on a bridged amplifier neither speaker terminal is at earth, and the teacher's marking
+  carries that. (3) No series lamp or variac is taught (not in Task 7 or the lab). (4) Concept overlaps, all the
+  competency rather than the case by my reading: lo1 r1 teaches feedback as a loop and speakers ahead of the microphones
+  (the ideas of `b-m8-c1-a` and `b-m8-c1-b`, both old text in substance; m7 lo2 r2 teaches the same); lo2 r1 teaches
+  that a silence which stays after a swap puts the fault further along (`m8-lo2-q1` and `b-m8-c2-a`'s idea, needed for
+  rule 11, without their case: my example's silence **follows** the lead); lo2 r1 teaches that a speaker reads below its
+  marking on ohms (`b-m8-c2-b`'s idea, a post-test item) with a 4 ohm speaker at 3.3 ohms, never 8 and 6.4; I added it
+  because the frozen amp lab shows "6.4 ohm against a marked 8 ohm" as its healthy driver reading, which an untaught
+  student would read as a fault. (5) lo2 r2's table says a rails match clears the supply and an output difference puts
+  the fault inside the silent channel; that is how the comparison is read, and the lab still needs its three tests run.
+- 6.8, **hand checks.** Rule 8: every name, title, `learn` line and both briefs read against `m8-lo1-q1` (thump),
+  `-q2` (microphone hears the speaker), `m8-lo2-q1` (after the input), `-q2` (true: reference) and the four bank keys.
+  Kept off every surface: "thump", "feedback", "howl", "hear", "pick up", "reference", "compare" in a learn line,
+  "impedance", "coil", "after the input". The lab title names the subject ("the path of the sound") and its brief is
+  m6's word for word, so no surface lists the chain (the CLAUDE.md gallery-blurb defect); the chain is taught in lo1 r1's
+  body before the lab, as m5 and m6 did. Rule 9: the bank's numbers are 8 ohms and 6.4 ohms; neither appears (4 ohms,
+  3.3 ohms, 0.3 ohm, minus 30 to plus 10 on a meter). Rule 10: lo1's example is gain setting (a lectern microphone at
+  minus 20, music lighting the peak light, both brought to about 0), no item's case; lo2's is a left channel whose
+  silence follows a swapped input lead to a broken centre conductor at the plug: not `m8-lo2-q1` or `b-m8-c2-a` (silence
+  stays), not the lab's actual fault (the output stage). Rule 11: all six m8 items answered from the new text, in the
+  browser 3 of 3 on each practice quiz; no rationale contradicted.
+- 6.8, **decisions.** (1) No diagram: placement is said in words and the procedure and table carry the rest. (2) lo1 r1
+  has no safety block (planning only) and no example; the outcome's example is in r2. (3) lo2 r1 and lo1 r2 were trimmed
+  to exactly 450 words (r1 drafted at 599: the speaker-on-the-meter paragraph and the example were tightened rather than
+  split into a third reading). (4) The fault-finding brief says the lab scores by "the order this outcome teaches", which
+  is the scenario's test point order. (5) Task 7 lives in m9 (its home is the last of its modules), so m8's page shows
+  its card "in Module 9"; the lesson agrees with its steps and safety lines.
+- 6.8, **found, not mine to fix:** none in `amp` or `audio-signal`. The scenario's healthy driver reading is
+  `b-m8-c2-b`'s exact case (8 ohms marked, 6.4 read), on `master` too: a student who runs the driver test in the lab
+  sees the post-test item's numbers with "this is healthy" implied by a correct diagnosis. Weak (the lab never says it
+  is healthy, and the test is past `requiredTests`), but **6.11 or 7.3** should know.
+- 6.8, mutation checks (from a byte copy, restored, `cmp` clean): an em dash in a lo2 r1 learn line, `b-m8-c2-a`'s
+  keyed option as a lo1 r1 learn line, `b-m8-c1-b`'s keyed option pasted into lo1 r1 text, and the amp lab's scenario
+  changed to `fan`, together: `dash`, `answer-surface`, `bank-case` (twice) in "m8 passes every rule", and the freeze's
+  labs test (2 tests failed); then one `m8-lo1-q1` option given a full stop: "the m8 formative quiz items are unchanged"
+  failed. Red first: the guard's real `prose` hit (lo2 r1 at 599 words in draft).
+- 6.8, browser check (epas-dev, light; JS reads of the live DOM). **390 x 844:** cleared storage, the consent screen came
+  up, declined; the module page lists 10 items (pre-test, four in each outcome, post-test), two competency lines, every
+  lesson row "Opens after the pre-test", the Task 7 card "Bench task • Individual • in Module 9"; sat the 2-question
+  pre-test through the page ("Pre-test recorded"); all four readings: one `h1`, the authored `h2`s, safety notes (0, 1,
+  1, 3), steps 7 (lo1 r2) and 9 (lo2 r2), examples in lo1 r2 and lo2 r1, lo2 r2's table 520 inside a 350 wrapper, no em
+  or en dash in the rendered text, `scrollWidth` 390 and nothing past the right edge outside a scroller. Labs from their
+  items: the ordering lab, placed in the taught order: "You placed 4 of 4 correctly", one `sequence` record for m8
+  (`audio-signal`, score 1); the troubleshooter, three safety lines ticked, input lead, rails, output, named the failed
+  output stage: "Correct, after 3 tests", one `troubleshoot` record (`amp`, score 1). Both practice quizzes answered from
+  the readings (the order items are tap to place): 3 of 3 each. **1280 x 800:** article 656 on every reading, the table
+  576 with no inner scroll, the lab items 925 with frames 845, the outline's section names, `scrollWidth` 1265 as on m2
+  to m7. Console: only Vite's connect lines and the React DevTools notice, no warnings or errors.
+- 6.8 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
