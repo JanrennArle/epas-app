@@ -452,7 +452,7 @@ For every safety read:
 | [x] 6.2 write, [x] 6.2s read | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
 | [x] 6.3, [x] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [x] 6.4, [x] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
-| [x] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
+| [x] 6.5, [x] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [ ] 6.6, [ ] 6.6s | M6 | 2 | activity | |
 | [ ] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
 | [ ] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
@@ -2809,3 +2809,29 @@ unreviewed banner that 2.1 removed). No code.
   reading, tables 576 with no inner scroll, the lab items 925 with their frames 845, the outline's four sections,
   `scrollWidth` 1265 as on m2 to m4. Console: only the dev server's WebSocket noise, no warnings.
 - 6.5 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.5s safety read (Opus 5.5, did not write m5): `docs/redesign/safety-reads/m5.md`. Every old safety
+  sentence and power transition found; every procedure and example traced, and checked against `b-m5-c2-b`,
+  `m5-lo2-q3`, the cctv lab and Task 5 with its rubric. The powered reading is permitted, not banned (the CLAUDE.md m5
+  defect is not present). Ten fixes, all in `src/content/m5.ts`: (1) the live reading's positive list: "the camera and
+  its supply are both labelled low voltage" cannot be met (every supply's label gives its mains input) and "takes its
+  power from that supply alone" read as "a supply feeding only this camera", now "the camera's label and its supply's
+  output both give a low voltage, such as 12 V DC, and the camera has no other power input"; two hand held probes left
+  no "free hand" (and none for the ladder), now an insulated clip lead and the probe, "free hand on the ladder and off
+  the camera"; and **the empty list had no path**, now lo1 r2 step 8 and lo2 r2 step 2 leave the reading to the
+  teacher when the labels fail, the camera has another power input, or there are no screw terminals; (2) ladders only
+  where they cannot reach an overhead wire, drilling only at spots the teacher approved (step 2) with eye protection;
+  (3) lo1 r2 step 8 had no meter function, now DC volts first, and the readings are written down (Task 5's rubric);
+  (4) step 6 checks the recorder's and monitor's plugs too, step 7 names the ladder helper; (5) **a step 2 reading of
+  nothing jumped to step 8's "Still isolated" without isolating**, now step 2 isolates and tests the power pair first,
+  and lo1 r2 step 9 / lo2 r2 step 1 name the restore; (6) lo2 r1's note isolates before opening a connector; (7) at the
+  recorder "the camera inputs", not "the cable connectors" (the mains inlet is one); (8) a network camera's supply is
+  the recorder or switch feeding its cable; (9) a substitute camera of the same supply voltage; (10) lo2 r2's learn
+  line "... with the supply isolated" dropped (its contrast pointed at `b-m5-c2-b`). Non-safety words cut; lo1 r2 448,
+  lo2 r2 449 words, lo1 r2 now 6 minutes. **Open questions judged:** no teacher condition on the low voltage reading,
+  agreed; the concept overlaps, kept; the picture path taught before the ordering lab, kept (reading it is doing the
+  work, m4 lo5 r1 already teaches the chain, and on `master` the lab came before any teaching); PoE gap real but small,
+  one sentence; lo2 r2 step 5's power pair test, agreed. **For 6.11, recorded only:** a 24 V AC camera reads near zero
+  on DC volts; the cctv scenario's "Switch off the camera power supply" against Task 5's "switching off is not
+  enough". No browser check (none for a safety read). Mutation: an em dash in the new overhead wire sentence failed
+  `dash` in `tests/course-content.test.ts`; restored from a byte copy, `cmp` clean. `npm test` 1372 of 1372, `npx tsc
+  -b` clean, `tests/content-freeze.test.ts` untouched and passing.
