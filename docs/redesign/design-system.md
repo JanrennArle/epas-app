@@ -286,7 +286,9 @@ growing. Colour and opacity changes stay.
 **The bars are a translucent material.** The top bar, the phone tab bar, the player bar, the test bar
 and the next-item bar use `--bar` or `--bar-surface` with
 `backdrop-filter: saturate(180%) blur(16px)` and a `--hairline` edge, so content scrolls under them.
-Nothing else is translucent, and a translucent layer never sits on another.
+Nothing else is translucent, and a translucent layer never sits on another. These five are the "five bars" named in
+sections 11 and 14; the update bar is not one of them: it is a solid `--surface` band with `--shadow-2`
+(`screens/shell.md`, task 5.6).
 
 - `@supports not (backdrop-filter: blur(1px))`: the bars are solid `--paper` or `--surface`.
 - `prefers-reduced-transparency: reduce` and `prefers-contrast: more`: the same solid bars.

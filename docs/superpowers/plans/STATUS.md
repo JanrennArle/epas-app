@@ -1,10 +1,10 @@
 # Project status
 
-Last updated 2026-11-25, after the course redesign (`docs/redesign/plan.md`, phases 0 to 7.1; 7.3, the final review and local merge, is next).
+Last updated 2026-11-25, after the course redesign (`docs/redesign/plan.md`, phases 0 to 7, ending with 7.3, the final review and the local merge).
 
 ## Where things stand
 
-The work is on branch `redesign/coursera`, the Warm Paper course redesign: `npm test` 1,393 tests across 68 files, `npx tsc -b` clean, `npm run verify:offline` and `npm run build:file` passed at the Phase 5 review. It is **not merged into `master` and not pushed**. Task 7.3 reviews the whole diff and merges it locally; pushing `master` redeploys the live site and is the teacher's call, which must come before the first class sits a pre-test. `master` itself holds plans 1 to 13 (the 3D Workbench, the 3D multimeter and the PCB layout lab were merged before the redesign started).
+The Warm Paper course redesign, built on branch `redesign/coursera`, is **merged into `master` locally by task 7.3 and not pushed**: `npm test` 1,393 tests across 68 files, `npx tsc -b` clean, `npm run verify:offline`, `npm run build:file` and `npm run build:apk` (web bundle and sync) passed at the 7.3 review. Pushing `master` redeploys the live site and is the teacher's call, which must come before the first class sits a pre-test. `master` itself holds plans 1 to 13 (the 3D Workbench, the 3D multimeter and the PCB layout lab were merged before the redesign started).
 
 What the redesign changed, in one place: every module is rewritten into short readings, embedded labs and a practice quiz under an outline with a progress scale (`src/lib/course.ts` owns the outline, locks and counts); lessons, labs and quizzes open only after the module's pre-test; the test has its own Before, Sitting and After screens; Home, the module page, Labs, Progress, Evaluate, Teacher and Consent are rebuilt; one light theme (no dark mode); `teacherReviewed` and its warnings are gone, and each rewritten procedure has a recorded safety read in `docs/redesign/safety-reads/`. The 84 formative items, the 56 test items, the competency wording, the survey, the eight task sheets and every scoring rule are unchanged and pinned by `tests/content-freeze.test.ts`.
 
@@ -57,7 +57,7 @@ What remains is the teacher's, and no agent can do it:
    Two points in them still wait on you in `CARRY-FORWARD.md` under plan 11:
    the television backlight's diode-mode reading, and the control board's
    filter capacitor wording.
-6. **Decide when the redesign goes live.** Task 7.3 merges it into `master`
+6. **Decide when the redesign goes live.** Task 7.3 merged it into `master`
    locally. Pushing `master` redeploys the site and must happen before the
    first class sits a pre-test; the APK in `release/` needs rebuilding (raise
    `versionCode` first) before phone users see anything new.
@@ -65,14 +65,14 @@ What remains is the teacher's, and no agent can do it:
    meters** (spec section 6.3 and `CARRY-FORWARD.md` under plan 12). The
    multimeter, the Workbench and the PCB lab all arrive with the redesign.
 8. **Scroll the app on the oldest Android phone the class uses.** The top bar,
-   tab bar and player bars are translucent; if they stutter they should be made
+   tab bar, player bar, test bar and next-item bar are translucent; if they stutter they should be made
    solid (`docs/DESIGN.md` section 6). No phone was available during the build.
 
 ## Resuming
 
 Read `CLAUDE.md` first, then `CARRY-FORWARD.md`, then `docs/redesign/plan.md`
-("Handover notes", from the end back). The redesign is task 7.2 done and 7.3
-(final review, then a local merge, never a push) next. The multimeter's own
+("Handover notes", from the end back). The redesign is finished and merged
+into `master` locally (7.3); nothing of it is pushed. The multimeter's own
 three-stage build is at Stage 1 (resistor, capacitor, rectifier, signal diode,
 LED, fuse); stages 2 (switches, coils and transducers) and 3 (transistors and
 the 78xx regulator) are the next plan queued, whenever one is written. Besides

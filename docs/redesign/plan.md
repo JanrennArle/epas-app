@@ -503,7 +503,7 @@ rules), `docs/superpowers/plans/STATUS.md` (find), `CARRY-FORWARD.md` (find) and
 `docs/RESEARCH-CONTEXT.md` (item 7, "Content review status", still says every module shows the
 unreviewed banner that 2.1 removed). No code.
 
-### [ ] 7.3 Final review, then merge locally · Opus
+### [x] 7.3 Final review, then merge locally · Opus
 - The whole diff of `redesign/coursera` against `master`, read against every spec.
 - A full exploit-family hunt, looking for an eleventh member on the new surfaces.
 - `npm test`, `npx tsc -b`, `npm run verify:offline`, `npm run build:file`, `npm run build:apk`.
@@ -3688,3 +3688,64 @@ unreviewed banner that 2.1 removed). No code.
 - 2026-11-25, task 7.2 (Sonnet 5.5): documents only, no code. **`docs/DESIGN.md` is replaced** by `docs/redesign/design-system.md` (sections 1 to 12 and 14 as they are, with a new header saying it supersedes the Shadow Board record; `design-system.md` stays beside the plan and mockups as the design record, and the mockup paths in DESIGN.md now say `docs/redesign/mockups/`). **Section 13 is rewritten as the three labs, carried over from the old sections 10 to 12** with the edits the old section 13 listed (ordinary app surface for "ordinary Shadow Board", the dark copper dropped, the `.pcb` table, "plate yellow" kept) and three more that 4.3 and 1.2 made true: the Workbench scene reads its colours from the canvas's parent and its ground is `--surface-2`, so nothing is "re-read on a scheme change", and `.wb-chip` shares `.chip`'s values. The "Not canonized" note is carried over unchanged. **`PRODUCT.md`:** the safety constraint now says every rewritten procedure had a recorded safety read and the app declares no review status; the WebGL exception names both 3D labs. **`RESEARCH-CONTEXT.md`** (kept ASCII, as it was): item 7 rewritten (banner and flag gone, the nine safety reads, the teacher's own reading of the frozen task sheets still named, a fill-in for its date); a new version-history row for the redesign that says what changed and what the freeze holds; the lesson, outcome and quiz wording, the `lessons_completed` note, the test count (1,393 across 68 files), the accessibility and visual design bullets. **`STATUS.md`** and **`CARRY-FORWARD.md`**: STATUS says the work is on `redesign/coursera`, unmerged and unpushed, and strikes the two `teacherReviewed` items; CARRY-FORWARD marks its three `teacherReviewed` and banner entries resolved (not deleted) and gains a "From the course redesign" section holding the thirteen questions the safety reads and the Phase 6 review left to the teacher, the open design points (translucent bars on a phone, the lab frame's "saved on this device" line, a checked quiz not counting by itself, 200 percent text at 320 px, the flat iron hotspot strip) and the known edges. **`CLAUDE.md`**: the engine table gains `course.ts`, `chrome.ts`, `progress.ts`, `teacher.ts` and `labsGallery.ts`, loses `board.ts`, and the `store.ts` and `export.ts` rows mention `itemsDone`; the content-model paragraph describes `items` (readings, labs) and the diagrams registry and drops lessons and the `interactive` block; the styling paragraph describes Warm Paper, `src/ui/kit/` and `tests/tokens.test.ts`; "The UI is deliberately not unit-tested" now says screens are mostly not and that rules in the wiring are tested through the real route table; persistence says non-JSON data is salvaged and names the storage guard; routing names the course routes and the player's keying and lock; the assessment layer gains the test's three states and the pre-test lock; the authoring rules gain `lessons.md` rules 8 to 11 and the safety read; the consent paragraph names the engines that now hold the screens' glue; the guard list drops "Twenty-three" and adds the content freeze, the course guard, scenario scores, the store guards, the shell gate and the route-table suites; the reference list points at the Warm Paper `DESIGN.md` and `docs/redesign/`. No rule was removed or weakened.
 - 7.2, **decisions.** (1) `lessons.md` rules 5, 6 and 3 to 4 were already in CLAUDE.md in other words, so only rules 8 to 11 and the safety read were added, as the task said. (2) The old `docs/DESIGN.md` is not kept anywhere but git history. (3) I did not put the teacher's questions into PRODUCT.md or STATUS.md beyond a pointer; CARRY-FORWARD is where they live. (4) CLAUDE.md says the content freeze's history must be the commit that wrote it; that is what 7.3 checks. (5) I could not tell whether `design-system.md` section 6's "five bars" text still matches the shipped bars (3.1 and 4.1 built four chrome bars and the update bar); it is carried over unchanged for 7.3's design read. No em or en dash was written into any document touched.
 - 7.2 checks: `npm test` 1393 of 1393 (68 files), `npx tsc -b` clean (no code changed). No browser check (the task has none).
+- 2026-11-25, task 7.3 (Opus 5.5), the final review. Wrote none of the redesign. **Read:** the whole `master...redesign/coursera`
+  diff by area (80 commits, 185 files: 73 under `src/`, the rest tests and documents), with the research layer read line by
+  line: `Assessment.tsx`'s submit (one `newRunId`, the `written` ref, `recordAttempt` per bank item in bank order, `gradeForm`,
+  `competencyGains` for the post-test only), `Quiz.tsx` (the key reaches a class only after submit: `optionClass` returns
+  `option` for every row before it), `store.ts` (the `itemsDone` readers are own-key and all or nothing; `salvage` now covers a
+  payload that is not JSON), `export.ts` (the one approved `dropCheckMarks`), the consent gate in `Shell.tsx` (before any
+  route renders; `OPEN` is exact paths), the player's lock in `Player.tsx` (the locked branch mounts no `ItemBody`), and every
+  edit under `src/interactives/` (6.11's `FREE_SAMPLE`, the two `Scene3D` theme reads from the canvas's parent, the
+  Workbench's `teacherReviewed` callout removed) and `src/content/scenarios/` (6.11's two cord test points). `diagnose.ts`,
+  `merge.ts`, `assess.ts`, `quiz.ts` and `src/content/bank/` are byte-identical to `master`.
+- 7.3, **freeze history:** `git log --follow --oneline tests/content-freeze.test.ts` shows `342cbd8 0.1: content freeze test`
+  only. The test passes untouched.
+- 7.3, **exploit-family hunt for an eleventh member, on the new surfaces.** (1) The test and quiz DOM before submit: no
+  `value`, `data-` or class on any option that depends on the key (read live at 390: attributes in `main` are `class`,
+  `tabindex`, `type`, `name`, `disabled`; every option `label.option`). (2) Every bank item's numbers with units against its
+  module's readings (a throwaway scan, deleted): one hit, `1 kilohm`, a distractor of `b-m1-c2-b` used in m1 for an unrelated
+  meter reading, not the case and not the key; the item's own bands (brown black orange) appear in no reading. (3) The m1
+  diagram's bands (brown green yellow gold, 150 kilohms) are in no quiz or bank item. (4) The practice quiz answered blind
+  (first option, pool's first step each time) scored 0 of 3 on m5 lo1: the drawn pool order is not the key. (5) Titles,
+  section names, learn lines, briefs, headings: 6.11's by-hand hunt and the guard stand; nothing was added after it but 7.1's
+  deletions. **No eleventh member found.** One research-validity point, not new, recorded in `CARRY-FORWARD.md` for the
+  teacher: a post-test can be sat again and every sitting shows "You answered k of n correctly", so with two or three items a
+  form the key can be found by retaking; it is `master`'s behaviour and `test-runner.md` forbade changing the retake path.
+- 7.3, **"five bars" (7.2's question), settled:** the shipped CSS blurs exactly five bars, `.topbar`, `.tabbar`, `.playerbar`,
+  `.testbar` and `.nextbar`, which are the five section 6 names. The update bar is solid (`--surface`, `--shadow-2`, 5.6). The
+  text was right; a sentence saying so was added to section 6 of both `design-system.md` and `docs/DESIGN.md`, and
+  `CARRY-FORWARD.md`'s bar list (which had left out the test bar) now names all five.
+- 7.3, **found and recorded, not changed:** a done quiz opened again shows two near-black primaries ("Check answers" and the
+  bar's "Go to next item"), and so does a marked lab whose simulation has its own primary ("Check the path"). That is what
+  `design-system.md` 7.5's table says ("Lab, marked" and "Item done" give the bar a primary) and what
+  `tests/player-view.test.ts` pins, so it was left and recorded under "Known edges" in `CARRY-FORWARD.md`, with the one-line
+  fix.
+- 7.3, browser check (epas-dev, light; JS reads of the live DOM, real clicks unless said). **390 x 844:** cleared storage;
+  deep link `#/m/m5/lo/lo1` went to `#/consent`; "I agree to take part" by click; the deep link then redirected to
+  `lo1/r1` and showed the lock card and nothing of the reading; `lo1/quiz` locked with no radio; `/test/post` showed "Take the
+  pre-test first"; `lo1/constructor` and `m5/task/t1` (a task of another module) gave "Not found". Module page: one `h1`, one
+  primary "Start the pre-test". Pre-test by click: Before card, Start, two picks, Submit: "You answered 2 of 2 correctly.",
+  two `pretest` attempts under one `runId`, no option, radio or feedback class left. "Start the first lesson", two readings by
+  "Go to next item" (each marked once in `itemsDone`), the ordering lab, "Mark lab as done" (focus moved to the new "Go to next
+  item"), the quiz (answers by script, "Check answers" by click): one formative run of three, focus on the score line, outcome
+  not completed until the bar's "Go to next item", which completed `lo1` and wrote no attempt. The fault lab in Service Mode,
+  Home, Labs (19 cards), Progress (no score shown anywhere), Evaluate, Teacher, a bench task, not-found: `scrollWidth` 390 on
+  every one. The bundle from `toBundle` in the page holds no `itemsDone`. **1280 x 800:** Home, the module page, a reading
+  (article 656, outline 340), a lab (925), the quiz, the post-test, Labs, the multimeter and PCB lab pages, Progress, Evaluate,
+  Teacher, Consent and a bench task: no sideways scroll (`scrollWidth` equals `clientWidth`). Console: only the dev server's
+  WebSocket noise. Design checklist (section 14): no screen changed after 6.11, so it was not rerun beyond the primary count
+  above.
+- 7.3, **release file:** `npm run build:file` wrote `release/EPAS-Grade-12.html` (1956 KB). Not opened from the file system
+  (the built-in browser cannot open `file://`); checked as 5.6 did: two inline scripts, the only `<link>` an inline `data:`
+  icon, no `src` outside the bundled code, no `serviceWorker.register`, and no em or en dash anywhere in the file.
+- 7.3, **not done, owed to the teacher:** `docs/OFFLINE-CHECK.md` on a real phone, the translucent-bar scroll check on the
+  oldest Android phone, a full Test the parts run inside the player on a phone and full screen on a phone with a notch (no
+  phone in this session). The thirteen questions of 6.11's "For the teacher" list are all in `CARRY-FORWARD.md` under "From
+  the course redesign", with the lab frame's saved line, the checked quiz, 200 percent text at 320 px and the iron strip;
+  none was acted on. Pushing `master` (it redeploys the live site, and must happen before the first class sits a pre-test)
+  and raising `versionCode` before an Android release are the teacher's.
+- 7.3 checks on `redesign/coursera`: `npm test` 1393 of 1393 (68 files), `npx tsc -b` clean, `npm run verify:offline` passed
+  (22 emitted, 22 precached, 9 fonts), `npm run build:file` and `npm run build:apk` (web bundle and `cap sync`) succeeded;
+  `cap sync` left only the two known line-ending-only `android/*.gradle` changes, not committed. `STATUS.md` now says the
+  redesign is merged locally and not pushed. The merge into `master` and the checks on `master` follow this commit; their
+  results are in the 7.3 report.
