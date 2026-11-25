@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { ResistorBands } from './ResistorBands'
+import { ZoneWiring } from './ZoneWiring'
 
 /**
  * The drawings a reading's `diagram` block can name (lessons.md section 3,
@@ -9,4 +10,5 @@ import { ResistorBands } from './ResistorBands'
  */
 export const DIAGRAMS: Record<string, ComponentType> = {
   'resistor-bands': ResistorBands,
+  'zone-wiring': ZoneWiring,
 }
