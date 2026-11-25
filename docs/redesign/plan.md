@@ -454,7 +454,7 @@ For every safety read:
 | [x] 6.4, [x] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [x] 6.5, [x] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [x] 6.6, [x] 6.6s | M6 | 2 | activity | |
-| [ ] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
+| [x] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
 | [ ] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
 | [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
 
@@ -2946,3 +2946,121 @@ unreviewed banner that 2.1 removed). No code.
   `b-m6-c2-b`'s keyed option pasted into step 6 failed `bank-case`, in `tests/course-content.test.ts`; each restored
   from a byte copy, `cmp` clean. `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched
   and passing.
+- 2026-11-25, task 6.7 write (Opus 5.5): Module 7 is in the new shape, commit `2b0923a`. Outline: lo1 "Servicing a fire
+  alarm zone" (r1 "Reading what the panel is telling you", r2 "Finding the fault on a zone, step by step", r3
+  "Repairing a zone and putting it back in service", lab1 "Fault-finding lab: find the fault in a fire alarm zone",
+  `troubleshoot` `{ scenario: 'fas-zone' }`, 10 min); lo2 "How a sound system works" (r1 "What a sound system is made
+  of", r2 "When the sound goes wrong"; no lab). Prose words 442, 446, 331, 283, 316; minutes 6, 6, 5, 4, 5. Old ids `l1`
+  are gone from m7; no test resolved an m7 item key, so no test file changed. lo1 is three readings because Task 6's
+  procedure plus its safety and an example would not fit one under 450: r2 finds the fault (Task 6 steps 1 to 5), r3
+  repairs and restores (steps 6 to 9), each with its own safety block, and r3 opens by stating the state r2 left.
+- 6.7, **6.6s's instruction, written in from the start.** r2 and r3's safety blocks give the open enclosure its own
+  positive list for an existing zone: opened only with the teacher at the panel, rings and watches off, and (r2) "only
+  once the zone is isolated"; nothing inside but an insulated screwdriver held by its handle, the zone's pair held by its
+  insulation, the meter probes held by their grips and (r2) an insulated connector for each lifted end; the screwdriver
+  touches only that zone's two terminals and the probes only the two lifted ends; mains terminals, battery and leads and
+  every other part off limits; closed as soon as the work is done, never left open while walking away. **Empty list:**
+  teacher absent or terminals not labelled with the zone, "your teacher does that work while you watch", and r2 step 4
+  and r3 step 3 each say how to go on (the teacher opens, lifts or refits, takes the readings and closes while you
+  watch and write them down). The reading Task 6 step 4 needs (end to end, enclosure open) is permitted, not banned.
+  **Added beyond 6.6s:** DC volts across the lifted ends before ohms (close to zero, else cover, close, teacher: a zone
+  cable touching a mains cable somewhere is exactly the case to stop on); conductors marked before lifting and refitted
+  the same way round (detectors are polarity sensitive, m6 lo2 r1); the lifted ends covered before the enclosure is
+  closed; junction boxes and bases opened only on that zone, only while its pair is lifted (r3: "or the zone is
+  isolated"), and a box holding any other cable closed and left to the teacher.
+- 6.7, **for the 6.7s safety read, every old safety sentence and power transition.** Old lo1 safety, all four sentences
+  ("Before any servicing, tell the responsible person, isolate the sounders..., and write down the time each zone goes
+  out of service." / "Stay with the system until every zone is back in service, and never go home leaving one disabled
+  without a signed handover." / "The panel enclosure carries mains voltage and a standby battery..." / "Do not open it or
+  work at its terminals without your teacher present."): all four word for word in lo1 r2's safety block, the last two
+  also word for word in r3's. Old lo1 texts: both paragraphs word for word in r1; old table and note word for word in
+  r1. Old lo2 text: the first paragraph and the table word for word in lo2 r1; the second paragraph word for word in lo2
+  r2, **split** after its second sentence (a new paragraph on clipping and a "Feedback" heading sit between); old lo2
+  note word for word in lo2 r2. **Neither old lesson had a steps block or any power transition.** Added: (lo1) the
+  building told that an alarm shows only at the panel while the sounders are isolated; the zone isolated and said out
+  loud (Task 6); someone at the foot of the ladder; a stop condition at the open panel (sparks, smoke, a hot smell: step
+  back, teacher); a fault on every zone left to the teacher; detectors tested only with a tester made for them, never a
+  flame, never open a head; warn before any device sounds or the sounders are restored; **the end of day path in both
+  readings** (r2 step 7, r3 step 7): any lifted pair refitted with the teacher, enclosure closed, the teacher decides
+  whether the zone stays isolated (devices before a break still raise an alarm), sounders restored, out of test, signed
+  handover saying which zone is not fully in service, what is left and what protects that area (6.6s's protection hole,
+  closed from the start). (lo2, **new safety block, the old lesson had none**) mixer and amplifier are mains equipment,
+  never opened in this module; plug in only with cord, plug and case whole; while the amplifier is on, a positive list
+  (its controls and the mixer's, a microphone, a signal lead by its plug, a speaker by its cabinet or stand); a signal
+  lead moved only on a muted channel with its fader down; speaker wiring touched only with the amplifier switched off,
+  because a school public address amplifier can put up to 100 volts on its speaker lines (r1 says so first); hearing:
+  master low until you know the system, pulled down at once on a howl; stop condition. **Power trace, lo1 r2:** 1 test
+  state, sounders isolated (panel powered throughout); 2 reading the panel; 3 the walk, nothing opened; 4 zone isolated,
+  enclosure open with the teacher, pair lifted, DC volts then ohms, ends covered, closed; 5 closed, compare; 6 pair
+  still lifted so the zone is dead, boxes opened, refitted and closed; 7 end of day. **lo1 r3:** intro states panel in
+  test, sounders isolated, zone isolated, pair lifted and covered, enclosure closed; 1 repair on the dead zone; 2
+  enclosure open with the teacher, DC volts then ohms, a failed reading covers, closes and goes back to r2 step 6; 3
+  refit, close; 4 only with the enclosure closed de-isolate, a fault or alarm isolates again and goes to the teacher; 5
+  in test, sounders isolated, prove one device, a failed device isolates the zone before it is touched; 6 reset, warn,
+  sounders restored, out of test, told; 7 end of day. The example traces the same way ("With the pair still lifted",
+  "Still lifted" on every step). **lo2 r2 steps:** 1 everything off, master down; 2 switched on, master up slowly; 3
+  still on, controls only; 4 amplifier off before any speaker wiring, then master down, back on, up slowly; 5 a fault
+  inside a unit: switch off, tell the teacher.
+- 6.7, **hand checks.** Rule 8: every name, title, `learn` line and the brief read by meaning against the six m7
+  formative items and the four bank items. Kept off every surface: "state" and "test" (b-m7-c1-b's key "Put the panel
+  into a test or disabled state..."), "people responsible" (same key), "first junction" and "last device" (`m7-lo1-q2`'s
+  and b-m7-c1-a's shared key), "gain", "feedback", "muted" (`m7-lo2-q1`/`-q2`/`-q3`), "raises" (b-m7-c2-a), and any order
+  of the four stages (b-m7-c2-b). Learn lines I rewrote before the guard ran: "Explain why some faults look the same at
+  the panel" (gave `m7-lo1-q3`'s "true"), "Check a silent system before looking for a fault" (gave `m7-lo2-q3`'s
+  "true"), "Explain what gain structure means" (the only `m7-lo2-q2` option with "gain" is the key), "Hand the system
+  back to the people responsible" (b-m7-c1-b), "Work out how much each stage raises the signal" (b-m7-c2-a). **For 6.7s
+  to judge, all the competency rather than the case by my reading:** lo1 r1 teaches "close to the end of line value
+  means everything beyond is sound; open means the break is beyond the point" (the idea `m7-lo1-q2` and b-m7-c1-a key,
+  needed for rule 11, without either case); r2 step 1 and the r2 summary say "tell the responsible person, put the panel
+  in test with the sounders isolated" (b-m7-c1-b's idea, a post-test item, in other words, and the old safety block
+  already said most of it); lo2 r1's old first paragraph and table teach the chain order and what an amplifier does
+  (b-m7-c2-a and -b, both old text); its summary line puts the four stages in prose, never as the bank's comma list.
+  Rule 9: the bank has no numbers; no stem or keyed option appears (guard). Rule 10 and the labs: lo1's example is
+  zone 3, eight detectors, a 5.6 kilohm resistor, healthy looking outward at detector 4, OL at detector 2, healthy at 3,
+  a conductor slipped out of base 3's terminal; it is not `m7-lo1-q2`'s case (open at the first junction, correct at the
+  last device), not b-m7-c1-a's (open looking outward from the first junction), not the lab's (OL at the panel and at
+  the first junction, 6.8 kilohms), not m6's (3.3 kilohms). lo2's example is signal size (2 mV, 1 V, 14 V into a 4 ohm
+  speaker, 49 W); I **dropped a first draft** (one silent microphone found by swapping leads) because swapping leads to
+  see whether the silence follows is b-m8's case ("You swap the input leads between channels and the silence stays")
+  and `m8-lo2`'s; 4 ohms, not 8, because b-m8 reads an 8 ohm speaker. Rule 11: all six m7 items answered from the new
+  text, in the browser 3 of 3 on each practice quiz; no rationale contradicted (`m7-lo1-q2`'s "The zone was disconnected
+  at the panel for the first measurement" is now stated in r1; `m7-lo2-q2`'s "turning down later changes nothing" is
+  now stated in lo2 r2).
+- 6.7, **decisions.** (1) No diagram: the halving is a sequence of readings that the example says in words, and m6's
+  `zone-wiring` already draws a zone. (2) **r2 follows Task 6's order** (walk the zone and look, step 3, before the
+  lifted reading, step 4), while the frozen lab lists "Detector bases" third, after the panel and the first junction. A
+  student who checks the bases first in the lab spends one test past `requiredTests` (2) on this scenario's wiring
+  fault and scores 0.85 instead of 1. I kept Task 6's order (it is what the class does on a real panel, and its rubric
+  grades it) and wrote the brief as the lab scores ("working outward from the panel", the old lesson's own words and
+  the lab's test order). **For 6.7s and 6.11 to judge.** (3) The lab sits after r3 (all readings first). Its brief is
+  m3's, with "working outward from the panel" for m3's "working from the plug inward". (4) lo2 stays a "discuss"
+  outcome: its steps only check what a student can check without opening anything; servicing inside a unit and the
+  switch-on order are m8's (`m8-lo1-q1` keys the order, so m7 does not teach it). (5) r1 says a fault on every zone is
+  the teacher's (the panel's supply, battery and circuits), and the student's work at the panel stops at a zone's two
+  terminals. (6) r3 ends with a `note` on writing the repair in the system's logbook (the lab's remedies record position
+  and date); it is not a hazard, so not a `safety` block.
+- 6.7, **found, not mine to fix:** none in `fas-zone`: its five readings agree with the lesson (panel terminals read
+  with the zone disconnected, outward from the first junction, bases looked at, the resistor at the last device, a head
+  substituted). Its first safety line says "Tell the building occupants and the responsible person"; the lesson tells
+  the responsible person and warns everyone nearby before anything sounds, which is the same rule. Task 6 step 4 reads
+  the lifted pair with no DC volts check first; the lesson adds one, which is stronger, not a contradiction.
+- 6.7, mutation checks (from a byte copy, restored, `cmp` clean): an em dash in a lo1 r3 learn line, "Find the break
+  between the first junction and the last device" as a lo1 r2 learn line, b-m7-c1-b's keyed option pasted into lo1 r2
+  text, and the lab's scenario changed to `fan`, together: `dash`, `answer-surface` (twice: the formative and the bank
+  key), `bank-case` (twice: the learn line and the pasted key) in "m7 passes every rule", and the freeze's labs test (2
+  tests failed); then `m7-lo2-q2`'s last option changed by one full stop: "the m7 formative quiz items are unchanged"
+  failed. Red first: the guard's real `prose` hit (lo1 r2 at 520 words in draft; the example and the safety block were
+  cut to 446).
+- 6.7, browser check (epas-dev, light; JS reads of the live DOM). **390 x 844:** cleared storage, the consent screen
+  came up, declined; the module page lists 10 items (pre-test, five in lo1, three in lo2, post-test, plus the Task 6
+  card "Bench task • Group"), two competency lines, every lesson row "Opens after the pre-test"; sat the 2-question
+  pre-test through the page ("Pre-test recorded"); all five readings: one `h1`, the authored `h2`s, a safety note in lo1
+  r2, lo1 r3 and lo2 r2 and notes where written, steps 7 and the example's 3 (lo1 r2), 7 (lo1 r3), 5 (lo2 r2), the terms
+  list in lo1 r1, tables 520 inside a 350 wrapper, no em or en dash in the rendered text, `scrollWidth` 390 and nothing
+  past the right edge outside a scroller. Lab from its item: brief shown, troubleshooter mounted; ticked the three
+  safety lines, ran panel terminals (OL) and first junction (OL), named the break in the zone wiring: "Correct, after 2
+  tests", one `troubleshoot` record for m7, score 1, evidence `scenario: 'fas-zone'`, tests `tp-panel`, `tp-first`.
+  Both practice quizzes answered from the readings: 3 of 3 each. **1280 x 800:** article 656 on every reading, tables
+  576 with no inner scroll, the lab item 925, the outline's section names ("Servicing a fire alarm zone", "How a sound
+  system works"), `scrollWidth` 1265 as on m2 to m6. Console: only the dev server's WebSocket noise, no warnings.
+- 6.7 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
