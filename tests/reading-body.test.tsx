@@ -19,13 +19,13 @@ const reading = (over: Partial<ReadingItem> = {}): ReadingItem => ({
 
 describe('BlockRenderer: the reading block kinds', () => {
   it('renders a heading as a real h2', () => {
-    render(<BlockRenderer moduleId="m1" blocks={[{ kind: 'heading', text: 'Ranges and the display' }]} />)
+    render(<BlockRenderer blocks={[{ kind: 'heading', text: 'Ranges and the display' }]} />)
     expect(screen.getByRole('heading', { level: 2, name: 'Ranges and the display' })).toBeInTheDocument()
   })
 
   it('renders a worked example: run-in title, given, numbered steps, result', () => {
     const b: Block = { kind: 'example', title: 'Is this resistor good?', given: 'Marked 1 kilohm.', steps: ['Five percent is 50.', 'Band is 950 to 1050.'], result: 'It is good.' }
-    const { container } = render(<BlockRenderer moduleId="m1" blocks={[b]} />)
+    const { container } = render(<BlockRenderer blocks={[b]} />)
     const ex = container.querySelector('.example') as HTMLElement
     expect(ex).toBeTruthy()
     expect(ex.classList.contains('card')).toBe(true)
@@ -40,7 +40,7 @@ describe('BlockRenderer: the reading block kinds', () => {
 
   it('renders terms as a definition list', () => {
     const b: Block = { kind: 'terms', items: [{ term: 'Tolerance', meaning: 'The allowed spread.' }, { term: 'Range', meaning: 'The span a dial position covers.' }] }
-    const { container } = render(<BlockRenderer moduleId="m1" blocks={[b]} />)
+    const { container } = render(<BlockRenderer blocks={[b]} />)
     const dts = container.querySelectorAll('dl.terms dt')
     const dds = container.querySelectorAll('dl.terms dd')
     expect([...dts].map(d => d.textContent)).toEqual(['Tolerance', 'Range'])
@@ -48,31 +48,31 @@ describe('BlockRenderer: the reading block kinds', () => {
   })
 
   it('renders a steps title as an h3 above an ordered list', () => {
-    const { container } = render(<BlockRenderer moduleId="m1" blocks={[{ kind: 'steps', title: 'Measure a resistor', items: ['One', 'Two'] }]} />)
+    const { container } = render(<BlockRenderer blocks={[{ kind: 'steps', title: 'Measure a resistor', items: ['One', 'Two'] }]} />)
     expect(screen.getByRole('heading', { level: 3, name: 'Measure a resistor' })).toBeInTheDocument()
     expect(container.querySelectorAll('ol.steps > li')).toHaveLength(2)
   })
 
   it('renders steps with no title and no heading', () => {
-    render(<BlockRenderer moduleId="m1" blocks={[{ kind: 'steps', items: ['One'] }]} />)
+    render(<BlockRenderer blocks={[{ kind: 'steps', items: ['One'] }]} />)
     expect(screen.queryByRole('heading')).toBeNull()
   })
 
   it('renders a diagram from the registry with its alt and caption', () => {
-    render(<BlockRenderer moduleId="m1" blocks={[{ kind: 'diagram', diagramId: 'probe', alt: 'Probes across a capacitor', caption: 'Probe placement' }]} />)
+    render(<BlockRenderer blocks={[{ kind: 'diagram', diagramId: 'probe', alt: 'Probes across a capacitor', caption: 'Probe placement' }]} />)
     expect(screen.getByTestId('probe')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Probes across a capacitor' })).toBeInTheDocument()
     expect(screen.getByText('Probe placement')).toBeInTheDocument()
   })
 
   it('draws nothing for a diagram id that is not registered, and does not throw', () => {
-    const { container } = render(<BlockRenderer moduleId="m1" blocks={[{ kind: 'diagram', diagramId: 'nope', alt: 'x' }]} />)
+    const { container } = render(<BlockRenderer blocks={[{ kind: 'diagram', diagramId: 'nope', alt: 'x' }]} />)
     expect(container.querySelector('svg')).toBeNull()
     expect(container.innerHTML).toBe('')
   })
 
   it('gives the safety block role="note" and the label Safety, and the note block its own', () => {
-    render(<BlockRenderer moduleId="m1" blocks={[{ kind: 'safety', md: 'Unplug it.' }, { kind: 'note', md: 'Parallel paths.' }]} />)
+    render(<BlockRenderer blocks={[{ kind: 'safety', md: 'Unplug it.' }, { kind: 'note', md: 'Parallel paths.' }]} />)
     const notes = screen.getAllByRole('note')
     expect(notes).toHaveLength(2)
     expect(notes[0]).toHaveAttribute('aria-label', 'Safety')
@@ -82,7 +82,7 @@ describe('BlockRenderer: the reading block kinds', () => {
   })
 
   it('renders text and a table as before', () => {
-    render(<BlockRenderer moduleId="m1" blocks={[{ kind: 'text', md: 'Plain words.' }, { kind: 'table', headers: ['Mode'], rows: [['Ohms']] }]} />)
+    render(<BlockRenderer blocks={[{ kind: 'text', md: 'Plain words.' }, { kind: 'table', headers: ['Mode'], rows: [['Ohms']] }]} />)
     expect(screen.getByText('Plain words.')).toBeInTheDocument()
     expect(screen.getByText('Ohms')).toBeInTheDocument()
   })
@@ -90,7 +90,7 @@ describe('BlockRenderer: the reading block kinds', () => {
 
 describe('ReadingBody', () => {
   it('renders learn under "What you\'ll learn", the blocks, and summary under "Key points"', () => {
-    const { container } = render(<ReadingBody moduleId="m1" reading={reading({
+    const { container } = render(<ReadingBody reading={reading({
       learn: ['Match a mode', 'Pick a range'],
       blocks: [{ kind: 'text', md: 'Body words.' }, { kind: 'heading', text: 'A section' }],
       summary: ['Point one', 'Point two', 'Point three'],
@@ -104,7 +104,7 @@ describe('ReadingBody', () => {
   })
 
   it('puts learn before the blocks and key points after them', () => {
-    const { container } = render(<ReadingBody moduleId="m1" reading={reading({
+    const { container } = render(<ReadingBody reading={reading({
       learn: ['L'], blocks: [{ kind: 'text', md: 'Middle.' }], summary: ['S'],
     })} />)
     const text = container.textContent ?? ''
@@ -112,8 +112,8 @@ describe('ReadingBody', () => {
     expect(text.indexOf('Middle.')).toBeLessThan(text.indexOf('Key points'))
   })
 
-  it('shows no empty "What you\'ll learn" box and no empty "Key points" for a legacy lesson', () => {
-    const { container } = render(<ReadingBody moduleId="m1" reading={reading({ blocks: [{ kind: 'text', md: 'Legacy.' }] })} />)
+  it('shows no empty "What you\'ll learn" box and no empty "Key points" when the lists are empty', () => {
+    const { container } = render(<ReadingBody reading={reading({ blocks: [{ kind: 'text', md: 'Legacy.' }] })} />)
     expect(screen.getByText('Legacy.')).toBeInTheDocument()
     expect(container.querySelector('.learn')).toBeNull()
     expect(container.querySelector('.summary')).toBeNull()
@@ -122,7 +122,7 @@ describe('ReadingBody', () => {
   })
 
   it('headings are real h2s, never h1 (the item title is the only h1)', () => {
-    render(<ReadingBody moduleId="m1" reading={reading({ learn: ['L'], blocks: [{ kind: 'heading', text: 'H' }], summary: ['S'] })} />)
+    render(<ReadingBody reading={reading({ learn: ['L'], blocks: [{ kind: 'heading', text: 'H' }], summary: ['S'] })} />)
     expect(screen.queryAllByRole('heading', { level: 1 })).toHaveLength(0)
     expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(["What you'll learn", 'H', 'Key points'])
   })

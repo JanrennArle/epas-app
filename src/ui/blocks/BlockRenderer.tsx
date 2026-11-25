@@ -1,12 +1,7 @@
-import { Fragment, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Info, Warning } from '@phosphor-icons/react'
 import type { Block } from '../../lib/types'
-import type { SimEvent } from '../../interactives/types'
-import { getSim } from '../../interactives/registry'
 import { DIAGRAMS } from '../../content/diagrams'
-
-/** Every block in a reading is styled by `.reading` in index.css; only the "not available" line carries its own type. */
-const muted: CSSProperties = { fontSize: '1.0625rem', lineHeight: 1.65, color: 'var(--ink-3)', margin: '0 0 14px' }
 
 function Callout({ tone, children }: { tone: 'safety' | 'note'; children: ReactNode }) {
   return (
@@ -20,11 +15,11 @@ function Callout({ tone, children }: { tone: 'safety' | 'note'; children: ReactN
   )
 }
 
-export function BlockRenderer({ blocks, moduleId, onSimEvent }: {
-  blocks: Block[]
-  moduleId: string
-  onSimEvent?: (e: SimEvent) => void
-}) {
+/**
+ * A reading's blocks, styled by `.reading` in index.css. A lab is never a block: it is a
+ * lab item, rendered by `LabBody` (src/ui/player/LabBody.tsx).
+ */
+export function BlockRenderer({ blocks }: { blocks: Block[] }) {
   return (
     <>
       {blocks.map((b, i) => {
@@ -106,14 +101,6 @@ export function BlockRenderer({ blocks, moduleId, onSimEvent }: {
                 {b.caption && <figcaption>{b.caption}</figcaption>}
               </figure>
             )
-
-          case 'interactive': {
-            const Sim = getSim(b.simId)
-            if (Sim) {
-              return <Sim key={i} moduleId={moduleId} config={b.config} onEvent={onSimEvent} />
-            }
-            return <p key={i} style={muted}>This activity is not available yet.</p>
-          }
         }
       })}
     </>

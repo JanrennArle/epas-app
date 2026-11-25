@@ -3,6 +3,7 @@ import {
   continueTarget,
   estimateMinutes,
   findItem,
+  labName,
   firstOpenItem,
   itemState,
   moduleOutline,
@@ -20,7 +21,7 @@ import {
   type CourseSection,
   type ModuleFacts,
 } from '../src/lib/course'
-import type { Module, PerformanceTask, QuizItem, ReadingItem } from '../src/lib/types'
+import type { LabItem, Module, PerformanceTask, QuizItem, ReadingItem } from '../src/lib/types'
 import { MODULES } from '../src/content'
 import { TASKS } from '../src/content/tasks'
 
@@ -33,49 +34,47 @@ const tf = (id: string): QuizItem => ({ kind: 'truefalse', id, competency: 'C', 
 /** Ten words, exactly. */
 const TEN = 'one two three four five six seven eight nine ten'
 
-/** A legacy module: lo1 has a lesson with no lab, lo2 one lab, lo3 two labs in one lesson plus a second lesson. */
-const legacy: Module = {
+/**
+ * A module of several outcomes: lo1 one reading, lo2 a reading and a lab, lo3 two readings and three
+ * labs. Its item ids are the ones the multi derivation gave the same content before 6.10 deleted it,
+ * so every key-based test below still means what it meant.
+ */
+const lab = (id: string, simId: string, title: string, minutes: number, config?: Record<string, unknown>): LabItem =>
+  ({ kind: 'lab', id, title, minutes, simId, ...(config ? { config } : {}), brief: 'B' })
+const plain = (id: string, title: string, blocks: ReadingItem['blocks']): ReadingItem =>
+  ({ kind: 'reading', id, title, learn: [], blocks, summary: [] })
+
+const multi: Module = {
   id: 'mx',
   week: 'Week 1',
-  title: 'Legacy module',
+  title: 'Several outcomes',
   tint: 'm1',
   competencies: ['First outcome.', 'Second outcome', 'Third outcome.'],
   outcomes: [
     {
       id: 'lo1',
       title: 'First outcome',
-      lessons: [{ id: 'l1', title: 'Lesson one', blocks: [{ kind: 'text', md: TEN }] }],
+      items: [plain('l1', 'Lesson one', [{ kind: 'text', md: TEN }])],
       quiz: [tf('a1'), tf('a2')],
     },
     {
       id: 'lo2',
       title: 'Second outcome',
-      lessons: [{
-        id: 'l1',
-        title: 'Lesson two',
-        blocks: [
-          { kind: 'text', md: 'before' },
-          { kind: 'interactive', simId: 'psu' },
-          { kind: 'note', md: 'after' },
-        ],
-      }],
+      items: [
+        plain('l1', 'Lesson two', [{ kind: 'text', md: 'before' }, { kind: 'note', md: 'after' }]),
+        lab('l1-lab1', 'psu', 'Power supply lab', 8),
+      ],
       quiz: [tf('b1'), tf('b2'), tf('b3')],
     },
     {
       id: 'lo3',
       title: 'Third outcome',
-      lessons: [
-        {
-          id: 'l1',
-          title: 'Lesson three',
-          blocks: [
-            { kind: 'interactive', simId: 'multimeter', config: { preset: 'identify' } },
-            { kind: 'text', md: 'middle' },
-            { kind: 'interactive', simId: 'match', config: { activity: 'x' } },
-            { kind: 'safety', md: 'last' },
-          ],
-        },
-        { id: 'l2', title: 'Lesson four', blocks: [{ kind: 'interactive', simId: 'troubleshoot', config: { scenario: 's' } }] },
+      items: [
+        plain('l1', 'Lesson three', [{ kind: 'text', md: 'middle' }, { kind: 'safety', md: 'last' }]),
+        lab('l1-lab1', 'multimeter', 'Multimeter lab', 15, { preset: 'identify' }),
+        lab('l1-lab2', 'match', 'Activity', 5, { activity: 'x' }),
+        plain('l2', 'Lesson four', []),
+        lab('l2-lab1', 'troubleshoot', 'Fault finding lab', 10, { scenario: 's' }),
       ],
       quiz: [tf('c1')],
     },
@@ -117,130 +116,98 @@ const item = (outline: CourseSection[], key: string): CourseItem => {
   return found
 }
 
-const legacyOutline = moduleOutline(legacy, TASKS_X, 3)
+const multiOutline = moduleOutline(multi, TASKS_X, 3)
 const freshOutline = moduleOutline(fresh, TASKS_X, 1)
 
 // ---------------------------------------------------------------------------
 
 describe('moduleOutline: order of sections and items', () => {
   it('runs Get started, one section per outcome in order, then Finish the module', () => {
-    expect(legacyOutline.map(s => s.id)).toEqual(['start', 'lo1', 'lo2', 'lo3', 'finish'])
-    expect(legacyOutline.map(s => s.name)).toEqual(['Get started', 'First outcome', 'Second outcome', 'Third outcome', 'Finish the module'])
+    expect(multiOutline.map(s => s.id)).toEqual(['start', 'lo1', 'lo2', 'lo3', 'finish'])
+    expect(multiOutline.map(s => s.name)).toEqual(['Get started', 'First outcome', 'Second outcome', 'Third outcome', 'Finish the module'])
   })
 
   it('puts the pre-test alone first, each outcome its items then its quiz, then tasks, then the post-test', () => {
-    expect(keys(legacyOutline)).toEqual([
+    expect(keys(multiOutline)).toEqual([
       'pre',
       'lo1/l1', 'lo1/quiz',
       'lo2/l1', 'lo2/l1-lab1', 'lo2/quiz',
       'lo3/l1', 'lo3/l1-lab1', 'lo3/l1-lab2', 'lo3/l2', 'lo3/l2-lab1', 'lo3/quiz',
       'task/ta', 'task/tb', 'post',
     ])
-    expect(legacyOutline.flatMap(s => s.items.map(i => i.kind))).toEqual([
+    expect(multiOutline.flatMap(s => s.items.map(i => i.kind))).toEqual([
       'pretest', 'reading', 'quiz', 'reading', 'lab', 'quiz',
       'reading', 'lab', 'lab', 'reading', 'lab', 'quiz', 'task', 'task', 'posttest',
     ])
   })
 
   it('titles and metas say the same thing on every surface', () => {
-    expect(item(legacyOutline, 'pre')).toMatchObject({ title: 'Pre-test', meta: 'Test • 3 questions', minutes: null, counts: true })
-    expect(item(legacyOutline, 'post')).toMatchObject({ title: 'Post-test', meta: 'Test • 3 questions', minutes: null, counts: true })
+    expect(item(multiOutline, 'pre')).toMatchObject({ title: 'Pre-test', meta: 'Test • 3 questions', minutes: null, counts: true })
+    expect(item(multiOutline, 'post')).toMatchObject({ title: 'Post-test', meta: 'Test • 3 questions', minutes: null, counts: true })
     expect(item(freshOutline, 'pre').meta).toBe('Test • 1 question')
-    expect(item(legacyOutline, 'lo2/quiz')).toMatchObject({ title: 'Practice quiz', meta: 'Practice quiz • 3 questions', minutes: 5, counts: true, outcomeId: 'lo2' })
-    expect(item(legacyOutline, 'lo3/quiz')).toMatchObject({ meta: 'Practice quiz • 1 question', minutes: 2 })
-    expect(item(legacyOutline, 'lo1/quiz').minutes).toBe(3)
-    expect(item(legacyOutline, 'task/ta')).toMatchObject({ title: 'Task ta', meta: 'Bench task • Individual', minutes: null, counts: false })
-    expect(item(legacyOutline, 'task/tb').meta).toBe('Bench task • Group')
+    expect(item(multiOutline, 'lo2/quiz')).toMatchObject({ title: 'Practice quiz', meta: 'Practice quiz • 3 questions', minutes: 5, counts: true, outcomeId: 'lo2' })
+    expect(item(multiOutline, 'lo3/quiz')).toMatchObject({ meta: 'Practice quiz • 1 question', minutes: 2 })
+    expect(item(multiOutline, 'lo1/quiz').minutes).toBe(3)
+    expect(item(multiOutline, 'task/ta')).toMatchObject({ title: 'Task ta', meta: 'Bench task • Individual', minutes: null, counts: false })
+    expect(item(multiOutline, 'task/tb').meta).toBe('Bench task • Group')
     expect(item(freshOutline, 'lo1/r1')).toMatchObject({ title: 'Reading one', meta: 'Reading • 2 min', minutes: 2, counts: true, outcomeId: 'lo1' })
     expect(item(freshOutline, 'lo1/r2')).toMatchObject({ meta: 'Reading • 6 min', minutes: 6 })
     expect(item(freshOutline, 'lo1/lab1')).toMatchObject({ kind: 'lab', title: 'Thing lab', meta: 'Lab • 12 min', minutes: 12, counts: true })
   })
 
   it('takes the competency only where the outcome title matches a module competency, with or without its full stop', () => {
-    expect(legacyOutline.map(s => s.competency)).toEqual([undefined, 'First outcome.', 'Second outcome', 'Third outcome.', undefined])
-    const odd = moduleOutline({ ...legacy, competencies: ['Something else entirely.'] }, [], 3)
+    expect(multiOutline.map(s => s.competency)).toEqual([undefined, 'First outcome.', 'Second outcome', 'Third outcome.', undefined])
+    const odd = moduleOutline({ ...multi, competencies: ['Something else entirely.'] }, [], 3)
     expect(odd.map(s => s.competency)).toEqual([undefined, undefined, undefined, undefined, undefined])
   })
 
   it('is deterministic and does not change the module', () => {
-    const before = JSON.stringify(legacy)
-    expect(moduleOutline(legacy, TASKS_X, 3)).toEqual(moduleOutline(legacy, TASKS_X, 3))
-    expect(JSON.stringify(legacy)).toBe(before)
+    const before = JSON.stringify(multi)
+    expect(moduleOutline(multi, TASKS_X, 3)).toEqual(moduleOutline(multi, TASKS_X, 3))
+    expect(JSON.stringify(multi)).toBe(before)
   })
 })
 
-describe('moduleOutline: legacy derivation', () => {
-  it('a lesson with no interactive block becomes one reading with its blocks, empty learn and summary', () => {
-    const [only, ...rest] = outcomeItems(legacy.outcomes[0]!)
-    expect(rest).toEqual([])
-    expect(only).toEqual({ kind: 'reading', id: 'l1', title: 'Lesson one', learn: [], blocks: [{ kind: 'text', md: TEN }], summary: [] })
-  })
-
-  it('a lesson with one interactive block becomes a reading without it, then the lab', () => {
-    const got = outcomeItems(legacy.outcomes[1]!)
-    expect(got).toEqual([
-      { kind: 'reading', id: 'l1', title: 'Lesson two', learn: [], summary: [], blocks: [{ kind: 'text', md: 'before' }, { kind: 'note', md: 'after' }] },
-      { kind: 'lab', id: 'l1-lab1', title: 'Power supply lab', minutes: 8, simId: 'psu', config: undefined, brief: '' },
-    ])
-  })
-
-  it('a lesson with two interactive blocks keeps block order and numbers its labs in order', () => {
-    const got = outcomeItems(legacy.outcomes[2]!)
-    expect(got.map(i => i.id)).toEqual(['l1', 'l1-lab1', 'l1-lab2', 'l2', 'l2-lab1'])
-    expect(got[0]).toMatchObject({ kind: 'reading', blocks: [{ kind: 'text', md: 'middle' }, { kind: 'safety', md: 'last' }] })
-    expect(got[1]).toEqual({ kind: 'lab', id: 'l1-lab1', title: 'Multimeter lab', minutes: 15, simId: 'multimeter', config: { preset: 'identify' }, brief: '' })
-    expect(got[2]).toEqual({ kind: 'lab', id: 'l1-lab2', title: 'Activity', minutes: 5, simId: 'match', config: { activity: 'x' }, brief: '' })
-    expect(got[3]).toMatchObject({ kind: 'reading', id: 'l2', blocks: [] })
-    expect(got[4]).toMatchObject({ kind: 'lab', id: 'l2-lab1', title: 'Fault finding lab', minutes: 10, simId: 'troubleshoot' })
-  })
-
-  it('no derived reading ever holds an interactive block', () => {
-    for (const m of [legacy, ...MODULES]) {
-      for (const o of m.outcomes) {
-        for (const i of outcomeItems(o)) {
-          if (i.kind === 'reading') expect(i.blocks.some(b => b.kind === 'interactive')).toBe(false)
-        }
-      }
+describe('outcomeItems', () => {
+  it("returns every outcome's authored items as they are, in order", () => {
+    for (const m of [multi, ...MODULES]) {
+      for (const o of m.outcomes) expect(outcomeItems(o)).toBe(o.items)
     }
+    expect(outcomeItems(multi.outcomes[2]!).map(i => i.id)).toEqual(['l1', 'l1-lab1', 'l1-lab2', 'l2', 'l2-lab1'])
   })
 
-  it('gives every simulation the title and minutes of the table, and an unknown one a plain fallback', () => {
-    const lab = (simId: string) => outcomeItems({ id: 'o', title: 't', quiz: [], lessons: [{ id: 'l1', title: 'L', blocks: [{ kind: 'interactive', simId }] }] })[1]
-    expect(lab('multimeter')).toMatchObject({ title: 'Multimeter lab', minutes: 15 })
-    expect(lab('psu')).toMatchObject({ title: 'Power supply lab', minutes: 8 })
-    expect(lab('troubleshoot')).toMatchObject({ title: 'Fault finding lab', minutes: 10 })
-    for (const s of ['match', 'hotspot', 'sequence']) expect(lab(s)).toMatchObject({ title: 'Activity', minutes: 5 })
-    expect(lab('workbench')).toMatchObject({ title: '3D Workbench', minutes: 15 })
-    expect(lab('pcb')).toMatchObject({ title: 'PCB layout lab', minutes: 15 })
-    expect(lab('no-such-sim')).toMatchObject({ title: 'Lab', minutes: 10 })
+  it('an outcome with no items gives just its quiz', () => {
+    expect(outcomeItems({ id: 'o', title: 't', items: [], quiz: [] })).toEqual([])
+    const m: Module = { ...fresh, outcomes: [{ id: 'lo1', title: 'Bare', items: [], quiz: [tf('e1')] }] }
+    expect(keys(moduleOutline(m, [], 1))).toEqual(['pre', 'lo1/quiz', 'post'])
   })
 
-  it('a simId named like an Object prototype member gets the plain fallback, never undefined', () => {
-    // Phase 2 review: `LEGACY_LABS['constructor']` is Object's constructor, so a plain lookup would
-    // give a lab with no title and "Lab • undefined min".
-    const lab = (simId: string) => outcomeItems({ id: 'o', title: 't', quiz: [], lessons: [{ id: 'l1', title: 'L', blocks: [{ kind: 'interactive', simId }] }] })[1]
-    for (const s of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
-      expect(lab(s), s).toMatchObject({ title: 'Lab', minutes: 10 })
-    }
-  })
-
-  it('ids are stable: the same module gives the same keys, and a later lesson does not renumber an earlier lab', () => {
+  it('ids are stable: an item added later does not renumber an earlier one', () => {
     const grown: Module = {
-      ...legacy,
-      outcomes: legacy.outcomes.map(o => o.id !== 'lo3' ? o : {
-        ...o, lessons: [...(o.lessons ?? []), { id: 'l3', title: 'Added', blocks: [{ kind: 'interactive', simId: 'psu' }] }],
-      }),
+      ...multi,
+      outcomes: multi.outcomes.map(o => o.id !== 'lo3' ? o : { ...o, items: [...o.items, plain('l3', 'Added', [])] }),
     }
-    const before = keys(legacyOutline)
+    const before = keys(multiOutline)
     const after = keys(moduleOutline(grown, TASKS_X, 3))
     expect(after.filter(k => before.includes(k))).toEqual(before)
-    expect(after.filter(k => !before.includes(k))).toEqual(['lo3/l3', 'lo3/l3-lab1'])
+    expect(after.filter(k => !before.includes(k))).toEqual(['lo3/l3'])
+  })
+})
+
+describe("labName: the lab frame's head", () => {
+  it('names each simulation by its kind, and an unknown one plainly', () => {
+    expect(labName('multimeter')).toBe('Multimeter lab')
+    expect(labName('psu')).toBe('Power supply lab')
+    expect(labName('troubleshoot')).toBe('Fault finding lab')
+    for (const s of ['match', 'hotspot', 'sequence']) expect(labName(s)).toBe('Activity')
+    expect(labName('workbench')).toBe('3D Workbench')
+    expect(labName('pcb')).toBe('PCB layout lab')
+    expect(labName('no-such-sim')).toBe('Lab')
   })
 
-  it('an outcome with neither lessons nor items gives just its quiz', () => {
-    expect(outcomeItems({ id: 'o', title: 't', quiz: [] })).toEqual([])
-    const m: Module = { ...fresh, outcomes: [{ id: 'lo1', title: 'Bare', quiz: [tf('e1')] }] }
-    expect(keys(moduleOutline(m, [], 1))).toEqual(['pre', 'lo1/quiz', 'post'])
+  it('a simId named like an Object prototype member gets the plain name, never undefined', () => {
+    // Phase 2 review: a plain lookup of 'constructor' returns Object's constructor.
+    for (const s of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(labName(s), s).toBe('Lab')
   })
 })
 
@@ -250,18 +217,13 @@ describe('moduleOutline: a new-format outcome', () => {
     expect(freshOutline[1]).toMatchObject({ id: 'lo1', name: 'Doing the thing', competency: 'Do the thing.' })
     expect(freshOutline[1]!.items.map(i => i.key)).toEqual(['lo1/r1', 'lo1/r2', 'lo1/lab1', 'lo1/quiz'])
   })
-
-  it('prefers items over lessons when an outcome has both', () => {
-    const both: Module = { ...fresh, outcomes: [{ ...fresh.outcomes[0]!, lessons: legacy.outcomes[1]!.lessons }] }
-    expect(keys(moduleOutline(both, [], 1))).toEqual(keys(moduleOutline(fresh, [], 1)))
-  })
 })
 
 describe('moduleOutline: keys and routes', () => {
   const ROUTE = /^\/m\/[a-z0-9]+\/(test\/(pre|post)|lo\/[a-z0-9]+\/[a-z0-9-]+|task\/[a-z0-9]+)$/
 
   const all = [
-    { m: legacy, outline: legacyOutline },
+    { m: multi, outline: multiOutline },
     { m: fresh, outline: freshOutline },
     ...MODULES.map(m => ({ m, outline: moduleOutline(m, TASKS, 3) })),
   ]
@@ -361,15 +323,15 @@ describe('task placement', () => {
   })
 
   it('on fixtures: last module wins, a task with no modules is never placed', () => {
-    expect(keys(legacyOutline).filter(k => k.startsWith('task/'))).toEqual(['task/ta', 'task/tb'])
+    expect(keys(multiOutline).filter(k => k.startsWith('task/'))).toEqual(['task/ta', 'task/tb'])
     expect(keys(freshOutline).filter(k => k.startsWith('task/'))).toEqual(['task/tc'])
-    expect(preparesFor(legacy, TASKS_X).map(t => t.id)).toEqual(['tc'])
+    expect(preparesFor(multi, TASKS_X).map(t => t.id)).toEqual(['tc'])
     expect(preparesFor(fresh, TASKS_X)).toEqual([])
   })
 })
 
 describe('itemState: done and locked', () => {
-  const o = legacyOutline
+  const o = multiOutline
   const pre = item(o, 'pre')
   const post = item(o, 'post')
   const reading = item(o, 'lo2/l1')
@@ -434,7 +396,7 @@ describe('itemState: done and locked', () => {
 describe('moduleProgress', () => {
   it('counts every item but bench tasks', () => {
     // 15 items, 2 tasks: 13 count.
-    expect(moduleProgress(legacyOutline, NONE)).toMatchObject({ done: 0, total: 13, complete: false })
+    expect(moduleProgress(multiOutline, NONE)).toMatchObject({ done: 0, total: 13, complete: false })
     expect(moduleProgress(freshOutline, NONE)).toMatchObject({ done: 0, total: 6, complete: false })
   })
 
@@ -446,7 +408,7 @@ describe('moduleProgress', () => {
   })
 
   it('a bench task marked done does not move the count', () => {
-    const p = moduleProgress(legacyOutline, facts({ itemsDone: { 'task/ta': 'x', 'task/tb': 'x' } }))
+    const p = moduleProgress(multiOutline, facts({ itemsDone: { 'task/ta': 'x', 'task/tb': 'x' } }))
     expect(p).toMatchObject({ done: 0, total: 13, complete: false })
   })
 
@@ -504,28 +466,28 @@ describe('scaleTicks', () => {
 
 describe('nextItem and prevItem', () => {
   it('step through every item, across sections, and stop at both ends', () => {
-    const k = keys(legacyOutline)
-    expect(prevItem(legacyOutline, 'pre')).toBeNull()
-    expect(nextItem(legacyOutline, 'post')).toBeNull()
+    const k = keys(multiOutline)
+    expect(prevItem(multiOutline, 'pre')).toBeNull()
+    expect(nextItem(multiOutline, 'post')).toBeNull()
     for (let i = 0; i < k.length - 1; i++) {
-      expect(nextItem(legacyOutline, k[i]!)?.key).toBe(k[i + 1])
-      expect(prevItem(legacyOutline, k[i + 1]!)?.key).toBe(k[i])
+      expect(nextItem(multiOutline, k[i]!)?.key).toBe(k[i + 1])
+      expect(prevItem(multiOutline, k[i + 1]!)?.key).toBe(k[i])
     }
   })
 
   it('cross a section boundary', () => {
-    expect(nextItem(legacyOutline, 'pre')?.key).toBe('lo1/l1')
-    expect(nextItem(legacyOutline, 'lo1/quiz')?.key).toBe('lo2/l1')
-    expect(prevItem(legacyOutline, 'lo2/l1')?.key).toBe('lo1/quiz')
-    expect(nextItem(legacyOutline, 'lo3/quiz')?.key).toBe('task/ta')
-    expect(prevItem(legacyOutline, 'post')?.key).toBe('task/tb')
+    expect(nextItem(multiOutline, 'pre')?.key).toBe('lo1/l1')
+    expect(nextItem(multiOutline, 'lo1/quiz')?.key).toBe('lo2/l1')
+    expect(prevItem(multiOutline, 'lo2/l1')?.key).toBe('lo1/quiz')
+    expect(nextItem(multiOutline, 'lo3/quiz')?.key).toBe('task/ta')
+    expect(prevItem(multiOutline, 'post')?.key).toBe('task/tb')
   })
 
   it('an unknown key returns null and never throws', () => {
     for (const bad of ['', 'nope', 'lo9/r1', 'task/zz', '__proto__', 'constructor']) {
-      expect(nextItem(legacyOutline, bad)).toBeNull()
-      expect(prevItem(legacyOutline, bad)).toBeNull()
-      expect(findItem(legacyOutline, bad)).toBeNull()
+      expect(nextItem(multiOutline, bad)).toBeNull()
+      expect(prevItem(multiOutline, bad)).toBeNull()
+      expect(findItem(multiOutline, bad)).toBeNull()
     }
     expect(nextItem([], 'pre')).toBeNull()
     expect(prevItem([], 'pre')).toBeNull()
@@ -534,33 +496,33 @@ describe('nextItem and prevItem', () => {
 
 describe('firstOpenItem', () => {
   it('is the pre-test on fresh data', () => {
-    expect(firstOpenItem(legacyOutline, NONE)?.key).toBe('pre')
+    expect(firstOpenItem(multiOutline, NONE)?.key).toBe('pre')
   })
 
   it('is the first lesson once the pre-test is in', () => {
-    expect(firstOpenItem(legacyOutline, facts({ preTaken: true }))?.key).toBe('lo1/l1')
+    expect(firstOpenItem(multiOutline, facts({ preTaken: true }))?.key).toBe('lo1/l1')
   })
 
   it('skips what is done and stops at the first gap', () => {
     const f = facts({ preTaken: true, itemsDone: { 'lo1/l1': 'x', 'lo2/l1': 'x' }, completedOutcomes: ['lo1'] })
-    expect(firstOpenItem(legacyOutline, f)?.key).toBe('lo2/l1-lab1')
+    expect(firstOpenItem(multiOutline, f)?.key).toBe('lo2/l1-lab1')
   })
 
   it('never returns a locked item: with old progress and no pre-test it is the pre-test', () => {
     const f = facts({ completedOutcomes: ['lo1', 'lo2'], itemsDone: { 'lo1/l1': 'x' } })
-    expect(firstOpenItem(legacyOutline, f)?.key).toBe('pre')
+    expect(firstOpenItem(multiOutline, f)?.key).toBe('pre')
     // On a real outline the pre-test is always first, so "first not done" and "first open" agree there.
     // Without it, the contract still holds: skip locked rows to the first one that opens.
-    expect(firstOpenItem(legacyOutline.slice(1), NONE)?.key).toBe('task/ta')
+    expect(firstOpenItem(multiOutline.slice(1), NONE)?.key).toBe('task/ta')
   })
 
   it('reaches bench tasks in their place, then the post-test', () => {
     const counted = {
       preTaken: true, postTaken: false, completedOutcomes: ['lo1', 'lo2', 'lo3'],
-      itemsDone: Object.fromEntries(keys(legacyOutline).filter(k => /\/l\d/.test(k)).map(k => [k, 'x'])),
+      itemsDone: Object.fromEntries(keys(multiOutline).filter(k => /\/l\d/.test(k)).map(k => [k, 'x'])),
     }
-    expect(firstOpenItem(legacyOutline, counted)?.key).toBe('task/ta')
-    expect(firstOpenItem(legacyOutline, { ...counted, itemsDone: { ...counted.itemsDone, 'task/ta': 'x', 'task/tb': 'x' } })?.key).toBe('post')
+    expect(firstOpenItem(multiOutline, counted)?.key).toBe('task/ta')
+    expect(firstOpenItem(multiOutline, { ...counted, itemsDone: { ...counted.itemsDone, 'task/ta': 'x', 'task/tb': 'x' } })?.key).toBe('post')
   })
 
   it('is null when every item is done', () => {
@@ -574,39 +536,39 @@ describe('outcomeEntry: where /m/:moduleId/lo/:outcomeId redirects', () => {
   const pre = facts({ preTaken: true })
 
   it("is the outcome's first item on fresh data, locked or not, so the player decides the lock", () => {
-    expect(outcomeEntry(legacyOutline, 'lo1', NONE)?.key).toBe('lo1/l1')
-    expect(outcomeEntry(legacyOutline, 'lo3', pre)?.key).toBe('lo3/l1')
+    expect(outcomeEntry(multiOutline, 'lo1', NONE)?.key).toBe('lo1/l1')
+    expect(outcomeEntry(multiOutline, 'lo3', pre)?.key).toBe('lo3/l1')
     expect(outcomeEntry(freshOutline, 'lo1', NONE)?.key).toBe('lo1/r1')
   })
 
   it('is the first item of that outcome that is not done, in outline order', () => {
-    expect(outcomeEntry(legacyOutline, 'lo2', facts({ preTaken: true, itemsDone: { 'lo2/l1': 'x' } }))?.key).toBe('lo2/l1-lab1')
+    expect(outcomeEntry(multiOutline, 'lo2', facts({ preTaken: true, itemsDone: { 'lo2/l1': 'x' } }))?.key).toBe('lo2/l1-lab1')
     const most = facts({ preTaken: true, itemsDone: { 'lo3/l1': 'x', 'lo3/l1-lab1': 'x', 'lo3/l1-lab2': 'x', 'lo3/l2': 'x', 'lo3/l2-lab1': 'x' } })
-    expect(outcomeEntry(legacyOutline, 'lo3', most)?.key).toBe('lo3/quiz')
+    expect(outcomeEntry(multiOutline, 'lo3', most)?.key).toBe('lo3/quiz')
     // A gap behind a done item is found, not skipped.
-    expect(outcomeEntry(legacyOutline, 'lo3', facts({ preTaken: true, itemsDone: { 'lo3/l1': 'x', 'lo3/l1-lab2': 'x' } }))?.key).toBe('lo3/l1-lab1')
+    expect(outcomeEntry(multiOutline, 'lo3', facts({ preTaken: true, itemsDone: { 'lo3/l1': 'x', 'lo3/l1-lab2': 'x' } }))?.key).toBe('lo3/l1-lab1')
   })
 
   it('only looks inside that outcome: done items elsewhere, and later outcomes, do not move it', () => {
     const f = facts({ preTaken: true, itemsDone: { 'lo1/l1': 'x' }, completedOutcomes: ['lo1'] })
-    expect(outcomeEntry(legacyOutline, 'lo2', f)?.key).toBe('lo2/l1')
-    expect(outcomeEntry(legacyOutline, 'lo1', facts({ preTaken: true, itemsDone: { 'lo2/l1': 'x' } }))?.key).toBe('lo1/l1')
+    expect(outcomeEntry(multiOutline, 'lo2', f)?.key).toBe('lo2/l1')
+    expect(outcomeEntry(multiOutline, 'lo1', facts({ preTaken: true, itemsDone: { 'lo2/l1': 'x' } }))?.key).toBe('lo1/l1')
   })
 
   it('counts a locked item as not done: old progress with no pre-test lands on the lock, not on a done item', () => {
     const f = facts({ itemsDone: { 'lo2/l1': 'x' } })
-    expect(itemState(item(legacyOutline, 'lo2/l1-lab1'), f)).toBe('locked')
-    expect(outcomeEntry(legacyOutline, 'lo2', f)?.key).toBe('lo2/l1-lab1')
+    expect(itemState(item(multiOutline, 'lo2/l1-lab1'), f)).toBe('locked')
+    expect(outcomeEntry(multiOutline, 'lo2', f)?.key).toBe('lo2/l1-lab1')
   })
 
   it("is the outcome's first item when every item of it is done", () => {
     const f = facts({ preTaken: true, itemsDone: { 'lo1/l1': 'x' }, completedOutcomes: ['lo1'] })
-    expect(outcomeEntry(legacyOutline, 'lo1', f)?.key).toBe('lo1/l1')
+    expect(outcomeEntry(multiOutline, 'lo1', f)?.key).toBe('lo1/l1')
   })
 
   it('is null for an id that is not an outcome, including the two section ids', () => {
     for (const bad of ['', 'nope', 'start', 'finish', 'task', 'quiz', '__proto__', 'constructor']) {
-      expect(outcomeEntry(legacyOutline, bad, NONE)).toBeNull()
+      expect(outcomeEntry(multiOutline, bad, NONE)).toBeNull()
     }
     expect(outcomeEntry([], 'lo1', NONE)).toBeNull()
   })
@@ -614,37 +576,37 @@ describe('outcomeEntry: where /m/:moduleId/lo/:outcomeId redirects', () => {
 
 describe('outcomeItem and taskItem: what a player route names', () => {
   it('finds a reading, a lab and the quiz of the named outcome', () => {
-    expect(outcomeItem(legacyOutline, 'lo1', 'l1')?.key).toBe('lo1/l1')
-    expect(outcomeItem(legacyOutline, 'lo3', 'l2-lab1')?.kind).toBe('lab')
-    expect(outcomeItem(legacyOutline, 'lo2', 'quiz')?.key).toBe('lo2/quiz')
+    expect(outcomeItem(multiOutline, 'lo1', 'l1')?.key).toBe('lo1/l1')
+    expect(outcomeItem(multiOutline, 'lo3', 'l2-lab1')?.kind).toBe('lab')
+    expect(outcomeItem(multiOutline, 'lo2', 'quiz')?.key).toBe('lo2/quiz')
     expect(outcomeItem(freshOutline, 'lo1', 'lab1')?.route).toBe('/m/my/lo/lo1/lab1')
   })
 
   it('never reaches a bench task or a test through an outcome route', () => {
     // The key of a task is "task/<id>", so a lookup by "<outcomeId>/<itemId>" alone would
     // serve /m/mx/lo/task/ta as the bench task.
-    expect(outcomeItem(legacyOutline, 'task', 'ta')).toBeNull()
-    expect(outcomeItem(legacyOutline, 'task', 'tb')).toBeNull()
-    expect(outcomeItem(legacyOutline, 'start', 'pre')).toBeNull()
-    expect(outcomeItem(legacyOutline, 'finish', 'post')).toBeNull()
+    expect(outcomeItem(multiOutline, 'task', 'ta')).toBeNull()
+    expect(outcomeItem(multiOutline, 'task', 'tb')).toBeNull()
+    expect(outcomeItem(multiOutline, 'start', 'pre')).toBeNull()
+    expect(outcomeItem(multiOutline, 'finish', 'post')).toBeNull()
   })
 
   it('is null for an item of another outcome, an unknown id, or a prototype name', () => {
-    expect(outcomeItem(legacyOutline, 'lo1', 'l1-lab1')).toBeNull()
-    expect(outcomeItem(legacyOutline, 'lo2', 'l2')).toBeNull()
+    expect(outcomeItem(multiOutline, 'lo1', 'l1-lab1')).toBeNull()
+    expect(outcomeItem(multiOutline, 'lo2', 'l2')).toBeNull()
     for (const bad of ['', 'nope', '__proto__', 'constructor']) {
-      expect(outcomeItem(legacyOutline, 'lo1', bad)).toBeNull()
-      expect(outcomeItem(legacyOutline, bad, 'quiz')).toBeNull()
+      expect(outcomeItem(multiOutline, 'lo1', bad)).toBeNull()
+      expect(outcomeItem(multiOutline, bad, 'quiz')).toBeNull()
     }
   })
 
   it('finds a bench task only in its home module', () => {
-    expect(taskItem(legacyOutline, 'ta')?.key).toBe('task/ta')
-    expect(taskItem(legacyOutline, 'tb')?.kind).toBe('task')
+    expect(taskItem(multiOutline, 'ta')?.key).toBe('task/ta')
+    expect(taskItem(multiOutline, 'tb')?.kind).toBe('task')
     // tc lists mx but lives in my.
-    expect(taskItem(legacyOutline, 'tc')).toBeNull()
+    expect(taskItem(multiOutline, 'tc')).toBeNull()
     expect(taskItem(freshOutline, 'tc')?.route).toBe('/m/my/task/tc')
-    for (const bad of ['', 'zz', 'quiz', '__proto__']) expect(taskItem(legacyOutline, bad)).toBeNull()
+    for (const bad of ['', 'zz', 'quiz', '__proto__']) expect(taskItem(multiOutline, bad)).toBeNull()
   })
 })
 

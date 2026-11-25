@@ -3,12 +3,8 @@
  * module page show, and a student's facts become item states and progress.
  * Pure and total, like every engine in this folder. Specified in
  * docs/redesign/data.md section 3; replaces `board.ts`.
- *
- * During the lesson rewrite an outcome may still be in the legacy shape
- * (`lessons`). The outline derives readings and labs from it at run time, so
- * no content file has to change before the new screens work.
  */
-import type { Block, LabItem, LearningOutcome, Module, OutcomeItem, PerformanceTask, ReadingItem } from './types'
+import type { LearningOutcome, Module, OutcomeItem, PerformanceTask, ReadingItem } from './types'
 
 export type ItemKind = 'pretest' | 'reading' | 'lab' | 'quiz' | 'task' | 'posttest'
 
@@ -64,54 +60,30 @@ export type ContinueState = 'first-run' | 'in-progress' | 'next-module' | 'compl
 
 const DOT = '•'
 
-/** Titles and minutes for labs derived from a legacy `interactive` block. Subjects, never answers. */
-const LEGACY_LABS: Record<string, { title: string; minutes: number }> = {
-  multimeter: { title: 'Multimeter lab', minutes: 15 },
-  psu: { title: 'Power supply lab', minutes: 8 },
-  troubleshoot: { title: 'Fault finding lab', minutes: 10 },
-  match: { title: 'Activity', minutes: 5 },
-  hotspot: { title: 'Activity', minutes: 5 },
-  sequence: { title: 'Activity', minutes: 5 },
-  workbench: { title: '3D Workbench', minutes: 15 },
-  pcb: { title: 'PCB layout lab', minutes: 15 },
-}
-const UNKNOWN_LAB = { title: 'Lab', minutes: 10 }
-
-function legacyLab(simId: string): { title: string; minutes: number } {
-  return Object.prototype.hasOwnProperty.call(LEGACY_LABS, simId) ? LEGACY_LABS[simId] ?? UNKNOWN_LAB : UNKNOWN_LAB
+/** The name a lab frame's head shows, by simulation. Subjects, never answers. */
+const LAB_NAMES: Record<string, string> = {
+  multimeter: 'Multimeter lab',
+  psu: 'Power supply lab',
+  troubleshoot: 'Fault finding lab',
+  match: 'Activity',
+  hotspot: 'Activity',
+  sequence: 'Activity',
+  workbench: '3D Workbench',
+  pcb: 'PCB layout lab',
 }
 
 /**
  * The name a lab frame's head shows for a simulation (design-system.md 7.13). The
  * simulation's kind and nothing more, so it can never name an exercise's answers.
+ * An own key only: a plain lookup of 'constructor' would return Object's constructor.
  */
 export function labName(simId: string): string {
-  return legacyLab(simId).title
+  return Object.prototype.hasOwnProperty.call(LAB_NAMES, simId) ? LAB_NAMES[simId] ?? 'Lab' : 'Lab'
 }
 
-/**
- * An outcome's readings and labs, in order. The new shape is returned as
- * authored. A legacy outcome becomes, for each lesson, a reading of its
- * blocks without the `interactive` ones, followed by one lab per
- * `interactive` block, numbered `<lessonId>-lab<n>` in block order.
- */
+/** An outcome's readings and labs, in order, as authored. */
 export function outcomeItems(o: LearningOutcome): OutcomeItem[] {
-  if (o.items) return o.items
-  const out: OutcomeItem[] = []
-  for (const lesson of o.lessons ?? []) {
-    const blocks: Block[] = []
-    const labs: LabItem[] = []
-    for (const b of lesson.blocks) {
-      if (b.kind === 'interactive') {
-        const { title, minutes } = legacyLab(b.simId)
-        labs.push({ kind: 'lab', id: `${lesson.id}-lab${labs.length + 1}`, title, minutes, simId: b.simId, config: b.config, brief: '' })
-      } else {
-        blocks.push(b)
-      }
-    }
-    out.push({ kind: 'reading', id: lesson.id, title: lesson.title, learn: [], blocks, summary: [] }, ...labs)
-  }
-  return out
+  return o.items
 }
 
 function words(s: string): number {

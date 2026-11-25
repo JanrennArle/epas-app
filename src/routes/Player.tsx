@@ -262,6 +262,6 @@ function ItemBody({ module: m, item, onQuizSubmitted, onTaskMarked }: {
 
   const body = outcomeItems(outcome).find(i => `${outcome.id}/${i.id}` === item.key)
   if (!body) return null
-  if (body.kind === 'reading') return <ReadingBody reading={body} moduleId={m.id} />
+  if (body.kind === 'reading') return <ReadingBody reading={body} />
   return <LabBody lab={body} moduleId={m.id} />
 }

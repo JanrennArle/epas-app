@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { SystemTroubleshooter } from '../src/interactives/SystemTroubleshooter'
 import { getSim, SIMS } from '../src/interactives/registry'
-import { BlockRenderer } from '../src/ui/blocks/BlockRenderer'
-import type { Block } from '../src/lib/types'
+import { LabBody } from '../src/ui/player/LabBody'
+import type { LabItem } from '../src/lib/types'
 import { LABS, LAB_SIM_IDS, SHELLS, STANDALONE } from '../src/content/labs'
 import { ACTIVITIES } from '../src/content/activities'
 import { SCENARIOS } from '../src/content/scenarios'
@@ -16,15 +16,16 @@ describe('sim registry', () => {
     expect(getSim('nope')).toBeUndefined()
   })
 
-  it('renders a registered sim through the block renderer', () => {
-    const blocks: Block[] = [{ kind: 'interactive', simId: 'multimeter' }]
-    render(<BlockRenderer blocks={blocks} moduleId="m1" />)
+  // A lab is a lab item rendered by LabBody since 6.10 deleted the 'interactive' block kind.
+  const lab = (simId: string): LabItem => ({ kind: 'lab', id: 'lab1', title: 'T', minutes: 10, simId, brief: 'B' })
+
+  it('renders a registered sim through a lab item', () => {
+    render(<LabBody lab={lab('multimeter')} moduleId="m1" />)
     expect(screen.getByLabelText('Multimeter Trainer')).toBeInTheDocument()
   })
 
   it('tells the student plainly when a sim is not registered', () => {
-    const blocks: Block[] = [{ kind: 'interactive', simId: 'not-built' }]
-    render(<BlockRenderer blocks={blocks} moduleId="m1" />)
+    render(<LabBody lab={lab('not-built')} moduleId="m1" />)
     expect(screen.getByText('This activity is not available yet.')).toBeInTheDocument()
   })
 })

@@ -1,4 +1,4 @@
-import type { Block, LabItem, LearningOutcome, Lesson, Module, ReadingItem } from '../../../src/lib/types'
+import type { Block, LabItem, LearningOutcome, Module, ReadingItem } from '../../../src/lib/types'
 import { BANK } from '../../../src/content/bank'
 import { proseWords } from '../../../src/lib/course'
 import { goodModule } from './good'
@@ -31,13 +31,13 @@ function outcome(m: Module, id: string): LearningOutcome {
 }
 
 function reading(o: LearningOutcome, id: string): ReadingItem {
-  const r = o.items?.find(i => i.id === id)
+  const r = o.items.find(i => i.id === id)
   if (!r || r.kind !== 'reading') throw new Error(`no reading ${id}`)
   return r
 }
 
 function lab(o: LearningOutcome, id: string): LabItem {
-  const l = o.items?.find(i => i.id === id)
+  const l = o.items.find(i => i.id === id)
   if (!l || l.kind !== 'lab') throw new Error(`no lab ${id}`)
   return l
 }
@@ -92,42 +92,38 @@ const EM = '\u2014'
 const EN = '\u2013'
 
 /**
- * Turns Module 1's `lo1` back into the legacy shape and returns its lesson.
- * Until 6.10 the guard still reads legacy outcomes (Modules 2 to 9), and these
- * fixtures prove it does. Module 1 itself has no legacy outcome since 6.1, so
- * the lesson is `lo1` as it was on master, copied here: test data, not content.
+ * Since 6.10 the types have no legacy outcome and no `interactive` block, so
+ * the fixtures that put one back go through this loose view of the data: the
+ * guard reads the modules as data, and a cast is exactly how such a thing
+ * would get past the compiler.
  */
-function legacyLo1(m: Module): Lesson {
-  const o = outcome(m, 'lo1')
-  delete o.items
-  delete o.name
-  const lesson: Lesson = {
-    id: 'l1',
-    title: 'What servicing actually involves',
-    blocks: [
-      { kind: 'text', md: 'Servicing an electronic product means restoring it to its working condition by finding the fault, correcting it, and proving the repair.' },
-      { kind: 'safety', md: 'Never open a mains-powered appliance while it is plugged in. Unplug it, then confirm with a meter that stored charge has drained before touching any internal part.' },
-      { kind: 'steps', items: [
-        'Confirm the complaint. Operate the unit yourself and see the fault.',
-        'Isolate the unit from the supply before opening it.',
-        'Inspect visually for burning, swelling, corrosion, or broken joints.',
-        'Divide the system into stages and test from the power source outward.',
-        'Repair or replace the confirmed faulty part.',
-        'Reassemble, then test the unit under normal operation before returning it.',
-      ] },
-    ],
-  }
-  o.lessons = [lesson]
-  return lesson
+type Loose = Record<string, unknown>
+
+/** An `interactive` block as the legacy shape wrote it, which no reading may hold. */
+function interactiveBlock(simId: string, config?: Record<string, unknown>): Block {
+  return { kind: 'interactive', simId, ...(config ? { config } : {}) } as unknown as Block
+}
+
+/** Module 1's `lo1` first reading: an outcome other than `lo3`, so a rule is shown to walk every outcome. */
+function lo1Reading(m: Module): ReadingItem {
+  return reading(outcome(m, 'lo1'), 'r1')
 }
 
 export const BAD: CourseFixture[] = [
-  // Each outcome has exactly one of `lessons` and `items`.
+  // Every outcome is in the items shape (6.10): no legacy `lessons` field, and an `items` list.
   variant('an outcome with both lessons and items', ['shape'], ({ lo3 }) => {
-    lo3.lessons = [{ id: 'l1', title: 'Using the multimeter on each component type', blocks: [{ kind: 'text', md: 'Old text.' }] }]
+    (lo3 as unknown as Loose).lessons = [{ id: 'l1', title: 'Using the multimeter on each component type', blocks: [{ kind: 'text', md: 'Old text.' }] }]
+  }),
+  variant('an outcome in the legacy lessons shape only', ['shape'], ({ m }) => {
+    const lo1 = outcome(m, 'lo1') as unknown as Loose
+    delete lo1.items
+    lo1.lessons = [{ id: 'l1', title: 'What servicing actually involves', blocks: [{ kind: 'text', md: 'Old text.' }] }]
   }),
   variant('an outcome with neither lessons nor items', ['shape'], ({ lo3 }) => {
-    delete lo3.items
+    delete (lo3 as unknown as Loose).items
+  }),
+  variant('an outcome whose items is not a list', ['shape'], ({ lo3 }) => {
+    (lo3 as unknown as Loose).items = { r1: 'not a list' }
   }),
 
   // New-format outcome.
@@ -147,10 +143,13 @@ export const BAD: CourseFixture[] = [
   // Handover note 0.4: the freeze test does not collect an interactive block
   // inside a new reading, so an added lab there passes it. This guard must not.
   variant('an interactive block inside a reading', ['no-interactive'], ({ r2 }) => {
-    r2.blocks.push({ kind: 'interactive', simId: 'multimeter', config: { preset: 'identify' } })
+    r2.blocks.push(interactiveBlock('multimeter', { preset: 'identify' }))
+  }),
+  variant('an interactive block in a reading of another outcome', ['no-interactive'], ({ m }) => {
+    lo1Reading(m).blocks.push(interactiveBlock('multimeter', { preset: 'identify' }))
   }),
   variant('an interactive block first in a reading', ['no-interactive'], ({ r1 }) => {
-    r1.blocks.unshift({ kind: 'interactive', simId: 'psu' })
+    r1.blocks.unshift(interactiveBlock('psu'))
   }),
   variant('two readings with one id', ['unique-ids'], ({ r2 }) => {
     r2.id = 'r1'
@@ -245,8 +244,8 @@ export const BAD: CourseFixture[] = [
   variant('a diagram that is not in the registry', ['diagram'], ({ r1 }) => {
     r1.blocks.push({ kind: 'diagram', diagramId: 'no-such-diagram', alt: 'A drawing of a meter.' })
   }, ['probe-hold']),
-  variant('a diagram in a legacy lesson that is not in the registry', ['diagram'], ({ m }) => {
-    legacyLo1(m).blocks.push({ kind: 'diagram', diagramId: 'no-such-diagram', alt: 'A drawing of a bench.' })
+  variant('a diagram in another outcome that is not in the registry', ['diagram'], ({ m }) => {
+    lo1Reading(m).blocks.push({ kind: 'diagram', diagramId: 'no-such-diagram', alt: 'A drawing of a bench.' })
   }),
 
   // No em dash and no en dash.
@@ -273,8 +272,8 @@ export const BAD: CourseFixture[] = [
   variant('an em dash in a diagram caption', ['dash'], ({ r1 }) => {
     r1.blocks.push({ kind: 'diagram', diagramId: 'probe-hold', alt: 'Two probes.', caption: `Probes ${EM} held by the grips` })
   }, ['probe-hold']),
-  variant('an en dash in a legacy lesson', ['dash'], ({ m }) => {
-    legacyLo1(m).blocks.push({ kind: 'note', md: `Steps 1${EN}3 come first.` })
+  variant('an en dash in a reading of another outcome', ['dash'], ({ m }) => {
+    lo1Reading(m).blocks.push({ kind: 'note', md: `Steps 1${EN}3 come first.` })
   }),
 
   // Surfaces do not carry answers. Module 1 keys: m1-lo3-q1 "It is within
@@ -414,9 +413,5 @@ export const EDGE: CourseFixture[] = [
   }),
   variant('a formative key in the body text, which is what a lesson is for', [], ({ r1 }) => {
     r1.blocks.push({ kind: 'text', md: 'When the reading sits inside the band, it is within tolerance and is good.' })
-  }),
-  variant('a legacy outcome with a name', [], ({ m }) => {
-    legacyLo1(m)
-    outcome(m, 'lo1').name = 'What servicing involves'
   }),
 ]

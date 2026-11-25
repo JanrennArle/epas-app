@@ -1,9 +1,10 @@
 /**
- * The content guard for the new lesson format (docs/redesign/data.md section
- * 7, lessons.md section 5). It walks all nine modules, in transition mode: an
- * outcome may still be in the legacy `lessons` shape until Phase 6 rewrites it,
- * and task 6.10 tightens this file to `items` only. Extend this file rather
- * than adding per-module assertions.
+ * The content guard for the lesson format (docs/redesign/data.md section 7,
+ * lessons.md section 5). It walks all nine modules. Since task 6.10 every
+ * outcome must be in the `items` shape: the legacy `lessons` shape, the
+ * `interactive` block kind and the run-time derivation are gone, and every
+ * rule runs on every outcome. Extend this file rather than adding per-module
+ * assertions.
  *
  * Every rule is a function of one module that returns violations. The guard
  * is proved three ways:
@@ -14,11 +15,9 @@
  *      and each bad fixture reports exactly the rules it names, while the
  *      edge fixtures, which sit on each limit, report nothing.
  *
- * Rules that read what a student reads (dashes, answer surfaces, bank cases,
- * diagrams, section names, the competency line) apply to legacy outcomes too,
- * through the readings and labs `outcomeItems` derives from them, because that
- * is what the outline shows until the rewrite. Rules about how a new item is
- * built apply to the new shape only.
+ * The types now forbid a legacy outcome and an `interactive` block, but the
+ * guard still reads the modules as data for both, because a cast or a module
+ * built outside the typed content would get past the compiler.
  *
  * What no test can hold, and the safety read must: the power state of each
  * step, a safety block that bans a required technique, a positive list,
@@ -31,7 +30,7 @@ import { describe, expect, it } from 'vitest'
 import { MODULES } from '../src/content'
 import { BANK } from '../src/content/bank'
 import { SIMS } from '../src/interactives/registry'
-import { estimateMinutes, moduleOutline, outcomeItems, proseWords, type CourseSection } from '../src/lib/course'
+import { estimateMinutes, moduleOutline, proseWords, type CourseSection } from '../src/lib/course'
 import type { BankItem, Block, Module, OutcomeItem, ReadingItem } from '../src/lib/types'
 import { BAD, EDGE, type CourseFixture } from './fixtures/course/bad'
 import { goodModule, sampleOutcome } from './fixtures/course/good'
@@ -179,7 +178,8 @@ function newShapeRules(items: OutcomeItem[], where: string, push: (r: Rule, w: s
     else if (!ID_FORMAT.test(i.id)) push('id-format', w, `id "${i.id}" is not lower-case letters, digits and hyphens`)
 
     if (i.kind === 'reading') {
-      if (i.blocks.some(b => b.kind === 'interactive')) push('no-interactive', w, 'an interactive block inside a reading')
+      // The kind is gone from the type; read as data, so a cast cannot carry a lab into a reading.
+      if (i.blocks.some(b => (b as { kind: string }).kind === 'interactive')) push('no-interactive', w, 'an interactive block inside a reading')
       if (i.title.length > 60) push('reading-title', w, `title is ${i.title.length} characters`)
       if (i.learn.length < 2 || i.learn.length > 4) push('learn', w, `${i.learn.length} learn lines`)
       if (i.summary.length < 3 || i.summary.length > 5) push('summary', w, `${i.summary.length} summary lines`)
@@ -228,19 +228,25 @@ function checkModule(m: Module, ctx: Context): Violation[] {
     .map(keyOf)
     .filter((k): k is string => k !== undefined && !BANK_TERM_KEYS.includes(k.trim().toLowerCase()))
 
+  // Every outcome is in the items shape. Read as data: the type requires `items` and has no
+  // `lessons`, but a cast or an untyped module would get past the compiler. A module that
+  // fails here reports nothing else, because the outline and every rule below read `items`.
+  for (const o of m.outcomes) {
+    const raw = o as unknown as Record<string, unknown>
+    if (!Array.isArray(raw.items)) push('shape', `${m.id}/${o.id}`, 'no items list')
+    if ('lessons' in raw) push('shape', `${m.id}/${o.id}`, 'a legacy lessons field')
+  }
+  if (out.length > 0) return out
+
   const outline = ctx.outline(m)
   const sectionName = new Map(outline.map(s => [s.id, s.name]))
 
   for (const o of m.outcomes) {
     const where = `${m.id}/${o.id}`
-    const hasLessons = o.lessons !== undefined
-    const hasItems = o.items !== undefined
-    if (hasLessons === hasItems) push('shape', where, hasLessons ? 'both lessons and items' : 'neither lessons nor items')
+    const items = o.items
+    newShapeRules(items, where, push)
 
-    const items = outcomeItems(o)
-    if (hasItems && !hasLessons) newShapeRules(items, where, push)
-
-    // Diagrams resolve, in either shape: a legacy lesson's blocks are its derived reading's.
+    // Diagrams resolve.
     for (const b of readings(items).flatMap(r => r.blocks)) {
       if (b.kind === 'diagram' && !ctx.diagramIds.has(b.diagramId)) push('diagram', where, `diagram "${b.diagramId}" is not in the registry`)
     }
@@ -368,7 +374,7 @@ function rulesOf(v: Violation[]): string[] {
 // The nine modules
 // ---------------------------------------------------------------------------
 
-describe('the nine modules, in transition mode', () => {
+describe('the nine modules', () => {
   it('walks nine modules and 28 outcomes', () => {
     expect(MODULES).toHaveLength(9)
     expect(MODULES.flatMap(m => m.outcomes)).toHaveLength(28)
@@ -398,9 +404,12 @@ describe('the nine modules, in transition mode', () => {
     }
   })
 
-  it('every outcome is still in the legacy shape or the new one, never both', () => {
+  it('every outcome is in the items shape, with no legacy lessons field', () => {
     for (const m of MODULES) {
-      for (const o of m.outcomes) expect((o.lessons === undefined) !== (o.items === undefined), `${m.id}/${o.id}`).toBe(true)
+      for (const o of m.outcomes) {
+        expect(Array.isArray(o.items), `${m.id}/${o.id}`).toBe(true)
+        expect(Object.keys(o), `${m.id}/${o.id}`).not.toContain('lessons')
+      }
     }
   })
 })

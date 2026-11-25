@@ -3,10 +3,10 @@ import { BlockRenderer } from '../blocks/BlockRenderer'
 
 /**
  * A reading's body (lessons.md section 3): "What you'll learn", the blocks, then
- * "Key points". A legacy lesson derives a reading with neither list, and then
- * neither box is drawn, so no empty "What you'll learn" is ever shown.
+ * "Key points". An empty list draws no box, so no empty "What you'll learn" is
+ * ever shown.
  */
-export function ReadingBody({ reading, moduleId }: { reading: ReadingItem; moduleId: string }) {
+export function ReadingBody({ reading }: { reading: ReadingItem }) {
   return (
     <>
       {reading.learn.length > 0 && (
@@ -15,7 +15,7 @@ export function ReadingBody({ reading, moduleId }: { reading: ReadingItem; modul
           <ul>{reading.learn.map((l, i) => <li key={i}>{l}</li>)}</ul>
         </div>
       )}
-      <BlockRenderer blocks={reading.blocks} moduleId={moduleId} />
+      <BlockRenderer blocks={reading.blocks} />
       {reading.summary.length > 0 && (
         <>
           <h2>Key points</h2>

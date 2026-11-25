@@ -6,7 +6,7 @@ import { LabFrame } from './LabFrame'
 /**
  * A lab item's body (screens/player.md): the brief, the frame holding the simulation, and
  * the saved-on-this-device line. The simulation gets exactly the item's `simId` and
- * `config` and the module's own id, as the lesson's `interactive` block passed them, so
+ * `config` and the module's own id, as the legacy `interactive` block passed them on `master`, so
  * the `SimRecord` it writes is the one it wrote on `master`. It records itself; the player
  * never reads its result, because success is encoded four different ways across the
  * simulations (CARRY-FORWARD.md).

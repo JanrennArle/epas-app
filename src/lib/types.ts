@@ -6,8 +6,6 @@ export type Block =
   | { kind: 'note'; md: string }
   | { kind: 'table'; headers: string[]; rows: string[][] }
   | { kind: 'steps'; title?: string; items: string[] }
-  /** Legacy lessons only. A `ReadingItem` never holds one; a lab is a `LabItem`. */
-  | { kind: 'interactive'; simId: string; config?: Record<string, unknown> }
   /** An h2 inside a reading. */
   | { kind: 'heading'; text: string }
   | { kind: 'example'; title: string; given: string; steps: string[]; result: string }
@@ -19,13 +17,6 @@ export type QuizItem =
   | { kind: 'truefalse'; id: string; competency: string; stem: string; answer: boolean; rationale: string }
   | { kind: 'order'; id: string; competency: string; stem: string; steps: string[] }
 
-/** The legacy lesson shape. Deleted with `lessons` once every module is rewritten into `items`. */
-export interface Lesson {
-  id: string
-  title: string
-  blocks: Block[]
-}
-
 export interface ReadingItem {
   kind: 'reading'
   /** Unique within the outcome: 'r1', 'r2'. */
@@ -33,7 +24,7 @@ export interface ReadingItem {
   title: string
   /** "What you'll learn", 2 to 4 lines. */
   learn: string[]
-  /** Never contains an 'interactive' block. */
+  /** A lab is never a block: it is a `LabItem` beside the reading. */
   blocks: Block[]
   /** "Key points", 3 to 5 lines. */
   summary: string[]
@@ -61,10 +52,8 @@ export interface LearningOutcome {
   title: string
   /** A short student-facing section name. */
   name?: string
-  /** The legacy shape. Exactly one of `lessons` and `items` is present. */
-  lessons?: Lesson[]
-  /** The new shape. */
-  items?: OutcomeItem[]
+  /** The outcome's readings and labs, in the order a student meets them. */
+  items: OutcomeItem[]
   quiz: QuizItem[]
 }
 
