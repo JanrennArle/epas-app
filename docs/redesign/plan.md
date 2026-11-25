@@ -455,7 +455,7 @@ For every safety read:
 | [x] 6.5, [x] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [x] 6.6, [x] 6.6s | M6 | 2 | activity | |
 | [x] 6.7, [x] 6.7s | M7 | 2 | troubleshoot | |
-| [x] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
+| [x] 6.8, [x] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
 | [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
 
 ### [ ] 6.10 Remove the legacy path · Opus
@@ -3204,3 +3204,28 @@ unreviewed banner that 2.1 removed). No code.
   576 with no inner scroll, the lab items 925 with frames 845, the outline's section names, `scrollWidth` 1265 as on m2
   to m7. Console: only Vite's connect lines and the React DevTools notice, no warnings or errors.
 - 6.8 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.8s safety read (Opus 5.5, did not write m8): `docs/redesign/safety-reads/m8.md`. Every old safety
+  sentence and step found by string search; every procedure and example traced, and checked against `m8-lo2-q3`, the
+  amp lab, and Task 7 with its rubric. **The CLAUDE.md m8 defect is not present:** the powered comparisons are permitted
+  as a positive list, the red probe may move between marked points while it runs, and nothing says switch off before a
+  probe moves. Nine fixes, all in `src/content/m8.ts`: (1) lo1 r2's running list did not cover the mixer to amplifier
+  lead, now a signal lead goes in only "with the channel or amplifier it feeds turned fully down" (agrees with lo2 r1's
+  swap at a running amplifier); (2) lo2 r2 step 1 turned the volume down after plugging in and never said switch on,
+  now volume down, plug in, switch on; (3) the first safety block names a switching supply's mains side capacitor
+  (about 310 V, measured and discharged the same way); (4) readings written down with the meter setting from step 2
+  (Task 7's measurement criterion); (5) **the writer's open question 1, agreed: an insulation check before the
+  amplifier is powered open** (step 3, the same check as step 9, switch on, plug pulled, a failure stops the job and
+  goes to the teacher), with Task 7 step 4's continuity across the supply pins to the transformer primary beside it,
+  and the fifth r2 summary line saying both; (6) step 5's stop path discharges before anything touches the board; (7)
+  step 6 names each channel's red speaker terminal against the black lead (on the black terminal both channels read
+  zero and "match"); (8) an adjustment made running, such as an output stage's bias (the lab's own remedy), is the
+  teacher's; (9) **a partial marked list had no path** (rails marked, speaker terminals not), now "A comparison whose
+  points are not marked is left out, and your notes say so". Non-safety words cut; lo1 r2 450, lo2 r2 450 (was 408),
+  minutes unchanged. **Open questions judged:** bridged amplifiers carry no new hazard (the comparison holds at half
+  output; fix 7 is clarity); no series lamp or variac, agreed; all concept overlaps kept as the competency; the table
+  agreed. **For the teacher, not changed:** lo2 r2 tests the speaker side after the powered comparisons, as `m8-lo2-q3`
+  and the frozen lab do, so a broken speaker lead still gets an open powered amplifier (inside the list, not a hazard);
+  a student who also swaps the speaker leads in step 1 is doing lo2 r1's work. No browser check (none for a safety
+  read). Mutation: an em dash in the new 310 volt sentence failed `dash`, and `b-m8-c2-b`'s keyed option pasted into
+  the new step 3 failed `bank-case`, in `tests/course-content.test.ts`; each restored from a byte copy, `cmp` clean.
+  `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
