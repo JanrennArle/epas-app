@@ -454,7 +454,7 @@ For every safety read:
 | [x] 6.4, [x] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
 | [x] 6.5, [x] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [x] 6.6, [x] 6.6s | M6 | 2 | activity | |
-| [x] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
+| [x] 6.7, [x] 6.7s | M7 | 2 | troubleshoot | |
 | [ ] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
 | [ ] 6.9, [ ] 6.9s | M9 | 6 | troubleshoot x2, activities | `m9-lo2-q3`, `m9-lo4-q3`, `m9-lo6-q3` are the house pattern for power transitions. Two sessions if needed: lo1 to lo3, then lo4 to lo6. Rename lo6's "Testing by changing what it senses" (gives away b-m9-c5-b); judge lo3's "How a board keeps the mains away from the logic" (3.5) |
 
@@ -3064,3 +3064,30 @@ unreviewed banner that 2.1 removed). No code.
   576 with no inner scroll, the lab item 925, the outline's section names ("Servicing a fire alarm zone", "How a sound
   system works"), `scrollWidth` 1265 as on m2 to m6. Console: only the dev server's WebSocket noise, no warnings.
 - 6.7 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.7s safety read (Opus 5.5, did not write m7): `docs/redesign/safety-reads/m7.md`. Every old safety
+  sentence and text found (all 24 sentences by string search; neither old lesson had a power transition); every
+  procedure and example traced for the panel's state, the building's protection and the amplifier's state, and checked
+  against the six m7 formative keys, the four bank keys and Task 6 with its rubric (nothing banned). Eight fixes, all in
+  `src/content/m7.ts`: (1) **the protection hole**: from step 1 until the sounders are restored an alarm shows only at
+  the panel, and the procedure takes student and teacher out along the zone with nobody at it; r2 step 1 now has
+  "someone your teacher names" stay at the panel and treat an alarm nobody made on purpose as a real fire, and r3's
+  intro carries it; (2) an alarm already showing at r2 step 2 is checked for fire by the teacher first; (3) **the volts
+  check read DC only**, which shows mains (AC) as about zero, exactly the case the writer added it for; r2 step 4 and
+  r3 step 2 now read AC volts on the highest range, then DC, and r3 step 2 got the stop path r2 had; (4) the open
+  enclosure's lists made completable: "Mark which conductor" needed a marker inside a live enclosure, now written down
+  outside (refits "as you wrote it down"); r3's list gained the insulated connectors its step 2 handles and "only while
+  the zone is isolated"; (5) a replaced length is cable of the same type (fire resisting); (6) r3 steps 5 and 6 given
+  exits (a head that fails twice, a panel showing an alarm or fault after reset no longer restores the sounders); (7)
+  lo2's list: a player's controls, the mixer to amplifier lead only with the amplifier off, the stop rule switches the
+  amplifier off before a plug is pulled; (8) a ladder helper for ceiling speakers. Words: lo1 r3 362, lo2 r2 336, the
+  rest unchanged; minutes unchanged. **Open questions judged:** the three bank overlaps kept as the competency; the
+  lab's order (decision 2): **r2 kept in Task 6's order**, confirmed 0.85 for bases, panel, first junction against
+  `requiredTests` 2; a deflation, not an exploit; recorded for the teacher. **For 6.11 and the teacher, not mine to
+  fix:** `fas-zone`'s unshown `endline` reading at `tp-first` is "6.8 kilohm", physically wrong (no resistor reads open
+  everywhere), so the lab rewards naming the wiring after two OL readings, which by the lesson's own note and
+  `m7-lo1-q3` leaves wiring or a missing resistor, and costs 0.15 for the confirming end of line reading; fixing it
+  rescores the scenario. Also for 6.11: m6 lo2 r2 steps 7 and 8 have the same panel watch gap (outside this task's
+  file). No browser check (none for a safety read). Mutation: an em dash in the new r2 step 1 sentence failed `dash`,
+  and `b-m7-c1-b`'s keyed option pasted into r3's new intro sentence failed `bank-case`, in
+  `tests/course-content.test.ts`; restored from a byte copy, `cmp` clean. `npm test` 1372 of 1372, `npx tsc -b` clean,
+  `tests/content-freeze.test.ts` untouched and passing.
