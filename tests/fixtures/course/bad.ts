@@ -310,6 +310,16 @@ export const BAD: CourseFixture[] = [
   variant('a diagram caption holding a formative key', ['answer-surface'], ({ r1 }) => {
     r1.blocks.push({ kind: 'diagram', diagramId: 'probe-hold', alt: 'A meter reading.', caption: 'The reading: it is within tolerance and is good' })
   }, ['probe-hold']),
+  // 6.11: headings, steps titles and example titles are surfaces too (CLAUDE.md).
+  variant('a heading holding a short key', ['answer-surface'], ({ r1 }) => {
+    r1.blocks.push({ kind: 'heading', text: 'Continuity for a fuse' })
+  }),
+  variant('a steps title holding a formative key', ['answer-surface'], ({ r2 }) => {
+    block(r2, 'steps').title = 'Show it is within tolerance and is good'
+  }),
+  variant('an example title holding a formative key', ['answer-surface'], ({ r1 }) => {
+    block(r1, 'example').title = 'Why it is within tolerance and is good'
+  }),
 
   // Readings do not reuse bank cases.
   variant('a reading holding a bank stem', ['bank-case'], ({ r1 }) => {

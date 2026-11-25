@@ -286,7 +286,7 @@ export const m9: Module = {
             { kind: 'heading', text: 'The parts between' },
             { kind: 'text', md: 'A relay has a coil and a set of contacts with no electrical path between them. The coil takes a small current, which a transistor on the logic side can supply. The contacts sit in the load circuit and carry the current the load draws.' },
             { kind: 'text', md: 'An opto isolator holds an LED and a light sensor in one sealed package. The logic lights the LED, the sensor on the other side switches, and no wire joins the two.' },
-            { kind: 'heading', text: 'A part that shows its failure' },
+            { kind: 'heading', text: 'Looking at the capacitors' },
             { kind: 'text', md: 'A failed electrolytic capacitor often shows it: the top domes or splits, or brown residue leaks from its base. A flat top is normal. Once it has failed it can no longer smooth its supply, and a microcontroller fed from a rough supply resets, misses inputs or switches outputs at the wrong moment.' },
           ],
           summary: [

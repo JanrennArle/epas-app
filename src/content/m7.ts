@@ -40,7 +40,7 @@ export const m7: Module = {
             { kind: 'text', md: 'Each reading is taken on ohms, looking outward. At the panel, the zone\'s pair is lifted off its terminals and the meter reads across the lifted ends. At a junction box or a base, the pair coming from the panel is separated from the pair going on, and the meter reads across the pair going on. Either way, the meter sees only the zone beyond that point, out to the end of line resistor.' },
             { kind: 'text', md: 'A reading close to the end of line resistor\'s value means everything beyond the point is sound, so the fault is back toward the panel. An open reading means the break is beyond the point. On a long zone, choose each next point about halfway along the part still in doubt, so that every reading halves the search.' },
             { kind: 'text', md: 'These ohms readings are true only because the pair is lifted at the panel. While it is connected, the panel\'s own voltage is on the zone and spoils the reading. The next reading shows how to lift the pair safely.' },
-            { kind: 'heading', text: 'Two faults that look the same' },
+            { kind: 'heading', text: 'An open zone at the panel' },
             { kind: 'note', md: 'A missing end of line resistor and a broken wire look identical at the panel. Both read open. The difference shows up when you measure at the last device: the resistor is either there or it is not.' },
             { kind: 'terms', items: [
               { term: 'Test state', meaning: 'A panel setting for servicing, in which a device can be tested without an alarm going out to the building.' },

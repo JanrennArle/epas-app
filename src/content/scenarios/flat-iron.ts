@@ -18,8 +18,8 @@ export const flatIronScenario: Scenario = {
   actualFault: 'element',
   testPoints: [
     {
-      id: 'tp-cord', label: 'Supply cord', action: 'Continuity across the plug pins with the dial turned up.',
-      readings: { cord: 'OL', '*': '1.1 ohm, meter beeps' },
+      id: 'tp-cord', label: 'Supply cord', action: 'Continuity on each cord conductor, from its plug pin to its terminal inside, while you flex the cord.',
+      readings: { cord: 'OL', '*': '0.4 ohm on each conductor, meter beeps steadily while flexed' },
       implicates: ['cord'],
     },
     {

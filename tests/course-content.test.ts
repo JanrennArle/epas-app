@@ -31,6 +31,7 @@ import { MODULES } from '../src/content'
 import { BANK } from '../src/content/bank'
 import { SIMS } from '../src/interactives/registry'
 import { estimateMinutes, moduleOutline, proseWords, type CourseSection } from '../src/lib/course'
+import { resistorBands } from '../src/lib/samples'
 import type { BankItem, Block, Module, OutcomeItem, ReadingItem } from '../src/lib/types'
 import { BAD, EDGE, type CourseFixture } from './fixtures/course/bad'
 import { goodModule, sampleOutcome } from './fixtures/course/good'
@@ -256,7 +257,9 @@ function checkModule(m: Module, ctx: Context): Violation[] {
       if (DASHES.some(d => s.text.includes(d))) push('dash', s.path, s.text)
     }
 
-    // Surfaces: the section name as shown, item titles, learn lines, lab briefs, diagram captions.
+    // Surfaces: the section name as shown, item titles, learn lines, lab briefs, diagram captions,
+    // and (6.11, CLAUDE.md: "headings ... are all surfaces a student reads before answering") the
+    // headings, steps titles and example titles a student can skim inside a reading.
     const surfaces: { path: string; text: string }[] = [{ path: `${where}.name`, text: sectionName.get(o.id) ?? o.name ?? o.title }]
     for (const i of items) {
       const w = `${where}/${i.id}`
@@ -264,9 +267,12 @@ function checkModule(m: Module, ctx: Context): Violation[] {
       if (i.kind === 'lab') surfaces.push({ path: `${w}.brief`, text: i.brief })
       else {
         i.learn.forEach((l, n) => surfaces.push({ path: `${w}.learn[${n}]`, text: l }))
-        for (const b of i.blocks) {
+        i.blocks.forEach((b, n) => {
           if (b.kind === 'diagram' && b.caption !== undefined) surfaces.push({ path: `${w}.caption`, text: b.caption })
-        }
+          if (b.kind === 'heading') surfaces.push({ path: `${w}.blocks[${n}].heading`, text: b.text })
+          if (b.kind === 'steps' && b.title !== undefined) surfaces.push({ path: `${w}.blocks[${n}].title`, text: b.title })
+          if (b.kind === 'example') surfaces.push({ path: `${w}.blocks[${n}].title`, text: b.title })
+        })
       }
     }
     for (const s of surfaces) {
@@ -561,5 +567,41 @@ describe('diagrams', () => {
 
   it('no drawing under src/content/diagrams has an em or en dash', () => {
     expect(diagramDashes(diagramSources())).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The multimeter lab's Free look part (6.11)
+// ---------------------------------------------------------------------------
+
+describe('the Free look part', () => {
+  // Free look is m1 lo2's lab and sits right before that outcome's quiz. Its one
+  // part was 4.7 kilohms, banded yellow violet red gold: m1-lo2-q1's own case,
+  // readable on a working meter just before the question. Free look records
+  // nothing, so changing it moves no score; this holds that no quiz item, no
+  // bank item and no reading uses its value or its bands. The part is set in
+  // `src/interactives/meter/MeterLab.tsx` (FREE_SAMPLE), read here as source.
+  const source = readFileSync(join(__dirname, '../src/interactives/meter/MeterLab.tsx'), 'utf8')
+  const found = /const FREE_SAMPLE = makeSample\('free', \{ kind: 'resistor', nominal: (\d+), variant: '4-band'/.exec(source)
+
+  it('is a four band resistor whose value the test can read', () => {
+    expect(found, 'FREE_SAMPLE is no longer a four band resistor written as this test expects').not.toBeNull()
+  })
+
+  it('is a case no quiz item, bank item or reading uses', () => {
+    const nominal = Number(found?.[1])
+    const bands = resistorBands(nominal, 0.05)
+    const needles = [
+      `${bands[0]}, ${bands[1]}, ${bands[2]}`,
+      `${bands[0]} ${bands[1]} ${bands[2]}`,
+      `${nominal} ohm`,
+      ...(nominal >= 1000 ? [`${nominal / 1000} kilohm`, `${nominal / 1000}k`] : []),
+    ]
+    const hay = [
+      ...MODULES.flatMap(m => m.outcomes.flatMap(o => strings({ quiz: o.quiz, items: o.items }, `${m.id}/${o.id}`))),
+      ...strings(BANK, 'bank'),
+    ]
+    const hits = hay.flatMap(s => needles.filter(n => s.text.toLowerCase().includes(n)).map(n => `${s.path}: "${n}"`))
+    expect(hits).toEqual([])
   })
 })

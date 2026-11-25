@@ -465,7 +465,7 @@ Delete `Lesson`, `lessons?`, the `interactive` block kind and the derivation in 
 `tests/activities.test.ts` (find; it resolves `simId` references and must now walk lab items).
 Browser: one item of each kind in three modules.
 
-### [ ] 6.11 Phase 6 review · Opus
+### [x] 6.11 Phase 6 review · Opus
 Confirm nine safety-read files exist and each names its checks. Re-run the exploit-family hunt over all
 28 section names, every reading and lab title and every `learn` line, against all 84 formative keys and
 all 56 bank keys, by hand as well as by guard. `npm test`, `npx tsc -b`. Also (6.1s): change the Free
@@ -3579,3 +3579,108 @@ unreviewed banner that 2.1 removed). No code.
   `753ec2a`. Checked 6.10's flat-iron hotspot clip at 390 px against `flat-iron-parts.ts`: the regions sit
   at 13 to 63 percent of a 400 wide box (furthest x 252) and the drawing ends at x 350, so the clipped
   strip (about x 362 to 400) holds no region and no part; scoring is unaffected. Cosmetic only.
+- 2026-11-25, task 6.11 (Opus 5.5), the Phase 6 review. Did not write any of Phase 6. **Safety reads:** all nine
+  files exist (`docs/redesign/safety-reads/m1.md` to `m9.md`) and each names its checks: old safety sentences and
+  power transitions found, power traced, no ban on a required measurement, positive lists, every quiz item answered
+  from the new text, surfaces, bank cases, and the writer's open questions (m8 and m9 add a checks section).
+- 6.11, **exploit-family hunt, by hand.** Dumped every section name (28), reading and lab title, `learn` line, lab
+  brief, in-body heading, steps title, example title and diagram caption beside each module's mcq, true/false and
+  order keys (all 84) and its bank stems and keys (all 56), and read them by meaning. **Three headings carried an
+  answer, all renamed** (headings are surfaces, CLAUDE.md): m4 lo3 r2 "Is the cell worn?" (holds `m4-lo3-q1`'s key
+  "The cell" and its idea) is now "Measuring a cell"; m7 lo1 r1 "Two faults that look the same" (states
+  `m7-lo1-q3`, true, as a heading) is now "An open zone at the panel"; m9 lo3 r1 "A part that shows its failure"
+  (points at `m9-lo3-q2`'s only "failed" option) is now "Looking at the capacitors". **Judged and kept:** m2's "Where
+  the surplus goes" and "Ripple and headroom" (6.2s's question: concept words defined in the very next sentence);
+  m7 lo2 r2 "Before you look for a fault" (names when, not what; `m7-lo2-q3` is a true/false); m4 lo2 r2's example
+  "An iron that stays cold" (a symptom; it echoes `b-m4-c1-a`'s key tail, but that is a form A item sat before any
+  lesson opens, and a pre-test retaken after reading can only lower a gain); m4 lo1's "Tell a thermostat fault from a
+  thermal fuse fault" and "Two parts that are often confused", and every learn line naming a part a key also names
+  (cell, capacitor, end of line resistor): subjects, not answers. Every title, learn line and brief otherwise names
+  its subject only. Lists: every outline follows the procedure it teaches, which is teaching, and no list on these
+  surfaces follows an answer order.
+- 6.11, **by guard:** the `answer-surface` rule in `tests/course-content.test.ts` now also reads in-body headings,
+  steps titles and example titles (it caught "Is the cell worn?" on its first run), with three new bad fixtures in
+  `tests/fixtures/course/bad.ts` (a heading, a steps title and an example title holding a key). Mutation: the three
+  new surface lines removed, the three fixtures failed (3 of 124); restored, `cmp` clean.
+- 6.11, **the Free look part** (`src/interactives/meter/MeterLab.tsx`, `FREE_SAMPLE` and its comment only): 4.7
+  kilohms is now **8.2 kilohms (grey red red gold)**, an E12 value no quiz item, bank item, reading, scenario, task or
+  meter copy uses (grepped). A new test in `tests/course-content.test.ts` ("the Free look part") reads the nominal from
+  the source and fails if any quiz item, bank item or reading holds its value or its first three bands; red first
+  against 4700 (six hits in `m1-lo2-q1` and `m1-lo3-q1`). Browser: the meter read 8.25 kilohms on 20k, and the
+  simple view drew grey, red, red, gold. **Not changed, for 7.3 or the teacher:** `FIRST_SPEC` (practice mode's
+  first part) and the practice picker's resistor default (line 75) are still 4.7 kilohms; practice mode is reachable
+  from the Labs gallery's multimeter, not from the m1 lo2 lab (frozen `identify` preset).
+- 6.11, **the cord test points.** `src/content/scenarios/fan.ts` `tp-plug` and `src/content/scenarios/flat-iron.ts`
+  `tp-cord`: only `action` (now "Continuity on each cord conductor, from its plug pin to its terminal inside, while
+  you flex the cord.") and the `'*'` reading (0.3 and 0.4 ohm "on each conductor, meter beeps steadily while flexed",
+  the figures the m3 and m4 examples use) changed; `id`, position, `implicates` and the `cord` reading are as they
+  were. **Proof:** new `tests/scenario-scores.test.ts` pins, as literals taken before the change (and equal to
+  `master`, whose scenarios this branch had not touched), every scenario's `actualFault`, fault ids, test point ids in
+  order, `implicates`, every fault reading and `requiredTests`, plus a SHA-256 over `scoreDiagnosis` for all 8
+  scenarios x every ordered sequence of distinct test points (empty included) x every named fault (11670 rows); it
+  also fails on any action reading "across the plug pins" (red first on fan and flat-iron, 2 of 18). Mutations, each
+  restored and `cmp` clean: fan `tp-fuse` implicates moved (pin and digest failed), fan `actualFault` changed (both),
+  fan `cord` reading changed (pin), `PENALTY` 0.15 to 0.1 in the frozen `diagnose.ts` (digest); fan `tp-plug`
+  implicates moved to `switch` failed the pin only, correctly, since it moves no score (`requiredTests` stays 3). The
+  existing scenario suites (`diagnose`, `activities`, `service`, `registry`, `labs-gallery`) pass. Browser: both labs
+  show the new action and reading; the fan lab run plug inward (cord, switch, fuse, then "Open thermal fuse") said
+  "Correct, after 3 tests".
+- 6.11, **every other scenario's readings, read the same way.** No other test point teaches a physically wrong or
+  unsafe reading that a student would carry to the bench, so no other scenario changed. Recorded: fan `tp-cap` does not
+  say to lift a lead (6.3s: accuracy, not a hazard); `amp` `tp-driver`'s healthy "6.4 ohm against a marked 8 ohm" is
+  `b-m8-c2-b`'s case (6.8; text only, so changing it would move no score, but it is a post-test case, left for the
+  teacher); `cctv`'s "Switch off the camera power supply" against Task 5's "switching off is not enough"; `tv`'s first
+  safety line ("Three of the measurements below need the set switched on with the back off ... switch off again before
+  you move them") and its live `tp-standby`, which the lesson does not take; `fas-zone`'s unshown `tp-first` reading for
+  a missing resistor (below). `lamp` and `motor-control` agree with their lessons.
+- 6.11, **m6's panel watch** (6.7s): lo2 r2 step 6 now carries m7 r2 step 1's rule word for word (someone the teacher
+  names stays at the panel until the sounders are restored and treats an alarm nobody made on purpose as a real
+  fire); steps 7 and 8 name that person, and the first summary line says it. Traced and recorded as an addendum in
+  `docs/redesign/safety-reads/m6.md`. Prose unchanged (steps and summary are not prose).
+- 6.11, **the outline "0 of 4" (6.9 part 1's note, checked): not a defect.** In m3 lo2 I ran the fan lab to a correct
+  diagnosis and checked the practice quiz: the section stayed "0 of 4" because, by 4.3 and 4.4's design, a lab counts
+  only after "Mark lab as done" and a quiz only after "Go to next item" following "Check answers" (a quiz checked and
+  then left, or reloaded, is not complete). Pressing "Mark lab as done" moved it to "1 of 4" at once, and "Go to next
+  item" after the quiz to "2 of 4" on the next screen, both without a reload. Whether a checked quiz should count by
+  itself is a design question for 7.3, not a refresh bug.
+- 6.11, browser check (epas-dev, light; JS reads of the live DOM, clicks real except the setup pre-tests of m4, m6,
+  m7 and m9, which a script answered through the page's own radios and Submit). **390 x 844:** cleared storage; the
+  deep link `#/m/m3/lo/lo2/lab1` went to consent, declined; the lab was locked ("This opens after the pre-test") until
+  the m3 pre-test was sat; fan and flat-iron labs as above; Free look as above; m6 lo2 r2 (twelve list items, steps 6
+  to 8 carrying the watch), m7 lo1 r1, m9 lo3 r1 and m4 lo3 r2 each render one `h1` and the renamed `h2`, a safety
+  note, `scrollWidth` 390. **1280 x 800:** the same four readings at article 656 with the outline beside them, the fan
+  lab item 925 with an 845 frame, `scrollWidth` 1265 (the scrollbar) everywhere. Console: only the dev server's
+  WebSocket noise. Design checklist (section 14): Phase 6 changed content, not a screen; nothing in this task touched
+  layout, so it was not rerun.
+- 6.11 checks: `npm test` 1393 of 1393 (1370 plus 18 scenario, 2 Free look and 3 fixtures), `npx tsc -b` clean,
+  `tests/content-freeze.test.ts` untouched and passing.
+- **For the teacher** (collected from the Phase 6 safety reads and this review; none of these was changed, because
+  each is a scoring decision, a frozen task sheet, or a choice about what students do live):
+  1. **`fas-zone` scoring (m7 lab, 6.7s).** The scenario scores naming "wiring" after two OL readings as correct, but by
+     the lesson's own note and `m7-lo1-q3` an OL zone is either a broken wire or a missing end of line resistor until
+     the last device is measured; its unshown `tp-first` reading for a missing resistor ("6.8 kilohm") is physically
+     wrong. Fixing it rescores the scenario.
+  2. **The 0.85 on the zone lab (6.7s).** A student who works in Task 6's order (bases, panel, first junction) scores
+     0.85 against `requiredTests` 2: one test beyond the outward sweep. A deflation, not an exploit.
+  3. **Task 4 step 5** says "The unit is open for this one reading and for nothing else", while the lesson,
+     `m4-lo4-q1`/`-q3` and the lamp lab need a second live reading at the jack (6.4s).
+  4. **Task 5** says "Treat the supply as mains until you have proved otherwise", a conditional m5's lesson dropped
+     (6.4s, 6.5s); and the `cctv` scenario's "Switch off the camera power supply" against Task 5's "switching off is
+     not enough" (6.5s).
+  5. **Task 8** steps 4 and 9 have the control supply actuator gap m9 lo4 and lo6 now close, and its step 6 has no
+     bench voltage limit (6.9s).
+  6. **A missing fuse in the m2 build** (6.2s, `docs/redesign/safety-reads/m2.md` section 9): the lo4 r2 assembly
+     steps never fit a mains fuse, though its safety block names "the fuse" as off limits. Which parts the kit has is
+     the teacher's to decide; a mains build should be fused.
+  7. **Proving the meter on a known live source** before and after a prove dead test is taught by no module (6.9s);
+     adding it would add student live work, so it is the teacher's call.
+  8. **The lamp lab** can be passed at full marks after one test by a student who reads lo3 r1's "runs briefly has a
+     storage problem" (6.4s; frozen scoring, as on `master`).
+  9. **`amp`'s healthy driver reading** is `b-m8-c2-b`'s exact case (8 ohms marked, 6.4 read), shown to any student
+     who runs the driver test (6.8).
+  10. **The `tv` scenario's safety line** permits three live measurements with the back off and says "switch off again
+     before you move them", where the lesson takes one, at teacher-marked points (6.9).
+  11. **`m2-lo4-q2` and `b-m2-c3-b` are near duplicates** in frozen items: the formative rationale shows the post-test
+     key's idea (6.2s).
+  12. **A 24 V AC camera** reads near zero on DC volts; m5, its bank and its lab are all 12 V DC (6.5s).
+  13. **The Free look part's practice twin:** `FIRST_SPEC` in `MeterLab.tsx` is still 4.7 kilohms (this review).
