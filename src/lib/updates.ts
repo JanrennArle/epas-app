@@ -11,7 +11,7 @@
  * sits three tests in a row still gets the new version afterwards.
  *
  * The list is short on purpose. `Quiz.tsx`, rendered inside
- * `/m/:moduleId/lo/:outcomeId`, also holds an unsubmitted answer in React
+ * `/m/:moduleId/lo/:outcomeId/quiz`, also holds an unsubmitted answer in React
  * state and is left unsuppressed anyway: a lost formative attempt costs the
  * student nothing they cannot immediately redo, and formative items are
  * excluded from the learning gain, so it is not research data.

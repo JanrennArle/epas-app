@@ -1,27 +1,59 @@
 export type Block =
   | { kind: 'text'; md: string }
+  /** Unused today, kept. */
   | { kind: 'figure'; src: string; alt: string; caption?: string }
   | { kind: 'safety'; md: string }
   | { kind: 'note'; md: string }
   | { kind: 'table'; headers: string[]; rows: string[][] }
-  | { kind: 'steps'; items: string[] }
-  | { kind: 'interactive'; simId: string; config?: Record<string, unknown> }
+  | { kind: 'steps'; title?: string; items: string[] }
+  /** An h2 inside a reading. */
+  | { kind: 'heading'; text: string }
+  | { kind: 'example'; title: string; given: string; steps: string[]; result: string }
+  | { kind: 'diagram'; diagramId: string; alt: string; caption?: string }
+  | { kind: 'terms'; items: { term: string; meaning: string }[] }
 
 export type QuizItem =
   | { kind: 'mcq'; id: string; competency: string; stem: string; options: string[]; answer: number; rationale: string[] }
   | { kind: 'truefalse'; id: string; competency: string; stem: string; answer: boolean; rationale: string }
   | { kind: 'order'; id: string; competency: string; stem: string; steps: string[] }
 
-export interface Lesson {
+export interface ReadingItem {
+  kind: 'reading'
+  /** Unique within the outcome: 'r1', 'r2'. */
   id: string
   title: string
+  /** "What you'll learn", 2 to 4 lines. */
+  learn: string[]
+  /** A lab is never a block: it is a `LabItem` beside the reading. */
   blocks: Block[]
+  /** "Key points", 3 to 5 lines. */
+  summary: string[]
+  /** An override only; normally computed. */
+  minutes?: number
 }
+
+export interface LabItem {
+  kind: 'lab'
+  /** Unique within the outcome: 'lab1', 'lab2'. */
+  id: string
+  title: string
+  /** Authored, not computed. */
+  minutes: number
+  simId: string
+  config?: Record<string, unknown>
+  brief: string
+}
+
+export type OutcomeItem = ReadingItem | LabItem
 
 export interface LearningOutcome {
   id: string
+  /** The Budget of Work wording, unchanged. */
   title: string
-  lessons: Lesson[]
+  /** A short student-facing section name. */
+  name?: string
+  /** The outcome's readings and labs, in the order a student meets them. */
+  items: OutcomeItem[]
   quiz: QuizItem[]
 }
 
@@ -29,9 +61,9 @@ export interface Module {
   id: string
   week: string
   title: string
+  /** Kept: two frozen lab diagrams read the tint tokens. */
   tint: string
   competencies: string[]
-  teacherReviewed: boolean
   outcomes: LearningOutcome[]
 }
 

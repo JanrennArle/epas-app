@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPAS redesign mockups</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #E9ECF0; color: #1F2329; }
+  header { padding: 16px 24px; background: #2B2F36; color: #E8EAED; }
+  h1 { font-size: 18px; margin: 0 0 4px; } p { margin: 0; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  button { font: 600 13px/1.4 system-ui, sans-serif; border: 1px solid #6B7280; background: transparent; color: inherit; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #E8EAED; color: #1F2329; }
+  .sep { width: 1px; height: 20px; background: #6B7280; margin: 0 6px; }
+  main { display: flex; gap: 24px; padding: 24px; align-items: flex-start; overflow-x: auto; }
+  figure { margin: 0; } figcaption { font-weight: 600; margin-bottom: 8px; }
+  figcaption a { font-weight: 400; margin-left: 8px; }
+  .phone iframe { width: 390px; height: 800px; }
+  .desk { width: 832px; height: 520px; flex: none; }
+  .desk iframe { width: 1280px; height: 800px; transform: scale(0.65); transform-origin: 0 0; }
+  iframe { border: 1px solid #B6BDC8; border-radius: 10px; background: #fff; display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EPAS redesign mockups</h1>
+  <p>Each page is shown at phone width (390 px) and desktop width (1280 px, scaled to 65 percent). Open a page on its own with the links for full size.</p>
+  <div class="bar"><span>Page</span><button data-page="home.html" aria-pressed="false">Home</button><button data-page="module.html" aria-pressed="false">Module page</button><button data-page="player-reading.html" aria-pressed="true">Player: Reading</button><button data-page="player-lab.html" aria-pressed="false">Player: Lab</button><button data-page="player-quiz.html" aria-pressed="false">Player: Practice quiz</button><button data-page="test.html" aria-pressed="false">Test runner</button><button data-page="labs.html" aria-pressed="false">Labs gallery</button><button data-page="components.html" aria-pressed="false">Components</button></div>
+</header>
+<main>
+  <figure class="phone"><figcaption>Phone, 390 px <a id="lp" href="#">open full size</a></figcaption><iframe id="fp" title="Phone preview"></iframe></figure>
+  <figure><figcaption>Desktop, 1280 px <a id="ld" href="#">open full size</a></figcaption><div class="desk"><iframe id="fd" title="Desktop preview"></iframe></div></figure>
+</main>
+<script>
+(function () {
+  var page = 'player-reading.html'
+  function show() {
+    document.getElementById('fp').src = page + '?embed=1'
+    document.getElementById('fd').src = page + '?embed=1'
+    document.getElementById('lp').href = page
+    document.getElementById('ld').href = page
+    document.querySelectorAll('[data-page]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.page === page)) })
+  }
+  document.addEventListener('click', function (e) {
+    var p = e.target.closest('[data-page]')
+    if (p) { page = p.dataset.page; show() }
+  })
+  show()
+})()
+</script>
+</body>
+</html>

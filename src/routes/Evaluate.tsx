@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { ArrowLeft } from '@phosphor-icons/react'
 import { LIKERT, SURVEY, SURVEY_CATEGORIES } from '../content/survey'
 import { inStudy, setSurvey, surveyAnswers } from '../lib/store'
 import type { RespondentType } from '../lib/types'
-import { Tape } from '../ui/board/Tape'
+import { ButtonLink } from '../ui/kit'
 
 const RESPONDENTS: { value: RespondentType; label: string }[] = [
   { value: 'student', label: 'Student' },
@@ -45,96 +46,85 @@ export default function Evaluate() {
   useEffect(() => () => { setSurvey(latest.current) }, [])
 
   return (
-    <div style={{ maxWidth: '60ch' }}>
-      <Tape as="h1">Evaluate this app</Tape>
-      <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: '18px 0 4px' }}>
+    <div className="reading evaluate">
+      <Link className="back" to="/progress">
+        <ArrowLeft weight="bold" aria-hidden="true" />Progress
+      </Link>
+      <h1>Evaluate this app</h1>
+      <p className="lede">
         Twenty statements about the app itself, not about what you learned. Say how far you
         agree with each one. Your answers stay on this device until you export them.
       </p>
       {!inStudy() && (
-        <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--ink-3)', margin: '0 0 4px' }}>
+        <p className="meta">
           You chose not to take part in the study, so these answers stay on this device and
           will not be in what your teacher reports. You are welcome to answer them anyway.
         </p>
       )}
-      <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--ink-3)', margin: '0 0 4px' }}>
+      <p className="meta">
         The statements are written from a student's point of view. If you are a teacher or
         an expert validator, answer them as you would for the students who will use this.
       </p>
-      <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '0 0 18px' }}>
+      <p className="meta num" aria-live="polite">
         {answered} of {SURVEY.length} answered
       </p>
 
-      <fieldset className="sign" style={{ margin: '0 0 16px' }}>
-        <legend className="label" style={{ padding: '0 6px' }}>
-          Answering as
-        </legend>
-        {RESPONDENTS.map(r => (
-          <label key={r.value} style={{
-            display: 'flex', gap: 9, alignItems: 'center', minHeight: 44,
-            padding: '4px 6px', borderRadius: 3, cursor: 'pointer',
-            fontSize: 13.5, color: 'var(--ink-2)',
-          }}>
-            <input type="radio" name="respondent"
-              checked={answers.respondent === r.value}
-              onChange={() => set('respondent', r.value)}
-              style={{ accentColor: 'var(--chrome)' }} />
-            <span>{r.label}</span>
-          </label>
-        ))}
+      <fieldset className="ev-group">
+        <legend>Answering as</legend>
+        <div className="options">
+          {RESPONDENTS.map(r => (
+            <label key={r.value} className="option">
+              <input type="radio" name="respondent"
+                checked={answers.respondent === r.value}
+                onChange={() => set('respondent', r.value)} />
+              <span>{r.label}</span>
+            </label>
+          ))}
+        </div>
       </fieldset>
 
       {SURVEY_CATEGORIES.map(category => (
-        <section key={category} style={{ margin: '0 0 16px' }}>
-          <h2 className="label" style={{ margin: '0 0 8px' }}>{category}</h2>
+        <section key={category} className="ev-category">
+          <h2>{category}</h2>
 
           {SURVEY.filter(i => i.category === category).map(item => (
-            <fieldset key={item.id} className="sign" style={{ margin: '0 0 10px' }}>
-              <legend style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.5, padding: '0 6px', color: 'var(--ink)' }}>
-                {item.text}
-              </legend>
-              {LIKERT.map((label, n) => (
-                <label key={label} style={{
-                  display: 'flex', gap: 9, alignItems: 'center', minHeight: 44,
-                  padding: '4px 6px', borderRadius: 3, cursor: 'pointer',
-                  fontSize: 13.5, color: 'var(--ink-2)',
-                }}>
-                  <input type="radio" name={item.id}
-                    checked={answers[item.id] === n + 1}
-                    onChange={() => set(item.id, n + 1)}
-                    style={{ accentColor: 'var(--chrome)' }} />
-                  <span>{label}</span>
-                </label>
-              ))}
+            <fieldset key={item.id} className="ev-item">
+              <legend>{item.text}</legend>
+              <div className="likert">
+                {LIKERT.map((label, n) => (
+                  <label key={label} className="pill">
+                    <input type="radio" name={item.id}
+                      checked={answers[item.id] === n + 1}
+                      onChange={() => set(item.id, n + 1)} />
+                    <span aria-hidden="true">{n + 1}</span>
+                    <span className="vh">{label}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="likert-ends" aria-hidden="true">
+                <span>{LIKERT[0]}</span>
+                <span>{LIKERT[LIKERT.length - 1]}</span>
+              </div>
             </fieldset>
           ))}
         </section>
       ))}
 
-      <label style={{ display: 'block', fontSize: 13, fontWeight: 600, margin: '0 0 6px', color: 'var(--ink)' }}>
-        Anything else you want to say (optional)
-      </label>
-      <textarea
+      <label className="ev-comments" htmlFor="ev-comments">Anything else you want to say (optional)</label>
+      <textarea id="ev-comments" className="textarea"
         value={typeof answers.comments === 'string' ? answers.comments : ''}
         onChange={e => setAnswers(a => ({ ...a, comments: e.target.value }))}
-        rows={4}
-        style={{
-          width: '100%', padding: '10px 12px', borderRadius: 3,
-          border: '1px solid var(--line)', background: 'var(--surface)',
-          font: 'inherit', fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink)',
-          margin: '0 0 18px', resize: 'vertical',
-        }} />
+        rows={4} />
 
-      <p role="status" style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>
+      <p role="status" className="ev-status">
         {ready
           ? 'All twenty answered. Your answers are saved on this device.'
           : 'Your answers are saved on this device as you go. There is nothing to submit here.'}
       </p>
-
-      <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--ink-3)', margin: '18px 0 0' }}>
-        Your answers go to your teacher only when you hand them in from{' '}
-        <Link to="/progress" style={{ color: 'var(--chrome)', textDecoration: 'underline' }}>Progress</Link>.
+      <p className="meta">
+        Your answers go to your teacher only when you hand them in from Progress.
       </p>
+      <ButtonLink variant="primary" to="/progress">Done</ButtonLink>
     </div>
   )
 }

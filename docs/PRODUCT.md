@@ -26,10 +26,10 @@ Separately, the teacher needs defensible evidence of learning for a research sub
 
 - **Must work with no internet.** After a single first load, everything runs offline. No CDN, no external assets, no runtime network dependency.
 - **Must run on low-end Android phones.** SVG rather than canvas or WebGL, minimal animation, small bundle.
-  **Exception:** the 3D Workbench lab uses WebGL (three.js). It loads only when that lab opens, falls back to a simple view on devices that cannot run it, and is bundled and precached like everything else.
+  **Exception:** the 3D Workbench and the 3D multimeter labs use WebGL (three.js). Each loads only when its lab opens, falls back to a simple view (a drawn, flat meter for the multimeter) on devices that cannot run it, and is bundled and precached like everything else.
 - **No accounts, no server, no student data leaving the device** unless the student exports it deliberately.
 - **Curriculum fidelity.** Structure follows the published Budget of Work week by week; competency text is quoted, not paraphrased.
-- **Safety.** The subject involves live mains voltage. Content that a student might act on physically must be reviewable and must declare its review status.
+- **Safety.** The subject involves live mains voltage. Content that a student might act on physically must be reviewable, and every procedure rewritten for the course layout had a recorded safety read by a session that did not write it (`docs/redesign/safety-reads/`, one file per module). The app no longer declares a review status of its own: there is no "not yet reviewed" banner, and nobody reviews the lessons after that read. The teacher's own reading of the eight performance task sheets is still the last check before a class follows them on a live appliance.
 
 ## What success looks like
 

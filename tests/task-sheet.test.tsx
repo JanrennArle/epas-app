@@ -1,9 +1,18 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, useRoutes } from 'react-router'
 import TaskSheet from '../src/routes/TaskSheet'
+import { routes } from '../src/App'
 import { TASKS } from '../src/content/tasks'
-import { loadState, setConsent, setTaskProgress } from '../src/lib/store'
+import { itemsDone, loadState, setConsent, setTaskProgress } from '../src/lib/store'
+
+vi.mock('virtual:pwa-register/react', () => ({
+  useRegisterSW: () => ({
+    needRefresh: [false, vi.fn()],
+    offlineReady: [false, vi.fn()],
+    updateServiceWorker: vi.fn(),
+  }),
+}))
 
 /**
  * The one UI suite on this project, and it earns its place: the defect it
@@ -156,5 +165,170 @@ describe('the task sheet route', () => {
     // own test above. What this line adds is that the transition did not
     // take the record with it.
     expect(loadState().tasks?.[t1.id]?.checked).toEqual([0])
+  })
+})
+
+/**
+ * Task 4.6: the same sheet reached through the app's real route table, in the player
+ * (`/m/<home>/task/<id>`) and standalone (`/tasks/<id>`). The player keeps one frame
+ * mounted while the param changes, which is the shape of the defect this file exists
+ * for, so every move here runs inside one mounted router.
+ */
+let goTo: (to: string) => void = () => {}
+function AppRoutes() {
+  useLocation()
+  const navigate = useNavigate()
+  goTo = to => navigate(to)
+  return useRoutes(routes)
+}
+
+function renderApp(path: string) {
+  return render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>)
+}
+
+function navTo(to: string) {
+  act(() => { goTo(to) })
+}
+
+/** The module a task lives in: the last of its `modules`. */
+function home(id: string): string {
+  const t = TASKS.find(x => x.id === id)
+  if (!t) throw new Error(`no task ${id}`)
+  return t.modules[t.modules.length - 1] as string
+}
+
+function doneButton() {
+  return screen.queryByRole('button', { name: 'I have done this task' })
+}
+
+function ticks() {
+  return screen.getAllByRole('checkbox').filter(b => (b as HTMLInputElement).checked)
+}
+
+describe('the bench task item, in the player and standalone (task 4.6)', () => {
+  beforeEach(() => {
+    vi.useRealTimers()
+    localStorage.clear()
+    setConsent(undefined, true)
+  })
+
+  afterEach(() => vi.useRealTimers())
+
+  it('moving from one task to the next inside the player shows a clean sheet and writes nothing under the new id', () => {
+    vi.useFakeTimers()
+    renderApp(`/m/${home('t1')}/task/t1`)
+    fireEvent.click(screen.getAllByRole('checkbox')[0] as HTMLElement)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'first sheet note' } })
+
+    navTo(`/m/${home('t2')}/task/t2`)
+    act(() => { vi.advanceTimersByTime(5000) })
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(TASKS[1]!.title)
+    expect(ticks()).toHaveLength(0)
+    expect(screen.getByRole('textbox')).toHaveValue('')
+    expect(loadState().tasks?.t1?.checked).toEqual([0])
+    expect(loadState().tasks?.t1?.notes).toBe('first sheet note')
+    expect(loadState().tasks?.t2).toBeUndefined()
+  })
+
+  it('the done mark of the sheet moved to is read for that sheet, not carried over', () => {
+    renderApp(`/m/${home('t1')}/task/t1`)
+    fireEvent.click(doneButton() as HTMLElement)
+    expect(doneButton()).toBeNull()
+    navTo(`/m/${home('t2')}/task/t2`)
+    expect(doneButton()).not.toBeNull()
+  })
+
+  it('shows the sheet once: one h1, the brief with its source, a safety note and the rubric', () => {
+    renderApp(`/m/${home('t1')}/task/t1`)
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByText('From the Budget of Work')).toBeInTheDocument()
+    expect(screen.getByText(TASKS[0]!.brief)).toBeInTheDocument()
+    expect(screen.getAllByRole('note').some(n => n.className.includes('callout--safety'))).toBe(true)
+    // Added (4.7): named "Safety", as the reading's safety callout is (design-system.md 7.9).
+    expect(screen.getByRole('note', { name: 'Safety' })).toHaveClass('callout--safety')
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    const kind = TASKS[0]!.kind === 'group' ? 'Group' : 'Individual'
+    expect(within(screen.getByRole('article')).getByText(`Bench task • ${kind}`)).toBeInTheDocument()
+  })
+
+  it('ticks made in the player are on the standalone sheet, and the other way round', () => {
+    const view = renderApp(`/m/${home('t1')}/task/t1`)
+    fireEvent.click(screen.getAllByRole('checkbox')[0] as HTMLElement)
+    fireEvent.click(screen.getAllByRole('checkbox')[1] as HTMLElement)
+    view.unmount()
+
+    renderApp('/tasks/t1')
+    const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[]
+    expect(boxes.slice(0, 3).map(b => b.checked)).toEqual([true, true, false])
+    fireEvent.click(boxes[2] as HTMLElement)
+    expect(loadState().tasks?.t1?.checked).toEqual([0, 1, 2])
+  })
+
+  it('"I have done this task" marks task/<id> under the home module from both routes, for every task', () => {
+    for (const t of TASKS) {
+      const h = home(t.id)
+      for (const path of [`/m/${h}/task/${t.id}`, `/tasks/${t.id}`]) {
+        localStorage.clear()
+        setConsent(undefined, true)
+        const view = renderApp(path)
+        fireEvent.click(doneButton() as HTMLElement)
+        expect(Object.keys(itemsDone(h))).toEqual([`task/${t.id}`])
+        for (const other of t.modules.filter(m => m !== h)) expect(itemsDone(other)).toEqual({})
+        view.unmount()
+      }
+    }
+  })
+
+  it('the mark touches nothing but itemsDone: no outcome, no attempt, no task record', () => {
+    renderApp('/tasks/t1')
+    fireEvent.click(doneButton() as HTMLElement)
+    const s = loadState()
+    expect(s.modules[home('t1')]?.completedOutcomes).toEqual([])
+    expect(s.attempts).toEqual([])
+    expect(s.tasks).toBeUndefined()
+    expect(Object.keys(itemsDone(home('t1')))).toEqual(['task/t1'])
+  })
+
+  it('a task already marked opens as done and keeps its first time', () => {
+    const view = renderApp('/tasks/t1')
+    fireEvent.click(doneButton() as HTMLElement)
+    const first = itemsDone(home('t1'))['task/t1']
+    expect(first).toBeTruthy()
+    expect(doneButton()).toBeNull()
+    expect(screen.getByText('Marked as done')).toBeInTheDocument()
+    view.unmount()
+
+    renderApp(`/m/${home('t1')}/task/t1`)
+    expect(screen.getByText('Marked as done')).toBeInTheDocument()
+    expect(doneButton()).toBeNull()
+    expect(itemsDone(home('t1'))['task/t1']).toBe(first)
+  })
+
+  it('the player outline row ticks after the button, without a reload', () => {
+    renderApp(`/m/${home('t1')}/task/t1`)
+    const nav = screen.getByRole('navigation', { name: 'Module outline' })
+    const row = () => within(nav).getAllByRole('link')
+      .find(a => a.getAttribute('href')?.endsWith('/task/t1')) as HTMLElement
+    expect(row().textContent).not.toMatch(/Done/)
+    fireEvent.click(doneButton() as HTMLElement)
+    expect(row().textContent).toMatch(/Done/)
+  })
+
+  it('a sheet that was only read writes nothing, in the player and standalone', () => {
+    vi.useFakeTimers()
+    for (const path of [`/m/${home('t1')}/task/t1`, '/tasks/t1']) {
+      const view = renderApp(path)
+      act(() => { vi.advanceTimersByTime(5000) })
+      view.unmount()
+    }
+    expect(loadState().tasks).toBeUndefined()
+    expect(itemsDone(home('t1'))).toEqual({})
+  })
+
+  it('an unknown task shows the message on the standalone route and offers no mark', () => {
+    renderApp('/tasks/nope')
+    expect(screen.getByText('That task sheet does not exist.')).toBeInTheDocument()
+    expect(doneButton()).toBeNull()
   })
 })

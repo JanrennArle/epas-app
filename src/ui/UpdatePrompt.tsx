@@ -1,7 +1,7 @@
 import { useLocation } from 'react-router'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { mayPrompt } from '../lib/updates'
-import { PlateButton } from './board/Plate'
+import { Button } from './kit'
 
 /**
  * Offers a new version, and never takes it.
@@ -45,12 +45,9 @@ export function UpdatePrompt() {
   if (!needRefresh || !mayPrompt(pathname)) return null
 
   return (
-    <div role="status" className="sign" style={{ borderRadius: 0 }}>
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-        maxWidth: 1100, margin: '0 auto',
-      }}>
-        <p style={{ margin: 0, flex: 1, minWidth: 200, fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink)' }}>
+    <div role="status" className="update-bar">
+      <div className="update-bar-inner">
+        <p>
           A newer version of the app is ready. Your work is saved on this device
           either way, so you can update whenever it suits you.
         </p>
@@ -59,9 +56,9 @@ export function UpdatePrompt() {
             reload always happens, driven by the `controlling` listener the
             plugin sets up internally, not by this argument. There is no way
             to update without reloading through this API. */}
-        <PlateButton variant="primary" onClick={() => { void updateServiceWorker(true) }}>
+        <Button variant="secondary" onClick={() => { void updateServiceWorker(true) }}>
           Update now
-        </PlateButton>
+        </Button>
       </div>
     </div>
   )

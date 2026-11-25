@@ -15,7 +15,6 @@ export const iron: Appliance = {
   id: 'iron',
   name: 'Flat iron',
   moduleId: 'm4',
-  teacherReviewed: false,
   camera: { position: [24, 17, 26], target: [-1, 4, 0] },
   fallbackActivity: 'flat-iron-parts',
   parts: [

@@ -1,7 +1,7 @@
 import { ACTIVITIES } from '../src/content/activities'
 import { allModules } from '../src/content'
 import { SCENARIOS } from '../src/content/scenarios'
-import { getSim } from '../src/interactives/registry'
+import { SIMS } from '../src/interactives/registry'
 
 describe('every authored activity is internally consistent', () => {
   const entries = Object.entries(ACTIVITIES)
@@ -99,20 +99,26 @@ describe('every authored activity is internally consistent', () => {
 describe('module content resolves against the registries', () => {
   const modules = allModules()
 
+  // Every lab is a 'lab' item in an outcome's `items` (6.10 deleted the
+  // legacy lessons and their 'interactive' blocks).
   const interactives = modules.flatMap(m =>
-    m.outcomes.flatMap(o =>
-      o.lessons.flatMap(l =>
-        l.blocks
-          .filter(b => b.kind === 'interactive')
-          .map(b => ({ module: m.id, outcome: o.id, block: b as Extract<typeof b, { kind: 'interactive' }> })))))
+    m.outcomes.flatMap(o => o.items.flatMap(i => (i.kind === 'lab' ? [{ module: m.id, outcome: o.id, block: i }] : []))))
 
   it('registers at least one module', () => {
     expect(modules.length).toBeGreaterThan(0)
   })
 
+  // The 18 labs the content freeze pins (m1 2, m2 1, m3 1, m4 4, m5 2, m6 1,
+  // m7 1, m8 2, m9 4), so the checks below are not vacuous and a lab the
+  // collector stopped seeing fails here.
+  it('finds all 18 embedded labs, so the checks below are not vacuous', () => {
+    expect(interactives).toHaveLength(18)
+  })
+
   it('resolves every embedded simulation id', () => {
     for (const { module, outcome, block } of interactives) {
-      expect(getSim(block.simId), `${module} ${outcome} simId ${block.simId}`).toBeDefined()
+      // An own key: getSim('constructor') returns Object's constructor, which is defined.
+      expect(Object.prototype.hasOwnProperty.call(SIMS, block.simId), `${module} ${outcome} simId ${block.simId}`).toBe(true)
     }
   })
 

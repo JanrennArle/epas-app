@@ -39,7 +39,6 @@ export const controlBoard: Appliance = {
   id: 'control-board',
   name: 'Control board',
   moduleId: 'm9',
-  teacherReviewed: false,
   fallbackActivity: 'control-board',
   camera: { position: [16, 18, 20], target: [0, 1, 0] },
   parts: [

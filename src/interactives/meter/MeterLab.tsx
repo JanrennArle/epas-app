@@ -38,8 +38,8 @@ function modesFor(preset: unknown): Mode[] {
 /** A lesson's graded run is 5 samples; the Labs run is 8. */
 const sizeFor = (preset: unknown): 5 | 8 => (preset === 'test' ? 5 : 8)
 
-/** Free look's part: a fixed, good 4.7 kΩ resistor. */
-const FREE_SAMPLE = makeSample('free', { kind: 'resistor', nominal: 4700, variant: '4-band', fault: 'good' }, 1)
+/** Free look's part: a fixed, good 8.2 kΩ resistor, a value no quiz item, bank item or reading uses (6.11). */
+const FREE_SAMPLE = makeSample('free', { kind: 'resistor', nominal: 8200, variant: '4-band', fault: 'good' }, 1)
 const FIRST_SPEC: SampleSpec = { kind: 'resistor', nominal: 4700, variant: '4-band', fault: 'good' }
 
 const BODY_INFO: Info = {

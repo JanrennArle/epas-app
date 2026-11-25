@@ -19,8 +19,8 @@ export const fanScenario: Scenario = {
   actualFault: 'fuse',
   testPoints: [
     {
-      id: 'tp-plug', label: 'Supply cord', action: 'Continuity across the plug pins with the switch on speed 1.',
-      readings: { cord: 'OL', '*': '0.6 ohm, meter beeps' },
+      id: 'tp-plug', label: 'Supply cord', action: 'Continuity on each cord conductor, from its plug pin to its terminal inside, while you flex the cord.',
+      readings: { cord: 'OL', '*': '0.3 ohm on each conductor, meter beeps steadily while flexed' },
       implicates: ['cord'],
     },
     {

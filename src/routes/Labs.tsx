@@ -1,72 +1,66 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import type { Icon } from '@phosphor-icons/react'
-import {
-  ArrowLeft, ArrowsLeftRight, Circuitry, Crosshair, Cube, Gauge, Lightning, ListNumbers, Toolbox, Wrench,
-} from '@phosphor-icons/react'
+import { ArrowLeft, CaretRight } from '@phosphor-icons/react'
 import { getSim } from '../interactives/registry'
 import { LABS, getLab } from '../content/labs'
-import { Tape } from '../ui/board/Tape'
+import { MODULES } from '../content'
+import { groupLabs, moduleLine, moduleNumbersFor, type LabKind } from '../lib/labsGallery'
+import { labName } from '../lib/course'
+import { Chip } from '../ui/kit'
+import { NotFound } from '../ui/NotFound'
+import { LabFrame } from '../ui/player/LabFrame'
 
 /**
- * The tool that stands for each lab on the board, keyed on the real simId
- * from `src/interactives/registry.ts` rather than a guessed one: the power
- * supply simulation registers as `psu`, not `power-supply`.
+ * The Labs gallery (screens/labs-gallery.md): every simulation, open for extra practice.
+ * Titles, blurbs, kinds and order are the registry's. Nothing here reads progress, so a
+ * card has no done state and no score, and a run from here records under 'labs'.
  */
-const LAB_TOOLS: Record<string, Icon> = {
-  troubleshoot: Wrench,
-  multimeter: Gauge,
-  psu: Lightning,
-  sequence: ListNumbers,
-  match: ArrowsLeftRight,
-  hotspot: Crosshair,
-  workbench: Cube,
-  pcb: Circuitry,
-}
-
-function toolFor(simId: string): Icon {
-  return LAB_TOOLS[simId] ?? Toolbox
-}
-
-function LabRack({ labs }: { labs: typeof LABS }) {
-  return (
-    <ul className="rack rack--labs" style={{ marginTop: 'calc(var(--pitch) * 0.6)', marginBottom: 'calc(var(--pitch) * 1.2)' }}>
-      {labs.map(lab => {
-        const Tool = toolFor(lab.simId)
-        return (
-          <li key={lab.id} style={{ ['--span' as string]: 4 }}>
-            <Link to={`/labs/${lab.id}`}>
-              <Tool weight="regular" aria-hidden />
-              <span>
-                <span className="t">{lab.title}</span>
-                <span className="w">{lab.blurb}</span>
-              </span>
-            </Link>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 export function LabsGallery() {
-  // Order within a group follows LABS order; only the grouping is new.
-  const findFault = LABS.filter(lab => lab.simId === 'troubleshoot')
-  const practice = LABS.filter(lab => lab.simId !== 'troubleshoot')
+  const [filter, setFilter] = useState<LabKind | 'all'>('all')
+  const groups = groupLabs(LABS)
+  const shown = filter === 'all' ? groups : groups.filter(g => g.kind === filter)
 
   return (
-    <div style={{ maxWidth: '70ch' }}>
-      <Tape as="h1">Labs</Tape>
-      <p style={{ fontSize: '1.0625rem', lineHeight: 1.6, color: 'var(--ink)', margin: '10px 0 0' }}>
-        Every exercise in the app, on its own, with no lesson around it. Practise as often as
-        you like. These runs are recorded as practice and are kept apart from your pre-test and
-        post-test, which are the only things your learning gain is worked out from.
-      </p>
+    <div className="page split">
+      <div className="split-aside">
+        <div>
+          <h1 className="display">Labs</h1>
+          <p className="sub">
+            Every simulation in the course, open for extra practice. Practice here does not count towards your module progress.
+          </p>
+        </div>
+        <div className="chips" role="group" aria-label="Filter labs">
+          <Chip pressed={filter === 'all'} onClick={() => setFilter('all')}>All</Chip>
+          {groups.map(g => (
+            <Chip key={g.kind} pressed={filter === g.kind} onClick={() => setFilter(g.kind)}>{g.heading}</Chip>
+          ))}
+        </div>
+      </div>
 
-      <Tape as="h2" size="section">Find the fault</Tape>
-      <LabRack labs={findFault} />
-
-      <Tape as="h2" size="section">Practice</Tape>
-      <LabRack labs={practice} />
+      <div className="split-main">
+        {shown.map(g => (
+          <section key={g.kind} className="index-block" aria-labelledby={`labs-${g.kind}-h`}>
+            <div className="index-head">
+              <h2 id={`labs-${g.kind}-h`}>{g.heading}</h2>
+              <span className="count num">{g.labs.length}</span>
+            </div>
+            <ul className="index">
+              {g.labs.map(lab => (
+                <li key={lab.id}>
+                  <Link className="index-row" to={`/labs/${lab.id}`}>
+                    <span>
+                      <span className="index-title">{lab.title}</span>
+                      <span className="blurb">{lab.blurb}</span>
+                      <span className="meta">{moduleLine(moduleNumbersFor(lab, MODULES))}</span>
+                    </span>
+                    <CaretRight className="chev" size={20} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   )
 }
@@ -77,30 +71,23 @@ export function LabFullScreen() {
   const Sim = lab ? getSim(lab.simId) : undefined
 
   if (!lab || !Sim) {
-    return (
-      <div style={{ maxWidth: '60ch' }}>
-        <p style={{ fontSize: 15, color: 'var(--ink-3)', margin: '0 0 12px' }}>
-          There is no lab by that name.
-        </p>
-        <Link to="/labs" className="back"><ArrowLeft weight="bold" aria-hidden />Back to Labs</Link>
-      </div>
-    )
+    return <NotFound message="There is no lab by that name." back={{ to: '/labs', label: 'Labs' }} />
   }
 
   return (
-    <div style={{ maxWidth: lab.simId === 'troubleshoot' || lab.simId === 'workbench' || lab.simId === 'multimeter' || lab.simId === 'pcb' ? 'none' : '62ch' }}>
-      <Link to="/labs" className="back"><ArrowLeft weight="bold" aria-hidden />Back to Labs</Link>
-      <div style={{ margin: '10px 0 20px' }}>
-        <Tape as="h1">{lab.title}</Tape>
-      </div>
+    <div className="page lab-page">
+      <Link to="/labs" className="back"><ArrowLeft weight="bold" aria-hidden="true" />Labs</Link>
+      <h1 className="lab-page-title">{lab.title}</h1>
       {/*
         `moduleId` is 'labs' rather than a real module. A practice run is not
         work on any module, and the export's engagement columns count runs
-        without attributing them to one. The sim is keyed on the lab id so
-        moving between two labs that share a shell remounts it rather than
-        leaving the first exercise's answers on screen.
+        without attributing them to one. The frame and the sim are keyed on the
+        lab id so moving between two labs that share a shell remounts it rather
+        than leaving the first exercise's answers on screen.
       */}
-      <Sim key={lab.id} moduleId="labs" config={lab.config} />
+      <LabFrame key={lab.id} name={labName(lab.simId)}>
+        <Sim moduleId="labs" config={lab.config} />
+      </LabFrame>
     </div>
   )
 }

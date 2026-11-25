@@ -10,7 +10,7 @@ function part(id: string, extra: Partial<Part> = {}): Part {
 }
 
 const box: Appliance = {
-  id: 'box', name: 'Box', moduleId: 'm1', teacherReviewed: false,
+  id: 'box', name: 'Box', moduleId: 'm1',
   camera: { position: [10, 10, 10], target: [0, 0, 0] },
   parts: [part('base', { base: true, explode: [0, 0, 0] }), part('lid'), part('screw'), part('board'), part('cap', { danger: 'd' })],
   takeApart: [

@@ -297,13 +297,6 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
         ))}
       </div>
 
-      {!appliance.teacherReviewed && (
-        <div role="status" className="callout callout--caution">
-          <strong><Warning weight="bold" aria-hidden />Not yet reviewed</strong>
-          The part descriptions and test readings for this appliance have not yet been reviewed by your teacher. Confirm any procedure with them before performing it on real equipment.
-        </div>
-      )}
-
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
         <div className="wb-chips" role="group" aria-label="Mode">
           {MODES.map(m => (
