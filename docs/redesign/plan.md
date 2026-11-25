@@ -452,7 +452,7 @@ For every safety read:
 | [x] 6.2 write, [x] 6.2s read | M2 | 4 | psu | Tasks 1 and 2 land here; the PCB lab's toner sheet note in m2 must survive. Rename lo2's "Heat the joint, not the solder": it gives away the m2-c2 key on both forms (3.5) |
 | [x] 6.3, [x] 6.3s | M3 | 2 | troubleshoot | Motor appliances: stored energy and moving parts |
 | [x] 6.4, [x] 6.4s | M4 | 5 | troubleshoot x2, match or hotspot | The live measurement this module teaches; `CLAUDE.md` names the m4 safety defect. Judge lo1's "How a heating appliance protects itself" against the bank (3.5) |
-| [ ] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
+| [x] 6.5, [ ] 6.5s | M5 | 2 | troubleshoot, activity | m5's powered reading and its quiz key (`CLAUDE.md`) |
 | [ ] 6.6, [ ] 6.6s | M6 | 2 | activity | |
 | [ ] 6.7, [ ] 6.7s | M7 | 2 | troubleshoot | |
 | [ ] 6.8, [ ] 6.8s | M8 | 2 | troubleshoot, activity | The powered comparisons m8 is built on (`CLAUDE.md`) |
@@ -2722,3 +2722,90 @@ unreviewed banner that 2.1 removed). No code.
   "is a mains appliance" sentence failed `dash` in `tests/course-content.test.ts`; restored from a byte copy, `cmp`
   clean. No browser check (none for a safety read). `npm test` 1372 of 1372, `npx tsc -b` clean,
   `tests/content-freeze.test.ts` untouched and passing.
+- 2026-11-25, task 6.5 write (Opus 5.5): Module 5 is in the new shape, commit `8e48189`. Outline: lo1 "Installing a
+  CCTV system" (r1 "Planning before you drill", r2 "Mounting and connecting the cameras", lab1 "Ordering lab: the path
+  of a picture", `sequence` `cctv-signal`, 5 min); lo2 "Servicing a CCTV system" (r1 "Finding which part of the chain
+  is broken", r2 "Testing a camera path, step by step", lab1 "Fault-finding lab: find the fault in a camera channel",
+  `troubleshoot` `cctv`, 10 min). Prose words 438, 379, 197, 443; minutes 6, 5, 3, 6. Old ids `l1` are gone from m5; no
+  test resolved an m5 item key, so no test file changed. lo2 r1 is short (197) because the procedure, its safety
+  block and the example must sit together in r2, and r2 is already at 443.
+- 6.5, **the powered reading (the row's "watch for").** `b-m5-c2-b` keys "made with the system powered", and Task 5
+  steps 3 and 7 need it, so it is taught and permitted, never banned. Both safety blocks keep the old sentence that
+  says why ("A meter reading at the camera end is the exception..." in lo1 r2; "Measuring the supply where it arrives is
+  done with the system running..." in lo2 r2) and add the positive list: allowed only where the camera and its supply
+  are both labelled low voltage and the camera takes its power from that supply alone; meter on DC volts before the
+  probes go on; while it runs only the insulated probes touch the screw terminals of the camera's power connector,
+  free hand off the metalwork (Task 5's own words), nothing at the camera cut, disconnected or re-terminated; in lo1
+  r2 aiming a running camera by its body and its bracket's adjusting screws only. lo2 r2 also says the reading is
+  taken with the camera connected and running, because a run that loses voltage can read full with no current
+  drawn (this is why `b-m5-c2-b`'s last option is wrong). **No teacher condition** on the camera end reading: it is
+  low voltage, and Task 5 sets none. **For 6.5s to judge.**
+- 6.5, **for the 6.5s safety read, every old safety sentence and power transition.** Old lo1 safety, all four
+  sentences, word for word in lo1 r2's safety block (the third now continues ", and keep its plug where you can see
+  it"). Old lo1 steps: 1 and 2 word for word as steps 1 and 2; 3 is step 3 plus "a supply large enough for every
+  camera at night"; 4 is step 4 with "With the supply not yet plugged in, and someone at the foot of the ladder"; 5 is
+  step 5 with "Still unplugged"; 6 "Power up, aim..., and record" is steps 6 and 7. Old lo2 safety, all three
+  sentences, word for word at the start of lo2 r2's safety block. Old lo2 texts and note word for word in lo2 r1.
+  **Added:** someone stays at the foot of the ladder (positive, as 6.4s made m4 lo5), a camera on a bracket supported
+  before anything holding it is loosened (Task 5), the plug kept in sight or someone beside it (Task 5), plug in only
+  when the supply's case, cord and plug are whole (m1/m3), a stop condition on the running system (sparks, smoke, a
+  hot smell: have it unplugged at once; in lo1 r2's block and step 6, and in lo2 r2 step 2), a wired-in supply
+  isolated by the teacher, and **the supply and the recorder are mains equipment and are never opened in this
+  module** (Task 5: "Nothing on this sheet asks you to probe inside the power supply..."); at the recorder only its
+  controls and the cable connectors on its back panel. Task 5's "until you have proved otherwise" is not used; the
+  supply is simply never opened (m4 lo5 r1 carries the 310 V rule for one that is). **Power trace, lo1 r2:** 1 to 3
+  planning, nothing connected; 4 not yet plugged in; 5 still unplugged; 6 plugged in only with every joint made; 7 and
+  8 running (aim, the farthest camera's voltage, the dark check); 9 a failing camera pulls the plug, keeps it in sight
+  and goes to lo2 before any connector is touched. **lo2 r2:** 1 and 2 running; 3 isolates; 4 and 5 isolated; 6 and 7
+  each isolated, restore to look at the monitor, isolate again; 8 isolated; 9 restores only with every joint made, and
+  a failure goes back to step 2, which is a running step, with the system running. The example traces the same way.
+  The order keeps `m5-lo2-q3` (steps 1 to 6) and `m5-lo1-q3` (steps 1 to 7) exactly, and the lab's test point order
+  (supply, connector, cable, camera, recorder input) is steps 2, 4, 5, 6, 7.
+- 6.5, **hand checks.** Rule 8: every name, title, `learn` line and both briefs read by meaning against the six m5
+  formative items and the four bank items. I rewrote two learn lines before committing: "Work out whether a camera
+  will show a face clearly enough" (leaned on `m5-lo1-q1`'s key) and "Explain why a fault that comes and goes needs a
+  joint opened" (leaned on `m5-lo2-q2`'s "true"). The lab brief says only how each lab scores. **For 6.5s to judge,
+  all the competency rather than the case by my reading:** lo1 r1 teaches that infrared lamps roughly double a camera's
+  current at night and to size a supply for the night load (what `m5-lo1-q2` keys, in other words, and needed for rule
+  11); lo1 r1 and lo2 r2 teach that a long power pair loses voltage and that the reading is taken under load (the idea
+  `b-m5-c1-b` keys, without its case of a camera that works on a short lead at the recorder); lo1 r1 teaches the bright
+  background as m4 lo5 did (`b-m5-c1-a`); lo2 r1 keeps the old "All cameras dark tells you the opposite" and its
+  summary says "to the parts they share" (`b-m5-c2-a`'s idea). Rule 9: the bank has no numbers; no stem or keyed
+  option appears (guard). Rule 10 and the labs: lo1's example is pixels per metre at a gate (1920 pixels over 10 m is
+  192 per metre against the 250 per metre identification figure of IEC 62676-4; 7 m gives 274), which no item uses; I
+  chose it over a night-load supply sum because that would have been `m5-lo1-q2`'s case. lo2's example is camera 2 of
+  six in a car park, 11.8 V at the camera, a clean connector, OL on the centre conductor, a cable crushed by a gate:
+  not `m5-lo2-q1` (one of four), not `q2` (rain), not the lab's case (camera 3, a corroded connector, 12.1 V healthy).
+  Rule 11: all six m5 items answered from the new text in the browser (3 of 3 on each practice quiz); no rationale
+  contradicted.
+- 6.5, **decisions.** (1) No diagram: nothing spatial that the table and steps do not say. (2) The sequence lab is
+  titled "Ordering lab" (no earlier module had one to copy); its brief says one part does not belong, which the frozen
+  instruction already says. lo1 r1 says the picture goes camera, cable, recorder, monitor and that no picture passes
+  through the supply, as m4 lo5 r1 does; that is the lab's answer taught in the reading before the lab, which is what
+  a reading is for. (3) Network cameras powered down their network cable are not given their own isolation rule: the
+  text says isolating means pulling the supply's plug, and a PoE camera's supply is the recorder or switch. **For
+  6.5s**, add one if it judges the gap real. (4) lo2 r2's step 5 tests the cable by shorting the far end and reading
+  OL with the short off, and the power pair the same way when the camera end read low; the lab only shorts the far end.
+- 6.5, **found, not mine to fix:** none in the cctv scenario: its five readings agree with the lesson (DC volts at the
+  camera end, the connector opened, continuity with the far end shorted, substitution, a working input). The
+  scenario's first safety line says "Switch off the camera power supply"; the lesson says pull its plug, which is
+  stronger, not a contradiction. Task 5 step 4 swaps a lead at the recorder before the connector is opened, while
+  `m5-lo2-q3` (frozen) and the lesson open the connector first; both isolate for the swap, so it is an order
+  difference only, and no rubric line grades the order.
+- 6.5, mutation checks (from a byte copy, restored, `cmp` clean): an em dash in a lo1 r1 learn line, "Rule out the
+  recorder and the monitor" (`m5-lo2-q1`'s key) as a lo2 r1 learn line, `b-m5-c2-b`'s keyed option pasted into a lo2
+  r1 summary line, and the lo2 lab's scenario changed to `fan`, together: "m5 passes every rule" and the freeze's labs
+  test failed (2 tests); then the surface and the bank mutations each alone (each reported only `answer-surface` and
+  only `bank-case`). Red first: none possible (no new test is listed).
+- 6.5, browser check (epas-dev, light; JS reads of the live DOM). **390 x 844:** cleared storage, declined consent; the
+  module page lists 10 items, two competency lines, every lesson row "Opens after the pre-test", the Task 5 card; sat
+  the 2-question pre-test through the page ("Pre-test recorded"); all four readings: one `h1`, the authored `h2`s, a
+  safety note in lo1 r2 and lo2 r2 (none written in r1s), steps 9 and 9, an example in lo1 r1 and lo2 r2, tables 520
+  inside a 350 wrapper, `scrollWidth` 390 and nothing past the right edge outside a scroller. Labs from their items:
+  the ordering lab, placed camera, cable, recorder, monitor: "You placed 4 of 4 correctly", one `sequence` record for
+  m5 (`cctv-signal`, score 1); the troubleshooter, three safety lines ticked, supply (12.1 V) then connector, named the
+  corroded connector: "Correct, after 2 tests", one `troubleshoot` record (`cctv`, score 1). Both practice quizzes
+  answered from the readings (their order items are tap to place): 3 of 3 each. **1280 x 800:** article 656 on every
+  reading, tables 576 with no inner scroll, the lab items 925 with their frames 845, the outline's four sections,
+  `scrollWidth` 1265 as on m2 to m4. Console: only the dev server's WebSocket noise, no warnings.
+- 6.5 checks: `npm test` 1372 of 1372, `npx tsc -b` clean, `tests/content-freeze.test.ts` untouched and passing.
