@@ -14,6 +14,8 @@ import { MANIFEST } from './src/pwa/manifest'
  * - `file` is one self-contained HTML file for school computers with no
  *   internet. `scripts/make-single-file.mjs` inlines the output into it.
  * - `apk` is the web bundle Capacitor wraps into the Android app.
+ * - `pcb` is the `file` build of the PCB layout lab alone (`pcb.html`), for a
+ *   teacher teaching routing and etching without the rest of the course.
  *
  * A mode rather than an environment variable, because `--mode` is a Vite
  * flag and works the same from cmd, PowerShell and Git Bash, and npm runs
@@ -28,7 +30,8 @@ import { MANIFEST } from './src/pwa/manifest'
  * never registers, so `UpdatePrompt` renders nothing in either build.
  */
 export default defineConfig(({ mode }) => {
-  const offline = mode === 'file' || mode === 'apk'
+  const offline = mode === 'file' || mode === 'apk' || mode === 'pcb'
+  const single = mode === 'file' || mode === 'pcb'
 
   return {
     base: './',
@@ -76,16 +79,19 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
-    build: mode === 'file'
+    build: single
       ? {
-          outDir: 'dist-file',
+          outDir: mode === 'pcb' ? 'dist-pcb' : 'dist-file',
           // Every font and image becomes a data URI inside the CSS or JS, so
           // the single file carries its own typeface. A file opened from a
           // USB stick has no folder of assets beside it to fetch from.
           assetsInlineLimit: 100 * 1024 * 1024,
           cssCodeSplit: false,
           // One JS file, so the inliner has exactly one script to embed.
-          rollupOptions: { output: { inlineDynamicImports: true } },
+          rollupOptions: {
+            ...(mode === 'pcb' ? { input: 'pcb.html' } : {}),
+            output: { inlineDynamicImports: true },
+          },
           // The icons in public/ only matter to an installed PWA.
           copyPublicDir: false,
         }

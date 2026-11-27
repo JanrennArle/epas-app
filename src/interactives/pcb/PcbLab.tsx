@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
-  ArrowCounterClockwise, ArrowsIn, ArrowClockwise, MagnifyingGlassMinus, MagnifyingGlassPlus, Trash, X,
+  ArrowCounterClockwise, ArrowsIn, ArrowClockwise, MagicWand, MagnifyingGlassMinus, MagnifyingGlassPlus, Trash, X,
 } from '@phosphor-icons/react'
 import { CIRCUITS, CIRCUIT_ORDER } from '../../content/pcb/circuits'
 import { applyEdit, connectionsToMake, emptyBoard, ratLines } from '../../lib/pcb'
 import type { Board, CircuitId, Placement, Pt } from '../../lib/pcb'
 import { checkBoard, nextAttempt, pcbEvidence } from '../../lib/pcbCheck'
+import { autoRouted, withAutoRoute } from '../../lib/pcbAuto'
 import { boardPdf } from '../../lib/pcbPdf'
 import type { CheckResult } from '../../lib/pcbCheck'
 import { initialShared, sharedStep } from '../../lib/pcbGesture'
@@ -149,7 +150,12 @@ function savedAs(b: Board): boolean {
   return !!back && canon(back) === canon(b)
 }
 
-export function PcbLab({ onEvent }: InteractiveProps) {
+/**
+ * `autoRoutes` is passed only by src/pcb-main.tsx, the PCB-only teaching file.
+ * The registry passes InteractiveProps alone, so in the app the lab has no
+ * auto route and no layout reaches its bundle.
+ */
+export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?: Partial<Record<CircuitId, Board>> }) {
   const [initial] = useState(() => fresh('starter'))
   const st = useRef<LabState>(initial)
   const [, render] = useReducer((n: number) => n + 1, 0)
@@ -460,12 +466,16 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     const s = st.current
     const b = s.board
     const result = checkBoard(b)
-    // Every record so far, unfiltered, so a retake or a Start over never restarts the count.
-    const attempt = nextAttempt(loadState().sims, b.circuit)
-    const evidence = pcbEvidence(b.circuit, result, attempt)
-    const score = result.passed ? 1 : 0
-    recordSim({ simId: 'pcb', moduleId: 'labs', score, at: new Date().toISOString(), evidence })
-    onEvent?.({ type: 'complete', score, evidence })
+    // A board that still holds auto-routed copper is not the student's work:
+    // it is checked, so it can be printed, and never recorded or reported.
+    if (!autoRouted(b, autoRoutes?.[b.circuit])) {
+      // Every record so far, unfiltered, so a retake or a Start over never restarts the count.
+      const attempt = nextAttempt(loadState().sims, b.circuit)
+      const evidence = pcbEvidence(b.circuit, result, attempt)
+      const score = result.passed ? 1 : 0
+      recordSim({ simId: 'pcb', moduleId: 'labs', score, at: new Date().toISOString(), evidence })
+      onEvent?.({ type: 'complete', score, evidence })
+    }
     const board = result.passed ? { ...b, passed: true } : b
     set({ board, checked: { result, board }, focusErr: null, route: null, drag: null, note: null })
     if (board !== b) {
@@ -511,6 +521,18 @@ export function PcbLab({ onEvent }: InteractiveProps) {
     set({ focusErr: i, moved: true, view: clampView({ s: sc, tx: s.size.w / 2 - at.x * sc, ty: s.size.h / 2 - at.y * sc }) })
   }
 
+  /** Places every part and lays the copper from the teaching file's layout. Undo puts the student's board back. */
+  function autoRoute() {
+    const s = st.current
+    const auto = autoRoutes?.[s.id]
+    if (!auto) return
+    gesture.current = initialShared()
+    commit(withAutoRoute(auto), {
+      checked: null, focusErr: null, route: null, drag: null, armed: null, selPart: null, selTrace: null,
+      note: 'Auto route placed every part and laid the copper. Undo puts your own board back. A check of an auto-routed board is not recorded.',
+    })
+  }
+
   function startOver() {
     const s = st.current
     clearBoard(s.id)
@@ -552,6 +574,8 @@ export function PcbLab({ onEvent }: InteractiveProps) {
   const problems = errors.filter(e => !e.warning).length
   const warnings = errors.length - problems
   const selTraceExists = !!s.selTrace && board.traces.some(t => t.id === s.selTrace)
+  const auto = autoRoutes?.[s.id]
+  const isAuto = autoRouted(board, auto)
 
   return (
     <section aria-label="PCB layout" className="pcb">
@@ -635,9 +659,16 @@ export function PcbLab({ onEvent }: InteractiveProps) {
                     </>
                   )}
                   {s.mode === 'route' && (
-                    <button type="button" className="wb-chip pcb-icon" onClick={deleteTrace} disabled={!selTraceExists}>
-                      <Trash weight="bold" aria-hidden />Delete
-                    </button>
+                    <>
+                      <button type="button" className="wb-chip pcb-icon" onClick={deleteTrace} disabled={!selTraceExists}>
+                        <Trash weight="bold" aria-hidden />Delete
+                      </button>
+                      {auto && (
+                        <button type="button" className="wb-chip pcb-icon" onClick={autoRoute}>
+                          <MagicWand weight="bold" aria-hidden />Auto route
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
                 <div>
@@ -694,7 +725,11 @@ export function PcbLab({ onEvent }: InteractiveProps) {
                   // A saved board that passed, passed again on loading: nothing was recorded for it.
                   <p style={{ margin: 0, color: 'var(--pass)', fontWeight: 700 }}>This board passed its check. It can be printed.</p>
                 ) : (
-                  <p style={{ margin: 0, color: 'var(--ink-2)' }}>Press Check when you think the board is ready. Every check is recorded.</p>
+                  <p style={{ margin: 0, color: 'var(--ink-2)' }}>
+                    {isAuto
+                      ? 'This board was auto routed. Press Check before printing it. Its check is not recorded.'
+                      : 'Press Check when you think the board is ready. Every check is recorded.'}
+                  </p>
                 )
               ) : (
                 <>
@@ -705,6 +740,7 @@ export function PcbLab({ onEvent }: InteractiveProps) {
                   )}
                   {warnings > 0 && <p style={{ margin: 0, color: 'var(--ink-2)' }}>{warnings === 1 ? '1 warning.' : `${warnings} warnings.`} A warning does not stop the board passing.</p>}
                   {stale && <p style={{ margin: 0, color: 'var(--ink-2)' }}>You have changed the board since this check.</p>}
+                  {isAuto && <p style={{ margin: 0, color: 'var(--ink-2)' }}>This board was auto routed, so its check is not recorded.</p>}
                   {errors.length > 0 && (
                     <ol className="pcb-errors">
                       {errors.map((e, i) => {

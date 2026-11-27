@@ -68,6 +68,15 @@ export const FOOTPRINTS: Record<string, Footprint> = {
     outline: axialOutline,
   },
 
+  // A 1 W resistor: a longer, fatter body than a quarter watt one, so its
+  // pads sit 15.24 mm apart. Pads are named 1 and 2.
+  'axial-600': {
+    id: 'axial-600',
+    pads: row(['1', '2'], 15.24, 'round', 2.2, 2.2, 1.0),
+    courtyard: { x: -1.5, y: -2.6, w: 18.24, h: 5.2 },
+    outline: [rect(2.62, -2.2, 10, 4.4), [pt(0, 0), pt(2.62, 0)], [pt(12.62, 0), pt(15.24, 0)]],
+  },
+
   // The 1N4007 on the same 10.16 mm pitch. A diode has a direction, so its
   // pads are A and K and the cathode end carries a band.
   'diode-400': {

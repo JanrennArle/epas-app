@@ -12,6 +12,7 @@ dist/
 # offline builds for students with no internet
 dist-file/
 dist-apk/
+dist-pcb/
 release/
 
 # Android signing: the key lives outside the repo, and must never be committed

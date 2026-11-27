@@ -18,11 +18,13 @@ import type { CheckKind, CheckResult } from '../src/lib/pcbCheck'
 import type { SimRecord } from '../src/lib/store'
 import { starterBoard } from './fixtures/pcb/starter'
 import { psuBoard } from './fixtures/pcb/psu'
+import { psu12Board } from './fixtures/pcb/psu12'
 import { flasherBoard } from './fixtures/pcb/flasher'
 
 const FIXTURES: Record<CircuitId, Board> = {
   starter: starterBoard,
   psu: psuBoard,
+  psu12: psu12Board,
   flasher: flasherBoard,
 }
 

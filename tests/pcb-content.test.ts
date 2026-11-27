@@ -26,8 +26,8 @@ function splitMember(m: string): [string, string] {
 }
 
 describe('circuit registry', () => {
-  it('lists the three circuits in order, each under its own id', () => {
-    expect(CIRCUIT_ORDER).toEqual(['starter', 'psu', 'flasher'])
+  it('lists the four circuits in order, each under its own id', () => {
+    expect(CIRCUIT_ORDER).toEqual(['starter', 'psu', 'psu12', 'flasher'])
     for (const id of CIRCUIT_ORDER) expect(CIRCUITS[id].id).toBe(id)
   })
 
@@ -89,18 +89,20 @@ describe('netlists', () => {
     }
   })
 
-  it('power nets are real nets, and the psu names VRAW, V5 and GND', () => {
+  it('power nets are real nets, the psu names VRAW, V5 and GND, and the psu12 adds VIN and V12', () => {
     for (const c of circuits) {
       for (const n of c.powerNets) expect(Object.keys(c.nets)).toContain(n)
     }
     expect([...CIRCUITS.psu.powerNets].sort()).toEqual(['GND', 'V5', 'VRAW'])
+    expect([...CIRCUITS.psu12.powerNets].sort()).toEqual(['GND', 'V12', 'V5', 'VIN', 'VRAW'])
     expect(CIRCUITS.starter.powerNets).toEqual([])
     expect(CIRCUITS.flasher.powerNets).toEqual([])
   })
 
-  it('board sizes are 35x25, 60x40 and 50x35', () => {
+  it('board sizes are 35x25, 60x40, 85x55 and 50x35', () => {
     expect(CIRCUITS.starter.board).toEqual({ w: 35, h: 25 })
     expect(CIRCUITS.psu.board).toEqual({ w: 60, h: 40 })
+    expect(CIRCUITS.psu12.board).toEqual({ w: 85, h: 55 })
     expect(CIRCUITS.flasher.board).toEqual({ w: 50, h: 35 })
   })
 
@@ -126,6 +128,15 @@ describe('netlists', () => {
     expect(v(CIRCUITS.psu, 'C4')).toBe('100 µF 16 V')
     expect(v(CIRCUITS.psu, 'R1')).toBe('1 kΩ')
     expect(v(CIRCUITS.starter, 'R1')).toBe('470 Ω')
+    // The teacher's 12 V and 5 V supply drawing.
+    for (const d of ['D1', 'D2', 'D3', 'D4']) expect(v(CIRCUITS.psu12, d)).toBe('1N4001')
+    expect(v(CIRCUITS.psu12, 'C1')).toBe('1000 µF 25 V')
+    expect(v(CIRCUITS.psu12, 'R1')).toBe('10 Ω 1 W')
+    expect(v(CIRCUITS.psu12, 'IC1')).toBe('7812')
+    expect(v(CIRCUITS.psu12, 'IC2')).toBe('7805')
+    expect(v(CIRCUITS.psu12, 'C3')).toBe('0.1 µF 25 V')
+    expect(v(CIRCUITS.psu12, 'C2')).toBe('0.1 µF 25 V')
+    expect(v(CIRCUITS.psu12, 'R2')).toBe('1 kΩ ¼ W')
   })
 
   it('the psu parts sit on the footprints the plan names', () => {
@@ -139,6 +150,17 @@ describe('netlists', () => {
     expect(f('J1')).toBe('terminal-2')
     expect(f('J2')).toBe('terminal-2')
   })
+
+  it('the psu12 parts sit on footprints sized for them, the 1 W resistor on the long one', () => {
+    const f = (ref: string) => CIRCUITS.psu12.parts.find(p => p.ref === ref)?.footprint
+    for (const d of ['D1', 'D2', 'D3', 'D4']) expect(f(d)).toBe('diode-400')
+    expect(f('C1')).toBe('radial-5.0')
+    expect(f('R1')).toBe('axial-600')
+    expect(f('R2')).toBe('axial-400')
+    expect(f('IC1')).toBe('to220-igo')
+    expect(f('IC2')).toBe('to220-igo')
+    for (const j of ['J1', 'J2', 'J3']) expect(f(j)).toBe('terminal-2')
+  })
 })
 
 describe('footprints', () => {
@@ -146,6 +168,7 @@ describe('footprints', () => {
     // [footprint, pad ids, pitch, shape, w, h, drill]
     const rows: Array<[string, string[], number, 'round' | 'oval', number, number, number]> = [
       ['axial-400', ['1', '2'], 10.16, 'round', 2.2, 2.2, 1.0],
+      ['axial-600', ['1', '2'], 15.24, 'round', 2.2, 2.2, 1.0],
       ['diode-400', ['A', 'K'], 10.16, 'round', 2.2, 2.2, 1.0],
       ['radial-5.0', ['+', '-'], 5.0, 'round', 2.2, 2.2, 1.0],
       ['radial-2.54', ['+', '-'], 2.54, 'oval', 1.7, 2.4, 0.8],
@@ -450,7 +473,7 @@ describe('student-facing text', () => {
     }
   })
 
-  it('only the psu has an off-board note, and it names the mains parts', () => {
+  it('only the two supplies have an off-board note, and it names the mains parts', () => {
     expect(CIRCUITS.starter.offBoard).toBeUndefined()
     expect(CIRCUITS.flasher.offBoard).toBeUndefined()
     expect(CIRCUITS.psu.offBoard).toContain('mains lead')
@@ -458,6 +481,10 @@ describe('student-facing text', () => {
     expect(CIRCUITS.psu.offBoard).toContain('carry mains voltage')
     expect(CIRCUITS.psu.offBoard).toContain('never work on them while the supply is plugged in')
     expect(CIRCUITS.psu.offBoard).not.toMatch(/Task 1/)
+    // The 12 V and 5 V supply: its fuse, switch and transformer stay off the board too.
+    for (const words of ['fuse', 'switch', 'transformer', 'mains lead', 'carry mains voltage', 'never work on them while the supply is plugged in']) {
+      expect(CIRCUITS.psu12.offBoard).toContain(words)
+    }
   })
 })
 
@@ -470,7 +497,7 @@ describe('the netlists carry the electronics', () => {
     }
   }
 
-  it('pins the bridge, the 7805 and the flasher cross-coupling', () => {
+  it('pins the bridge, the 7805, the 7812 and the flasher cross-coupling', () => {
     // Bridge rectifier: each diode's anode and cathode go the right way round.
     const psu = CIRCUITS.psu
     expectOn(psu, 'AC1', ['D1.A', 'D3.K'])
@@ -481,6 +508,19 @@ describe('the netlists carry the electronics', () => {
     expectOn(psu, 'VRAW', ['U1.IN'])
     expectOn(psu, 'GND', ['U1.GND'])
     expectOn(psu, 'V5', ['U1.OUT'])
+
+    // The 12 V and 5 V supply, as the teacher's drawing wires it: the same
+    // bridge, R1 in series after C1, and both regulators fed from after R1.
+    const p12 = CIRCUITS.psu12
+    expectOn(p12, 'AC1', ['J1.1', 'D1.K', 'D4.A'])
+    expectOn(p12, 'AC2', ['J1.2', 'D2.K', 'D3.A'])
+    expectOn(p12, 'VRAW', ['D3.K', 'D4.K', 'C1.+', 'R1.1'])
+    expectOn(p12, 'GND', ['D1.A', 'D2.A', 'C1.-'])
+    expectOn(p12, 'VIN', ['R1.2', 'IC1.IN', 'IC2.IN'])
+    expectOn(p12, 'GND', ['IC1.GND', 'IC2.GND', 'C3.-', 'C2.-', 'LED1.K', 'J2.2', 'J3.2'])
+    expectOn(p12, 'V12', ['IC1.OUT', 'C3.+', 'R2.1', 'J2.1'])
+    expectOn(p12, 'V5', ['IC2.OUT', 'C2.+', 'J3.1'])
+    expectOn(p12, 'NLED', ['R2.2', 'LED1.A'])
 
     // Astable flasher: each capacitor couples one collector to the other
     // transistor's base, + on the collector side.

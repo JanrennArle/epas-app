@@ -206,6 +206,7 @@ function drawCopper(s: Sheet, b: Board, c: Circuit, code: string, map: (p: Pt) =
 
 const PART_TYPE: Record<string, string> = {
   'axial-400': 'Resistor',
+  'axial-600': 'Resistor, 1 W',
   'diode-400': 'Rectifier diode',
   'radial-5.0': 'Electrolytic capacitor',
   'radial-2.54': 'Electrolytic capacitor',
@@ -217,10 +218,14 @@ const PART_TYPE: Record<string, string> = {
   'wire-pads-2': 'Wire pads',
 }
 
-/** "yellow, violet, brown, gold" for a resistor's value, or "" for any other part. */
+/**
+ * "yellow, violet, brown, gold" for a resistor's value, or "" for any other
+ * part. A power rating after the value ("10 Ω 1 W", "1 kΩ ¼ W") is allowed and
+ * does not change the bands.
+ */
 function colourCode(footprint: string, value: string): string {
-  if (footprint !== 'axial-400') return ''
-  const m = /^(\d+(?:\.\d+)?)\s*(k|M)?Ω$/.exec(value.trim())
+  if (footprint !== 'axial-400' && footprint !== 'axial-600') return ''
+  const m = /^(\d+(?:\.\d+)?)\s*(k|M)?Ω(?:\s+(?:¼|½|\d+)\s*W)?$/.exec(value.trim())
   if (!m) throw new Error(`Cannot read a resistor value: ${value}`)
   const ohms = Number(m[1]) * (m[2] === 'k' ? 1e3 : m[2] === 'M' ? 1e6 : 1)
   return resistorBands(ohms, 0.05).join(', ')

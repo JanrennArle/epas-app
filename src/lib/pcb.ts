@@ -48,7 +48,7 @@ export interface Footprint {
   polarity?: { kind: PolarityKind; at: Pt }
 }
 
-export type CircuitId = 'starter' | 'psu' | 'flasher'
+export type CircuitId = 'starter' | 'psu' | 'psu12' | 'flasher'
 
 export interface PartDef {
   ref: string

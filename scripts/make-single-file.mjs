@@ -15,9 +15,13 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const DIST = join(ROOT, 'dist-file')
+// `node scripts/make-single-file.mjs pcb` folds the `--mode pcb` build (the
+// PCB layout lab alone) instead of the whole app. Same checks, other files.
+const PCB = process.argv[2] === 'pcb'
+const DIST = join(ROOT, PCB ? 'dist-pcb' : 'dist-file')
+const PAGE = PCB ? 'pcb.html' : 'index.html'
 const OUT_DIR = join(ROOT, 'release')
-const OUT = join(OUT_DIR, 'EPAS-Grade-12.html')
+const OUT = join(OUT_DIR, PCB ? 'EPAS-PCB-Layout-Lab.html' : 'EPAS-Grade-12.html')
 
 function fail(message) {
   console.error(`make-single-file: ${message}`)
@@ -26,9 +30,9 @@ function fail(message) {
 
 let html
 try {
-  html = readFileSync(join(DIST, 'index.html'), 'utf8')
+  html = readFileSync(join(DIST, PAGE), 'utf8')
 } catch {
-  fail('no dist-file/index.html. Run `npm run build:file`, which builds first.')
+  fail(`no ${PAGE} in ${DIST}. Run \`npm run ${PCB ? 'build:pcb' : 'build:file'}\`, which builds first.`)
 }
 
 const scripts = [...html.matchAll(/<script type="module" crossorigin src="\.\/(assets\/[^"]+\.js)"><\/script>/g)]
@@ -37,12 +41,12 @@ const styles = [...html.matchAll(/<link rel="stylesheet" crossorigin href="\.\/(
 // Exactly one of each, or the build produced chunks this script does not
 // know how to order, and inlining some of them would ship a broken app that
 // looks complete.
-if (scripts.length !== 1) fail(`expected exactly one module script in index.html, found ${scripts.length}`)
-if (styles.length !== 1) fail(`expected exactly one stylesheet in index.html, found ${styles.length}`)
+if (scripts.length !== 1) fail(`expected exactly one module script in ${PAGE}, found ${scripts.length}`)
+if (styles.length !== 1) fail(`expected exactly one stylesheet in ${PAGE}, found ${styles.length}`)
 
 const assets = readdirSync(join(DIST, 'assets'))
 if (assets.length !== 2) {
-  fail(`expected dist-file/assets to hold one .js and one .css, found: ${assets.join(', ')}`)
+  fail(`expected ${DIST}/assets to hold one .js and one .css, found: ${assets.join(', ')}`)
 }
 
 const js = readFileSync(join(DIST, scripts[0][1]), 'utf8')

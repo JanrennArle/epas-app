@@ -32,12 +32,13 @@ export function textWidth(s: string, size: number): number {
 
 /**
  * The part values are written for the screen ("470 Ω", "10 µF"). The PDF's
- * standard font has no Ω, so it says "ohm", and µ becomes "u". Anything else
+ * standard font has no Ω, so it says "ohm", µ becomes "u" and a ¼ W rating
+ * becomes "1/4 W". Anything else
  * outside printable ASCII is a content mistake, and printing a wrong value is
  * worse than not printing, so it throws.
  */
 export function ascii(s: string): string {
-  const out = s.replace(/Ω/g, 'ohm').replace(/[µμ]/g, 'u')
+  const out = s.replace(/Ω/g, 'ohm').replace(/[µμ]/g, 'u').replace(/¼/g, '1/4')
   if (/[^\x20-\x7e]/.test(out)) throw new Error(`Not printable in the PDF: ${JSON.stringify(s)}`)
   return out
 }

@@ -9,6 +9,7 @@ import { SCREEN_LABEL, schematicLayout, strokeHitsBox } from '../src/lib/schemat
 import { FONT_CHARS, GLYPH, textStrokes } from '../src/lib/strokeFont'
 import { starterBoard } from './fixtures/pcb/starter'
 import { psuBoard } from './fixtures/pcb/psu'
+import { psu12Board } from './fixtures/pcb/psu12'
 import { flasherBoard } from './fixtures/pcb/flasher'
 
 /**
@@ -25,6 +26,7 @@ const DATE = '2026-11-04'
 const FIXTURES: Record<CircuitId, Board> = {
   starter: { ...starterBoard, passed: true },
   psu: { ...psuBoard, passed: true },
+  psu12: { ...psu12Board, passed: true },
   flasher: { ...flasherBoard, passed: true },
 }
 
@@ -320,7 +322,7 @@ describe('the PDF', () => {
       }
     }
     // The page count per circuit, so a layout change that spills is seen.
-    expect(counts).toEqual({ starter: 1, psu: 2, flasher: 2 })
+    expect(counts).toEqual({ starter: 1, psu: 2, psu12: 2, flasher: 2 })
   })
 
   it('the 50 mm bar is exactly 141.73 points long, on every page with its caption', () => {
@@ -401,8 +403,11 @@ describe('the PDF', () => {
   })
 
   it('text uses "ohm" and contains no character above 127 and no dash', () => {
-    const texts3 = CIRCUIT_ORDER.map(id => allText(pages(pdfOf(id)).flatMap(p => p.ops)))
-    const [starter = '', psu = '', flasher = ''] = texts3
+    const text = (id: CircuitId): string => allText(pages(pdfOf(id)).flatMap(p => p.ops))
+    const starter = text('starter')
+    const psu = text('psu')
+    const psu12 = text('psu12')
+    const flasher = text('flasher')
     expect(starter).toContain('470 ohm')
     expect(starter).toContain('yellow, violet, brown, gold')
     expect(psu).toContain('1 kohm')
@@ -410,6 +415,11 @@ describe('the PDF', () => {
     expect(psu).toContain('1000 uF 25 V')
     expect(flasher).toContain('47 kohm')
     expect(flasher).toContain('yellow, violet, orange, gold')
+    // A power rating rides along after the value and leaves the bands alone.
+    expect(psu12).toContain('10 ohm 1 W')
+    expect(psu12).toContain('brown, black, black, gold')
+    expect(psu12).toContain('1 kohm 1/4 W')
+    expect(psu12).toContain('Resistor, 1 W')
     for (const id of CIRCUIT_ORDER) {
       const pdf = pdfOf(id)
       expect([...pdf].every(ch => ch.charCodeAt(0) <= 127)).toBe(true)
