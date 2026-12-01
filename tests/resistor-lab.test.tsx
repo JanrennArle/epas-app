@@ -277,11 +277,24 @@ describe('Resistor lab: practice only', () => {
 
   it('has no store, no event, no danger red and no dash in any file', () => {
     // \u escapes inside a RegExp source, written once, so the scan reads the characters and not a backspace
-    const banned = /lib\/store|recordSim|localStorage|sessionStorage|onEvent\(|--danger|\u2013|\u2014/
+    // onEvent as a bare word: the lab never names it, so a call, an optional call (onEvent?.() or a pass-through all fail
+    const banned = /lib\/store|recordSim|localStorage|sessionStorage|\bonEvent\b|--danger|\u2013|\u2014/
     for (const f of files) {
       const text = readFileSync(f, 'utf8')
       expect(banned.test(text), `${f} matches ${banned.exec(text)?.[0]}`).toBe(false)
     }
+  })
+
+  // Red is for safety hazards only, and a wrong answer here is not one. The
+  // lab's styles live in src/index.css under .rcc, so its rules are read too.
+  it('never uses the danger red in any .rcc rule', () => {
+    const css = readFileSync('src/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    // innermost blocks only, so a rule inside an @media block is read with its own selector
+    const rules = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+      .map((m) => ({ selector: (m[1] ?? '').trim(), body: m[2] ?? '' }))
+      .filter((r) => /\.rcc\b/.test(r.selector))
+    expect(rules.length).toBeGreaterThanOrEqual(40)
+    for (const r of rules) expect(r.body, r.selector).not.toMatch(/--danger/)
   })
 })
 
