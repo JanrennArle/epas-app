@@ -1218,9 +1218,10 @@ body.lab-fullscreen { overflow: hidden; }
 .rcc-sheet th[scope="row"] { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 .rcc-none { color: var(--ink-3); }
 .rcc-field { display: grid; gap: 4px; }
-.rcc-note { margin: 0; display: grid; gap: 8px; justify-items: start; }
-.rcc-note p { margin: 0; padding: 8px 12px; border-radius: var(--radius-card); background: var(--caution-bg); color: var(--caution); }
-.rcc-note.meta { padding: 0; background: none; color: var(--ink-3); }
+.rcc-live { display: grid; gap: 8px; }
+.rcc-live p { margin: 0; }
+.rcc-live .rcc-warn { padding: 8px 12px; border-radius: var(--radius-card); background: var(--caution-bg); color: var(--caution); }
+.rcc-use { justify-self: start; }
 .rcc-bandlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .rcc-bandlist li { display: flex; align-items: center; gap: 8px; }
 @media (forced-colors: active) { .rcc-chip, .rcc-drawing { forced-color-adjust: none; } }

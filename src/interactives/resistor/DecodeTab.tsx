@@ -54,9 +54,12 @@ export function DecodeTab({ count, sheet }: { count: BandCount; sheet: boolean }
           label={`Colour for band ${selected + 1}`}
         />
       </div>
-      {value !== null && info !== null && (
-        <div className="rcc-read" aria-live="polite">
-          <p className="rcc-value"><span className="rcc-symbol">{value.symbol}</span> <span className="rcc-words">{value.words}</span></p>
+      {/* one live container, always mounted: only the short value changes, never the full explanation */}
+      <div className="rcc-live" role="status" aria-live="polite">
+        {value !== null && <p className="rcc-value"><span className="rcc-symbol">{value.symbol}</span> <span className="rcc-words">{value.words}</span></p>}
+      </div>
+      {info !== null && (
+        <div className="rcc-read">
           <ol className="rcc-lines">
             {lines.map((l) => <li key={l}>{l}</li>)}
           </ol>

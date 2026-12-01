@@ -183,6 +183,39 @@ describe('Resistor lab: Encode tab', () => {
   })
 })
 
+describe('Resistor lab: live regions', () => {
+  const live = (name: string) => within(screen.getByRole('region', { name, hidden: true })).getByRole('status', { hidden: true })
+
+  it('Decode keeps one polite live container mounted across changes, holding only the short value', () => {
+    open()
+    const before = live('Decode')
+    expect(before).toHaveAttribute('aria-live', 'polite')
+    fireEvent.click(btn('Band 3, red'))
+    fireEvent.click(btn('orange'))
+    const after = live('Decode')
+    expect(after).toBe(before)
+    expect(before.isConnected).toBe(true)
+    expect(before).toHaveTextContent('39 kΩ')
+    expect(before.textContent).not.toMatch(/digits/)
+  })
+
+  it('Encode keeps one polite live container mounted from before any input, through errors and results', () => {
+    open()
+    fireEvent.click(btn('Encode'))
+    const before = live('Encode')
+    expect(before).toHaveAttribute('aria-live', 'polite')
+    expect(before).toHaveTextContent('Try a value like 8.2k, 8k2 or 8200')
+    const field = screen.getByLabelText('Value')
+    fireEvent.change(field, { target: { value: '4.75k' } })
+    expect(before).toHaveTextContent(/needs five bands/)
+    fireEvent.change(field, { target: { value: '4k7' } })
+    expect(live('Encode')).toBe(before)
+    expect(before.isConnected).toBe(true)
+    expect(before).toHaveTextContent('4.7 kΩ')
+    expect(before.textContent).not.toMatch(/digits/)
+  })
+})
+
 describe('Resistor drawing: tap strips', () => {
   const cases: Array<[number, boolean]> = [[4, false], [4, true], [5, false], [5, true]]
   it.each(cases)('%i bands, flipped %s: strips tile the body without overlap', (n, flipped) => {

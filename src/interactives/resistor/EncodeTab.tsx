@@ -27,6 +27,19 @@ function meaning(colour: BandColour, index: number, count: BandCount): string {
   return `tolerance plus or minus ${row?.tolerance ?? 0} percent`
 }
 
+const WARNINGS = {
+  'needs-five-bands': 'That value has three digits, so it needs five bands.',
+  'too-many-digits': 'That value has too many digits for a colour code. Three digits is the most.',
+  'out-of-range': 'That value is out of range. The multiplier band cannot reach it.',
+  'bad-tolerance': 'Choose a tolerance this band count can show.',
+} as const
+
+/** The short thing to announce when there is no resistor: the hint, or why the value cannot be written. */
+function noteFor(result: ReturnType<typeof encode> | null): { text: string; warn: boolean } | null {
+  if (result === null) return { text: HINT, warn: false }
+  return result.ok ? null : { text: WARNINGS[result.reason], warn: true }
+}
+
 /** Type a value, see its bands. Practice only: nothing here is marked or kept. */
 export function EncodeTab({ count, sheet, onCount }: { count: BandCount; sheet: boolean; onCount: (c: BandCount) => void }) {
   const [text, setText] = useState('')
@@ -42,6 +55,8 @@ export function EncodeTab({ count, sheet, onCount }: { count: BandCount; sheet: 
   const info = d === null ? null : standardInfo(d.value, d.tolerance)
   const shown = d === null ? null : formatValue(d.value)
   const near = (v: { digits: number; exp: number } | undefined) => (v === undefined ? 'none' : formatValue(v).symbol)
+
+  const note = noteFor(result)
 
   return (
     <div className="rcc-panel">
@@ -65,20 +80,6 @@ export function EncodeTab({ count, sheet, onCount }: { count: BandCount; sheet: 
             <Chip key={t} pressed={t === tolerance} onClick={() => setPicked({ count, t })}>{`±${t}%`}</Chip>
           ))}
         </div>
-        {bands === null && result === null && <p className="meta rcc-note">{HINT}</p>}
-        {result !== null && !result.ok && (
-          <div className="rcc-note" aria-live="polite">
-            {result.reason === 'needs-five-bands' && (
-              <>
-                <p>That value has three digits, so it needs five bands.</p>
-                <button type="button" className="chip" onClick={() => onCount(5)}>Use 5 bands</button>
-              </>
-            )}
-            {result.reason === 'too-many-digits' && <p>That value has too many digits for a colour code. Three digits is the most.</p>}
-            {result.reason === 'out-of-range' && <p>That value is out of range. The multiplier band cannot reach it.</p>}
-            {result.reason === 'bad-tolerance' && <p>Choose a tolerance this band count can show.</p>}
-          </div>
-        )}
         {bands !== null && (
           <>
             <ResistorDrawing bands={bands} label={`Resistor with ${count} bands drawn for ${shown?.symbol ?? 'the value'}.`} />
@@ -93,9 +94,16 @@ export function EncodeTab({ count, sheet, onCount }: { count: BandCount; sheet: 
           </>
         )}
       </div>
-      {bands !== null && shown !== null && info !== null && (
-        <div className="rcc-read" aria-live="polite">
-          <p className="rcc-value"><span className="rcc-symbol">{shown.symbol}</span> <span className="rcc-words">{shown.words}</span></p>
+      {/* one live container, always mounted: only its short text changes, never the full explanation */}
+      <div className="rcc-live" role="status" aria-live="polite">
+        {note !== null && <p className={note.warn ? 'rcc-warn' : 'meta'}>{note.text}</p>}
+        {shown !== null && <p className="rcc-value"><span className="rcc-symbol">{shown.symbol}</span> <span className="rcc-words">{shown.words}</span></p>}
+      </div>
+      {result !== null && !result.ok && result.reason === 'needs-five-bands' && (
+        <button type="button" className="chip rcc-use" onClick={() => onCount(5)}>Use 5 bands</button>
+      )}
+      {bands !== null && info !== null && (
+        <div className="rcc-read">
           <ol className="rcc-lines">
             {explain(bands).map((l) => <li key={l}>{l}</li>)}
           </ol>
