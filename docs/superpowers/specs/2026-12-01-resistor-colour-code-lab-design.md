@@ -146,6 +146,8 @@ Under the drawing:
 - the reading worked out with `explain`;
 - the standard value line: "A standard value" or "Not a standard value. Nearest: 6.2 kΩ and 6.8 kΩ."
 
+*As built: at 1 percent and tighter a value in E24 also counts as standard, because 1 percent parts are sold in E24 values; the series is otherwise chosen by tolerance as above.*
+
 Switching band count keeps the value where it can (3.9 kΩ becomes orange, white, black, brown, brown, with
 the tolerance set to the five-band default of ±1%) and otherwise resets to the starting resistor.
 
@@ -201,6 +203,8 @@ in value:
 For kind 3 the wrong drawings are the bands of those wrong values; for kind 4 the wrong ranges use the
 wrong tolerance (gold read as 10 percent, silver as 5) or the wrong value's range. The key's position is
 drawn uniformly from the seed.
+
+*As built: the first three mistakes in the order above made the key the centre of its own options (a blind "pick the option bracketed by x10 and /10" scored 0.88 to 0.98, "most in common" 0.92 to 1.00). The wrong options are now a square of two crossed mistakes: the key, the key with its multiplier one out, a second mistake, and that mistake with the same slip. The second mistake prefers standard values and, as a last resort (in practice the commonest path), uses the key's neighbouring series value. Two further tells were closed: wrong options that were not standard values while the key always was (guard 12), and five-band range questions where the key was always one of the two narrow 1 percent ranges (guard 11's width choosers; five-band ranges are now all at 1 percent).*
 
 ## The bank cases
 
