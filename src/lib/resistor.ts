@@ -709,3 +709,16 @@ export function optionText(o: QuizOption): string {
   if (o.kind === 'bands') return o.bands.join(', ')
   return `${formatValue(o.min).symbol} to ${formatValue(o.max).symbol}`
 }
+
+// ---- the speed round ----
+
+export const SPEED_ROUND_MS = 60_000
+
+/** What a finished speed round shows: right, tried, and the average time to one decimal (null when nothing was tried). */
+export function speedSummary(results: readonly { correct: boolean; ms: number }[]): { right: number; tried: number; avgSeconds: number | null } {
+  const tried = results.length
+  const right = results.filter((r) => r.correct).length
+  if (tried === 0) return { right, tried, avgSeconds: null }
+  const total = results.reduce((sum, r) => sum + r.ms, 0)
+  return { right, tried, avgSeconds: Math.round(total / tried / 100) / 10 }
+}

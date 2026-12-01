@@ -4,6 +4,7 @@ import { Chip } from '../../ui/kit'
 import type { InteractiveProps } from '../types'
 import { DecodeTab } from './DecodeTab'
 import { EncodeTab } from './EncodeTab'
+import { QuizTab } from './QuizTab'
 
 type Tab = 'decode' | 'encode' | 'quiz'
 
@@ -49,7 +50,7 @@ export function ResistorLab(_props: InteractiveProps) {
         <EncodeTab count={count} sheet={sheets.encode} onCount={setCount} />
       </section>
       <section hidden={tab !== 'quiz'} aria-label="Quiz">
-        <p className="meta">Practice questions will be here.</p>
+        <QuizTab sheet={sheets.quiz} count={count} />
       </section>
     </div>
   )

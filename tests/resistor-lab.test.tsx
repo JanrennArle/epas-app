@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { ResistorLab } from '../src/interactives/resistor/ResistorLab'
-import { COLOURS } from '../src/lib/resistor'
+import { COLOURS, explain, formatValue, makeQuestion, optionText } from '../src/lib/resistor'
+import type { QuestionKind } from '../src/lib/resistor'
 import { ResistorDrawing } from '../src/interactives/resistor/ResistorDrawing'
 
 const open = () => render(<ResistorLab moduleId="labs" />)
@@ -262,5 +263,171 @@ describe('Resistor lab: practice only', () => {
       const text = readFileSync(f, 'utf8')
       expect(banned.test(text), `${f} matches ${banned.exec(text)?.[0]}`).toBe(false)
     }
+  })
+})
+
+const PRACTICE: QuestionKind[] = ['read-choose', 'read-type', 'mark', 'range']
+
+/** A base whose first practice question, at the given count, is of this kind. */
+function baseFor(kind: QuestionKind, count: 4 | 5 = 4): number {
+  for (let b = 1000; b < 5000; b++) if (makeQuestion(b, count, PRACTICE).kind === kind) return b
+  throw new Error('no base found')
+}
+
+function openQuiz(base: number) {
+  vi.spyOn(Date, 'now').mockReturnValue(base)
+  open()
+  fireEvent.click(btn('Quiz'))
+}
+
+const quizRegion = () => screen.getByRole('region', { name: 'Quiz' })
+
+describe('Resistor lab: Quiz tab', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('opens with the cheat sheet hidden and a question with four options', () => {
+    const base = baseFor('read-choose')
+    openQuiz(base)
+    const quiz = quizRegion()
+    expect(within(quiz).queryByRole('table')).toBeNull()
+    const q = makeQuestion(base, 4, PRACTICE)
+    expect(q.kind).toBe('read-choose')
+    expect(q.options).toHaveLength(4)
+    for (const o of q.options ?? []) expect(within(quiz).getByRole('button', { name: optionText(o) })).toBeInTheDocument()
+    expect(within(quiz).getByText('0 of 0 right this time')).toBeInTheDocument()
+  })
+
+  it('draws a read-type question with a value field', () => {
+    openQuiz(baseFor('read-type'))
+    expect(screen.getByLabelText('Your reading')).toBeInTheDocument()
+  })
+
+  it('a drawn resistor lists its bands left to right as drawn and never names the tolerance end', () => {
+    const base = baseFor('read-choose')
+    openQuiz(base)
+    const q = makeQuestion(base, 4, PRACTICE)
+    const bands = q.resistor?.bands ?? []
+    const drawn = q.resistor?.flipped === true ? [...bands].reverse() : bands
+    const img = within(quizRegion()).getByRole('img')
+    expect(img.getAttribute('aria-label')).toBe(`Resistor with ${drawn.length} bands: ${drawn.join(', ')}`)
+    expect(img.getAttribute('aria-label')).not.toMatch(/toleran/i)
+  })
+
+  it('a right answer says Right. with the explain lines; the live region stays short and mounted', () => {
+    const base = baseFor('read-choose')
+    openQuiz(base)
+    const q = makeQuestion(base, 4, PRACTICE)
+    const quiz = quizRegion()
+    const live = quiz.querySelector('[role="status"]') as HTMLElement
+    expect(live.isConnected).toBe(true)
+    const keyed = (q.options ?? [])[q.answer ?? 0]
+    if (keyed === undefined) throw new Error('no key')
+    fireEvent.click(within(quiz).getByRole('button', { name: optionText(keyed) }))
+    expect(live).toHaveTextContent('Right.')
+    expect(live).toHaveTextContent(formatValue(q.key.value).symbol)
+    expect(live.textContent).not.toMatch(/digits/)
+    const lines = explain(q.keyBands)
+    for (const line of lines) expect(within(quiz).getByText(line)).toBeInTheDocument()
+    expect(live.contains(within(quiz).getByText(lines[0] ?? ''))).toBe(false)
+    expect(within(quiz).getByText('1 of 1 right this time')).toBeInTheDocument()
+    expect(within(quiz).getByText('Streak: 1')).toBeInTheDocument()
+    expect(quiz.querySelector('[role="status"]')).toBe(live)
+  })
+
+  it('a wrong answer says Not quite. and never uses the danger colour', () => {
+    const base = baseFor('read-choose')
+    openQuiz(base)
+    const q = makeQuestion(base, 4, PRACTICE)
+    const quiz = quizRegion()
+    const wrong = (q.options ?? []).find((_, i) => i !== q.answer)
+    if (wrong === undefined) throw new Error('no wrong option')
+    fireEvent.click(within(quiz).getByRole('button', { name: optionText(wrong) }))
+    expect(quiz).toHaveTextContent('Not quite.')
+    expect(quiz.innerHTML).not.toMatch(/danger/)
+    expect(within(quiz).getByText('Streak: 0')).toBeInTheDocument()
+    expect(within(quiz).getByRole('button', { name: 'Next resistor' })).toBeInTheDocument()
+  })
+
+  it('marks a typed reading on value alone', () => {
+    const base = baseFor('read-type')
+    openQuiz(base)
+    const q = makeQuestion(base, 4, PRACTICE)
+    const text = formatValue(q.key.value).symbol.replace(' kΩ', 'k').replace(' MΩ', 'M').replace(' Ω', '')
+    fireEvent.change(screen.getByLabelText('Your reading'), { target: { value: text } })
+    fireEvent.click(btn('Check'))
+    expect(quizRegion()).toHaveTextContent('Right.')
+  })
+
+  it('a mark question offers unflipped drawings named by their colours, left to right', () => {
+    const base = baseFor('mark')
+    openQuiz(base)
+    const q = makeQuestion(base, 4, PRACTICE)
+    const quiz = quizRegion()
+    for (const o of q.options ?? []) {
+      if (o.kind !== 'bands') throw new Error('mark options are bands')
+      expect(within(quiz).getByRole('button', { name: `Resistor with ${o.bands.length} bands: ${o.bands.join(', ')}` })).toBeInTheDocument()
+    }
+    const pick = (q.options ?? [])[q.answer ?? 0]
+    if (pick?.kind !== 'bands') throw new Error('bands')
+    fireEvent.click(within(quiz).getByRole('button', { name: `Resistor with 4 bands: ${pick.bands.join(', ')}` }))
+    expect(quiz).toHaveTextContent('Right.')
+  })
+
+  it('switching Bands to 5 replaces the question with a 5-band one', () => {
+    openQuiz(baseFor('read-choose'))
+    const quiz = quizRegion()
+    expect(within(quiz).getAllByRole('img')[0]?.getAttribute('aria-label')).toMatch(/^Resistor with 4 bands/)
+    fireEvent.click(within(quiz).getByRole('button', { name: '5 bands' }))
+    const labels = within(quiz).getAllByRole('img').map((i) => i.getAttribute('aria-label') ?? '')
+    expect(labels.length).toBeGreaterThan(0)
+    expect(labels.every((l) => /^Resistor with 5 bands/.test(l))).toBe(true)
+  })
+})
+
+describe('Resistor lab: speed round', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+  function startRound() {
+    vi.useFakeTimers()
+    vi.setSystemTime(1000)
+    const view = open()
+    fireEvent.click(btn('Quiz'))
+    fireEvent.click(within(quizRegion()).getByRole('button', { name: 'Speed round' }))
+    fireEvent.click(btn('Start the round'))
+    return view
+  }
+  const options = (quiz: HTMLElement) => within(quiz).queryAllByRole('button').filter((b) => /Ω$/.test(b.textContent ?? ''))
+  const answer = (quiz: HTMLElement) => fireEvent.click(options(quiz)[0] as HTMLElement)
+
+  it('counts down, advances on each answer, and sums up at zero', () => {
+    startRound()
+    const quiz = quizRegion()
+    expect(within(quiz).getByText(/60 seconds left/)).toBeInTheDocument()
+    answer(quiz)
+    answer(quiz)
+    act(() => { vi.advanceTimersByTime(60_000) })
+    expect(quiz).toHaveTextContent(/of 2 tried/)
+    expect(quiz).toHaveTextContent(/seconds per resistor/)
+    expect(quiz).toHaveTextContent(/Best this visit: \d+/)
+    expect(options(quiz)).toHaveLength(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('a click after time is up changes nothing', () => {
+    startRound()
+    const quiz = quizRegion()
+    const stale = options(quiz)[0] as HTMLElement
+    answer(quiz)
+    act(() => { vi.advanceTimersByTime(60_000) })
+    const before = quiz.textContent
+    fireEvent.click(stale)
+    expect(quiz.textContent).toBe(before)
+  })
+
+  it('leaves no timer behind when unmounted mid-round', () => {
+    const { unmount } = startRound()
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

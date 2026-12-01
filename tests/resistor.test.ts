@@ -3,7 +3,7 @@ import type { BandColour } from '../src/lib/samples'
 import {
   COLOURS, DEFAULT_TOLERANCE, DECODE_START, ohms, sameValue, toNumber, tolerancesFor,
   allowedColours, decode, encode, convertBands, parseValue, formatValue, formatRange, explain,
-  seriesFor, seriesValues, standardInfo,
+  seriesFor, seriesValues, standardInfo, speedSummary,
 } from '../src/lib/resistor'
 
 const ALL: BandColour[] = ['black', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'violet', 'grey', 'white', 'gold', 'silver']
@@ -280,5 +280,17 @@ describe('standard values', () => {
     expect(r.standard).toBe(false)
     expect(r.below).toEqual(ohms(100, 1))
     expect(r.above).toEqual(ohms(102, 1))
+  })
+})
+
+describe('speedSummary', () => {
+  it('is empty for no results', () => {
+    expect(speedSummary([])).toEqual({ right: 0, tried: 0, avgSeconds: null })
+  })
+  it('counts the right ones and averages the time to one decimal', () => {
+    expect(speedSummary([
+      { correct: true, ms: 2000 }, { correct: false, ms: 3000 }, { correct: true, ms: 4000 },
+    ])).toEqual({ right: 2, tried: 3, avgSeconds: 3 })
+    expect(speedSummary([{ correct: true, ms: 1000 }, { correct: true, ms: 1200 }, { correct: true, ms: 1300 }]).avgSeconds).toBe(1.2)
   })
 })
