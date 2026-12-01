@@ -3,6 +3,7 @@ import type { BandCount } from '../../lib/resistor'
 import { Chip } from '../../ui/kit'
 import type { InteractiveProps } from '../types'
 import { DecodeTab } from './DecodeTab'
+import { EncodeTab } from './EncodeTab'
 
 type Tab = 'decode' | 'encode' | 'quiz'
 
@@ -45,7 +46,7 @@ export function ResistorLab(_props: InteractiveProps) {
         <DecodeTab count={count} sheet={sheets.decode} />
       </section>
       <section hidden={tab !== 'encode'} aria-label="Encode">
-        <p className="meta">Turning a value into bands will be here.</p>
+        <EncodeTab count={count} sheet={sheets.encode} onCount={setCount} />
       </section>
       <section hidden={tab !== 'quiz'} aria-label="Quiz">
         <p className="meta">Practice questions will be here.</p>

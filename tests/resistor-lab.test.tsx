@@ -106,6 +106,83 @@ describe('Resistor lab: Decode tab', () => {
   })
 })
 
+describe('Resistor lab: Encode tab', () => {
+  const encodeTab = () => {
+    open()
+    fireEvent.click(btn('Encode'))
+  }
+  const type = (v: string) => fireEvent.change(screen.getByLabelText('Value'), { target: { value: v } })
+  const bandLine = (n: number, colour: string) => screen.getByText(new RegExp(`^Band ${n}: ${colour},`))
+  const HINT = 'Try a value like 8.2k, 8k2 or 8200'
+
+  it('turns 4k7 at four bands and 5 percent into yellow, violet, red, gold with its range', () => {
+    encodeTab()
+    type('4k7')
+    bandLine(1, 'yellow')
+    bandLine(2, 'violet')
+    bandLine(3, 'red')
+    bandLine(4, 'gold')
+    expect(screen.getByText(/4\.465 kΩ to 4\.935 kΩ/)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Encode' })).getByText(/A standard value/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Value')).toHaveAttribute('inputmode', 'text')
+  })
+
+  it('says 4.75k needs five bands and switches the lab to five on the button', () => {
+    encodeTab()
+    type('4.75k')
+    expect(screen.getByText(/needs five bands/)).toBeInTheDocument()
+    fireEvent.click(btn('Use 5 bands'))
+    expect(btn('5 bands')).toHaveAttribute('aria-pressed', 'true')
+    bandLine(1, 'yellow')
+    bandLine(2, 'violet')
+    bandLine(3, 'green')
+    bandLine(4, 'brown')
+    bandLine(5, 'brown')
+  })
+
+  it('says too many digits and out of range in words', () => {
+    encodeTab()
+    type('4.753k')
+    expect(screen.getByText(/too many digits/)).toBeInTheDocument()
+    type('0.01')
+    expect(screen.getByText(/out of range/)).toBeInTheDocument()
+    type('500G')
+    expect(screen.getByText(/out of range/)).toBeInTheDocument()
+  })
+
+  it.each(['', '0', '-5', 'abc', 'x'.repeat(200)])('shows only the hint for %j', (v) => {
+    encodeTab()
+    type(v)
+    expect(screen.getByText(HINT)).toBeInTheDocument()
+    expect(screen.queryByText(/^Band \d:/)).toBeNull()
+    expect(screen.queryByText('4.7 kΩ')).toBeNull()
+    const html = document.body.innerHTML
+    expect(html).not.toContain('--danger')
+  })
+
+  it('redraws the last band silver at plus or minus 10 percent', () => {
+    encodeTab()
+    type('4k7')
+    fireEvent.click(btn('±10%'))
+    bandLine(4, 'silver')
+  })
+
+  it('shows its own cheat sheet only while the Encode flag is on', () => {
+    encodeTab()
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    fireEvent.click(btn('Cheat sheet'))
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('offers the five-band tolerances at five bands, defaulting to 1 percent', () => {
+    encodeTab()
+    fireEvent.click(btn('5 bands'))
+    type('4k7')
+    expect(btn('±1%')).toHaveAttribute('aria-pressed', 'true')
+    expect(btn('±0.05%')).toBeInTheDocument()
+  })
+})
+
 describe('Resistor drawing: tap strips', () => {
   const cases: Array<[number, boolean]> = [[4, false], [4, true], [5, false], [5, true]]
   it.each(cases)('%i bands, flipped %s: strips tile the body without overlap', (n, flipped) => {
