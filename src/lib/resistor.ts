@@ -540,9 +540,13 @@ function asOption(kind: QuestionKind, v: Ohms, count: BandCount, tolerance: numb
   return { kind: 'value', value: v }
 }
 
-/** The tolerance a student misreads the key's as: gold read as 10 percent, silver as 5, brown as 5. */
-function wrongTolerance(count: BandCount, tolerance: number): number {
-  if (count === 5) return 5
+/**
+ * The four-band tolerance a student misreads the key's as: gold read as 10
+ * percent, silver as 5. Five bands have none: the quiz teaches only brown
+ * there, and crossing it with 5 percent made the key always one of the two
+ * narrowest ranges.
+ */
+function wrongTolerance(tolerance: number): number {
   return tolerance === 5 ? 10 : 5
 }
 
@@ -601,7 +605,7 @@ function secondMistakes(bands: readonly BandColour[], key: Decoded, step: number
  * multiplier one out, a second mistake, and that second mistake with the same
  * multiplier slip. Each option then shares exactly as much with the others as
  * the key does. The second mistake is a different set of digits (see
- * secondMistakes) or, for a range, the wrong tolerance.
+ * secondMistakes) or, for a four-band range, the wrong tolerance.
  */
 function squareOptions(rand: () => number, kind: QuestionKind, bands: BandColour[], key: Decoded): QuizOption[] | null {
   const count: BandCount = bands.length === 5 ? 5 : 4
@@ -612,10 +616,12 @@ function squareOptions(rand: () => number, kind: QuestionKind, bands: BandColour
     const slip = shifted(key.value, by)
     const slipOption = asOption(kind, slip, count, t)
     if (slipOption === null) continue
-    if (kind === 'range') {
-      const t2 = wrongTolerance(count, t)
+    if (kind === 'range' && count === 4) {
+      // four bands: the value slip crossed with the gold/silver misreading
+      const t2 = wrongTolerance(t)
       return [slipOption, rangeOption(key.value, t2), rangeOption(slip, t2)]
     }
+    // every other case, five-band ranges included: a value square, all at the key's tolerance
     for (const m of secondMistakes(bands, key, step)) {
       const a = asOption(kind, m, count, t)
       const b = asOption(kind, shifted(m, by), count, t)
@@ -630,7 +636,7 @@ function listOptions(kind: QuestionKind, bands: BandColour[], key: Decoded): Qui
   const count: BandCount = bands.length === 5 ? 5 : 4
   const out: QuizOption[] = []
   const used: Ohms[] = [key.value]
-  if (kind === 'range') out.push(rangeOption(key.value, wrongTolerance(count, key.tolerance)))
+  if (kind === 'range' && count === 4) out.push(rangeOption(key.value, wrongTolerance(key.tolerance)))
   for (const v of [...mistakeValues(bands), ...fallbackValues(bands)]) {
     if (out.length >= 3) break
     if (used.some((u) => sameValue(u, v))) continue

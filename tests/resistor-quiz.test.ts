@@ -258,6 +258,10 @@ describe('makeQuestion: guards', () => {
   // another is the key. Measured before the fix at 93% (bracket) and 100%
   // (most in common) on some kinds. Blind strategies that read the options'
   // relations to each other, never the bands, must stay near chance.
+  // Found in review: on five bands the key (1 percent) was crossed with a
+  // 5 percent misreading, so the key was always one of the two narrowest
+  // ranges and "pick the narrowest" scored 0.51. A range's relative width
+  // (max minus min over max plus min) must not point at the key either way.
   it('does not make the key the centre of its wrong options', () => {
     const magnitude = (o: QuizOption): number => {
       if (o.kind === 'value') return toNumber(o.value)
@@ -281,6 +285,13 @@ describe('makeQuestion: guards', () => {
       const i = m.findIndex((x) => has(x * 10) && has(x / 10))
       return i === -1 ? 0 : i
     }
+    // a range's relative width; every other kind has none, so the chooser falls to option 0
+    const byWidth = (which: (w: number[]) => number) => (opts: QuizOption[]): number => {
+      const w = opts.map((o) => (o.kind === 'range' ? (toNumber(o.max) - toNumber(o.min)) / (toNumber(o.max) + toNumber(o.min)) : 0))
+      const target = which(w)
+      const i = w.findIndex((x) => Math.abs(x - target) <= 1e-9)
+      return i === -1 ? 0 : i
+    }
     const byRank = (r: number) => (opts: QuizOption[]): number => {
       const m = opts.map(magnitude)
       const sorted = [...m].sort((a, b) => a - b)
@@ -289,6 +300,8 @@ describe('makeQuestion: guards', () => {
     const strategies: Array<[string, (opts: QuizOption[]) => number]> = [
       ['the option most in common with the others', mostInCommon],
       ['the option ten times above and below another', bracketed],
+      ['the narrowest range', byWidth((w) => Math.min(...w))],
+      ['the widest range', byWidth((w) => Math.max(...w))],
       ...[0, 1, 2, 3].map((r): [string, (opts: QuizOption[]) => number] => [`the option ranked ${r + 1} by size`, byRank(r)]),
     ]
     for (const count of COUNTS) {
