@@ -16,6 +16,8 @@ import { MANIFEST } from './src/pwa/manifest'
  * - `apk` is the web bundle Capacitor wraps into the Android app.
  * - `pcb` is the `file` build of the PCB layout lab alone (`pcb.html`), for a
  *   teacher teaching routing and etching without the rest of the course.
+ * - `workbench` is the same kind of build of the 3D Workbench alone
+ *   (`workbench.html`), for a class that only needs the take-apart lab.
  *
  * A mode rather than an environment variable, because `--mode` is a Vite
  * flag and works the same from cmd, PowerShell and Git Bash, and npm runs
@@ -30,8 +32,10 @@ import { MANIFEST } from './src/pwa/manifest'
  * never registers, so `UpdatePrompt` renders nothing in either build.
  */
 export default defineConfig(({ mode }) => {
-  const offline = mode === 'file' || mode === 'apk' || mode === 'pcb'
-  const single = mode === 'file' || mode === 'pcb'
+  const offline = mode === 'file' || mode === 'apk' || mode === 'pcb' || mode === 'workbench'
+  const single = mode === 'file' || mode === 'pcb' || mode === 'workbench'
+  /** The one-lab builds: their own page and output folder. */
+  const lab = mode === 'pcb' || mode === 'workbench' ? mode : null
 
   return {
     base: './',
@@ -81,7 +85,7 @@ export default defineConfig(({ mode }) => {
     ],
     build: single
       ? {
-          outDir: mode === 'pcb' ? 'dist-pcb' : 'dist-file',
+          outDir: lab ? `dist-${lab}` : 'dist-file',
           // Every font and image becomes a data URI inside the CSS or JS, so
           // the single file carries its own typeface. A file opened from a
           // USB stick has no folder of assets beside it to fetch from.
@@ -89,7 +93,7 @@ export default defineConfig(({ mode }) => {
           cssCodeSplit: false,
           // One JS file, so the inliner has exactly one script to embed.
           rollupOptions: {
-            ...(mode === 'pcb' ? { input: 'pcb.html' } : {}),
+            ...(lab ? { input: `${lab}.html` } : {}),
             output: { inlineDynamicImports: true },
           },
           // The icons in public/ only matter to an installed PWA.

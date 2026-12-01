@@ -17,10 +17,13 @@ function readTheme(canvas: HTMLCanvasElement): SceneTheme {
  * The canvas. Loaded with React.lazy by Workbench.tsx, so three.js lands in its
  * own chunk that only this lab ever fetches.
  */
-export default function Scene3D({ appliance, state, onPick, onFail, resetSignal }: {
+export default function Scene3D({ appliance, state, onPick, onHover, insetTop, onFail, resetSignal }: {
   appliance: Appliance
   state: SceneState
   onPick: (partId: string | null) => void
+  onHover?: (partId: string | null) => void
+  /** CSS px covered at the top of the view, read at every camera fit. */
+  insetTop?: () => number
   onFail: () => void
   resetSignal: number
 }) {
@@ -28,6 +31,10 @@ export default function Scene3D({ appliance, state, onPick, onFail, resetSignal 
   const handle = useRef<SceneHandle | null>(null)
   const pick = useRef(onPick)
   pick.current = onPick
+  const hover = useRef(onHover)
+  hover.current = onHover
+  const inset = useRef(insetTop)
+  inset.current = insetTop
   const fail = useRef(onFail)
   fail.current = onFail
 
@@ -38,6 +45,9 @@ export default function Scene3D({ appliance, state, onPick, onFail, resetSignal 
     try {
       h = createScene(canvas, {
         onPick: id => pick.current(id),
+        onHover: id => hover.current?.(id),
+        coarse: matchMedia('(pointer: coarse)').matches,
+        insetTop: () => inset.current?.() ?? 0,
         onContextLost: () => fail.current(),
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         lowPower: ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4,

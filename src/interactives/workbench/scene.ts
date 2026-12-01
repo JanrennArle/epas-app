@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Appliance, MaterialKey, Vec3 } from '../../lib/workbench'
+import { IDLE_TAP, nearestMarker, stepTap } from '../../lib/pick'
+import type { PointerKind, TapState } from '../../lib/pick'
 import { buildGeometry, buildOutlineGeometry } from './shapes'
 import { createMaterials } from './materials'
 
@@ -37,7 +39,14 @@ export interface SceneHandle {
 
 interface Options {
   onPick: (partId: string | null) => void
+  /** The part under a mouse pointer, or null; called only when it changes. Never on touch. */
+  onHover?: (partId: string | null) => void
   onContextLost: () => void
+  /** A touch screen: bigger number markers. */
+  coarse?: boolean
+  /** CSS px at the top of the canvas covered by the screen's own strip, read at every fit so
+   * the model is framed in the part of the view a student can actually see. */
+  insetTop?: () => number
   reducedMotion: boolean
   lowPower: boolean
   theme: SceneTheme
@@ -81,7 +90,21 @@ const MIN_ZOOM_FACTOR = 0.35
 const MAX_ZOOM_FACTOR = 3
 
 const REMOVED_FACTOR = 1.7
-const PICK_SLOP = 6
+/** A number marker's diameter on screen, in CSS px, whatever the zoom: a marker that shrank
+ * with the model was a 12px target on a phone. Bigger where a finger taps. */
+const MARKER_PX_FINE = 24
+const MARKER_PX_COARSE = 30
+/** How far the camera may orbit, from straight down (0): a little past level with the bench
+ * (PI / 2) and no further. Under the bench is only the back of the contact shadow, and a
+ * student who lands there has lost the model. */
+const MAX_POLAR = Math.PI * 0.6
+/** Adaptive resolution: over this many moving frames, an average slower than SLOW_FRAME
+ * seconds drops the pixel ratio a step, never below 1, so a cheap phone turns the model
+ * smoothly rather than sharply and in jerks. It never steps back up within a session, so
+ * it cannot oscillate. */
+const FRAME_WINDOW = 30
+const SLOW_FRAME = 1 / 36
+const RATIO_STEP = 0.25
 
 /** Pushes vertices out along their normals: an outline drawn from the back faces. The
  * width is a uniform (`userData.thickness.value`), so it can follow the appliance's size. */
@@ -105,23 +128,30 @@ function outlineMaterial(color: string, thickness: number, name: string, depthTe
 
 function markerSprite(n: number, size: number, partId: string): THREE.Sprite {
   const c = document.createElement('canvas')
-  c.width = 64
-  c.height = 64
+  c.width = 96
+  c.height = 96
   const g = c.getContext('2d')
   if (g) {
+    // A light rim, so a dark disc over a dark part still has an edge.
+    g.fillStyle = '#F2F3EE'
+    g.beginPath()
+    g.arc(48, 48, 47, 0, Math.PI * 2)
+    g.fill()
     g.fillStyle = '#141816'
     g.beginPath()
-    g.arc(32, 32, 30, 0, Math.PI * 2)
+    g.arc(48, 48, 42, 0, Math.PI * 2)
     g.fill()
     g.fillStyle = '#F2F3EE'
-    g.font = 'bold 34px sans-serif'
+    g.font = 'bold 50px sans-serif'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.fillText(String(n), 32, 34)
+    g.fillText(String(n), 48, 51)
   }
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }))
+  // Size attenuation off: `size` is a share of the view, not world units, so the marker
+  // keeps the same size on screen however far the camera is (see markerScale).
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, sizeAttenuation: false }))
   s.renderOrder = 10
   s.scale.set(size, size, size)
   // A tap must score the numbered part, not whatever mesh the ray happens to hit next.
@@ -166,7 +196,8 @@ const v = (p: Vec3 | undefined, fallback = 0) => new THREE.Vector3(p?.[0] ?? fal
 
 export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHandle {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !opts.lowPower, powerPreference: 'default' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.lowPower ? 1.5 : 2))
+  let pixelRatio = Math.min(window.devicePixelRatio || 1, opts.lowPower ? 1.5 : 2)
+  renderer.setPixelRatio(pixelRatio)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
 
@@ -185,7 +216,12 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   const probe = new THREE.PerspectiveCamera(35, 1, 0.1, 500)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = !opts.reducedMotion
-  controls.dampingFactor = 0.12
+  controls.dampingFactor = 0.1
+  // A wheel or a pinch zooms toward the point under the pointer, so a small part (the
+  // thermal fuse, a capacitor) can be brought up close without zooming and then panning.
+  controls.zoomToCursor = true
+  controls.maxPolarAngle = MAX_POLAR
+  const markerPx = opts.coarse ? MARKER_PX_COARSE : MARKER_PX_FINE
 
   const base = createMaterials(opts.lowPower)
   let theme = opts.theme
@@ -198,6 +234,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   let radius = 10
   let raf = 0
   let last = 0
+  /** Moving frames timed toward the adaptive pixel ratio, and their total seconds. */
+  let timed = 0
+  let timedSum = 0
   let disposed = false
   let lost = false
   let shellIds = new Set<string>()
@@ -232,7 +271,24 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
 
   function frame(t: number) {
     raf = 0
-    const dt = last ? Math.min(0.05, (t - last) / 1000) : 1 / 60
+    const raw = last ? (t - last) / 1000 : 0
+    const dt = last ? Math.min(0.05, raw) : 1 / 60
+    // Only a frame that follows a frame counts, and a stall (a shader compiling, the tab
+    // coming back) is left out rather than averaged in, so a one-off hitch never lowers
+    // the ratio.
+    if (last && raw < 0.05) {
+      timed++
+      timedSum += raw
+      if (timed >= FRAME_WINDOW) {
+        if (timedSum / timed > SLOW_FRAME && pixelRatio > 1) {
+          pixelRatio = Math.max(1, pixelRatio - RATIO_STEP)
+          renderer.setPixelRatio(pixelRatio)
+          renderer.setSize(canvas.clientWidth || 1, canvas.clientHeight || 1, false)
+        }
+        timed = 0
+        timedSum = 0
+      }
+    }
     last = t
     let moving = false
     const k = 1 - Math.exp(-dt * 12)
@@ -258,7 +314,11 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     const changed = controls.update()
     renderer.render(scene, camera)
     if (moving || changed || cameraGoal) schedule()
-    else last = 0
+    else {
+      last = 0
+      timed = 0
+      timedSum = 0
+    }
   }
 
   function clearAppliance() {
@@ -405,6 +465,12 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     const right = new THREE.Vector3()
     const up = new THREE.Vector3()
     const p = new THREE.Vector3()
+    // The strip over the top of the view: frame the model in what is left below it. `cover`
+    // is the share of the view's height it takes (never more than 40%), so the free band
+    // runs from -1 to 1 - 2 cover in normalised device y, centred on -cover.
+    const cover = Math.min(0.4, Math.max(0, (opts.insetTop?.() ?? 0) / (canvas.clientHeight || 1)))
+    const yMid = -cover
+    const yHalf = 1 - cover
     // A few passes: perspective makes the near corners grow faster than the far ones
     // as the camera closes in, so one proportional step lands close and the next
     // ones settle it. Never closer than just outside the bounding sphere.
@@ -425,8 +491,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       right.setFromMatrixColumn(probe.matrixWorld, 0)
       up.setFromMatrixColumn(probe.matrixWorld, 1)
       const halfH = distance * Math.tan(vFov / 2)
-      target.addScaledVector(right, ((x0 + x1) / 2) * halfH * aspect).addScaledVector(up, ((y0 + y1) / 2) * halfH)
-      const extent = Math.max((x1 - x0) / 2, (y1 - y0) / 2)
+      target.addScaledVector(right, ((x0 + x1) / 2) * halfH * aspect).addScaledVector(up, ((y0 + y1) / 2 - yMid) * halfH)
+      const extent = Math.max((x1 - x0) / 2, (y1 - y0) / 2 / yHalf)
       if (!(extent > 0) || !Number.isFinite(extent)) break
       distance = Math.max(distance * (extent / FIT_FILL), sphereRadius * 1.05)
     }
@@ -464,7 +530,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     const relayout = layout !== lastLayout
     lastLayout = layout
     state = s
-    const markerSize = radius * 0.06
+    const markerSize = markerScale()
+    const markerLift = radius * 0.072
     for (const n of nodes) {
       const removed = s.removed.includes(n.id)
       n.target.copy(n.explode).multiplyScalar(removed ? REMOVED_FACTOR : s.explode)
@@ -515,7 +582,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       }
       if (number !== undefined && !n.marker) {
         n.marker = markerSprite(number, markerSize, n.id)
-        n.marker.position.copy(n.centre).add(new THREE.Vector3(0, markerSize * 1.2, 0))
+        n.marker.position.copy(n.centre).add(new THREE.Vector3(0, markerLift, 0))
         n.group.add(n.marker)
         n.markerNumber = number
       }
@@ -537,14 +604,14 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     update(state)
   }
 
-  let down: { x: number; y: number } | null = null
   const raycaster = new THREE.Raycaster()
-  const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY } }
-  const onUp = (e: PointerEvent) => {
-    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > PICK_SLOP) { down = null; return }
-    down = null
+  const ndc = new THREE.Vector2()
+  const projected = new THREE.Vector3()
+
+  /** The part at a point on the canvas (client px), or null. */
+  function partAt(clientX: number, clientY: number): string | null {
     const r = canvas.getBoundingClientRect()
-    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1)
     raycaster.setFromCamera(ndc, camera)
     const hits = raycaster.intersectObjects(root.children, true)
     // Marker sprites render with depthTest off so they always show on top, but the ray
@@ -553,10 +620,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     // Find-the-part target (q6's answer is the cover itself, a shell) regardless of
     // whether see-through happens to be showing something else behind it.
     const markerHit = hits.find(h => typeof h.object.userData.markerFor === 'string')
-    if (markerHit) {
-      opts.onPick(markerHit.object.userData.markerFor as string)
-      return
-    }
+    if (markerHit) return markerHit.object.userData.markerFor as string
     const partHits = hits.filter(h => typeof h.object.userData.partId === 'string')
     if (state.seeThrough) {
       // See-through lets a tap reach a shell's interior, so the nearest part that is not
@@ -565,15 +629,78 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
       // handle stay pickable where nothing sits behind them.
       const nonShell = partHits.find(h => !shellIds.has(h.object.userData.partId as string))
       const hit = nonShell ?? partHits[0]
-      opts.onPick(hit ? (hit.object.userData.partId as string) : null)
+      if (hit) return hit.object.userData.partId as string
+    } else if (partHits[0]) {
+      return partHits[0].object.userData.partId as string
+    }
+    // Nothing under the point: a tap just off a number marker still means that marker.
+    // Only here, on empty ground, so a tap that lands on a part is never moved onto a
+    // neighbour's number.
+    const markers: Array<{ id: string; x: number; y: number }> = []
+    for (const n of nodes) {
+      if (!n.marker) continue
+      n.marker.getWorldPosition(projected).project(camera)
+      if (projected.z > 1) continue
+      markers.push({ id: n.id, x: r.left + ((projected.x + 1) / 2) * r.width, y: r.top + ((1 - projected.y) / 2) * r.height })
+    }
+    return nearestMarker(markers, clientX, clientY, markerPx * 0.9)
+  }
+
+  // Every pointer event goes through the tap machine (src/lib/pick.ts). A tap scores in
+  // Put it back and Find the part, so a turn, a pinch or a right-button pan must never
+  // become one.
+  let tapState: TapState = IDLE_TAP
+  const kindOf = (e: PointerEvent): PointerKind => (e.pointerType === 'touch' || e.pointerType === 'pen' ? e.pointerType : 'mouse')
+  function feed(type: 'down' | 'move' | 'up' | 'cancel', e: PointerEvent) {
+    const r = stepTap(tapState, { type, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, kind: kindOf(e), button: e.button })
+    tapState = r.state
+    if (r.tap) opts.onPick(partAt(r.tap.x, r.tap.y))
+  }
+
+  // Hover, for a mouse only: the cursor shows that a click would pick something, and the
+  // screen may name it. One raycast a frame at most, and none while a button is held.
+  let hovered: string | null = null
+  let hoverAt: { x: number; y: number } | null = null
+  let hoverRaf = 0
+  function setHover(id: string | null) {
+    canvas.style.cursor = id ? 'pointer' : ''
+    if (id === hovered) return
+    hovered = id
+    opts.onHover?.(id)
+  }
+  function hoverFrame() {
+    hoverRaf = 0
+    if (!hoverAt || disposed || lost) return
+    setHover(partAt(hoverAt.x, hoverAt.y))
+  }
+
+  const onDown = (e: PointerEvent) => {
+    feed('down', e)
+    if (e.pointerType !== 'mouse') setHover(null)
+  }
+  const onUp = (e: PointerEvent) => feed('up', e)
+  const onCancel = (e: PointerEvent) => feed('cancel', e)
+  const onMove = (e: PointerEvent) => {
+    feed('move', e)
+    if (e.pointerType !== 'mouse') return
+    if (e.buttons) {
+      hoverAt = null
+      setHover(null)
       return
     }
-    const hit = partHits[0]
-    opts.onPick(hit ? (hit.object.userData.partId as string) : null)
+    hoverAt = { x: e.clientX, y: e.clientY }
+    if (!hoverRaf) hoverRaf = requestAnimationFrame(hoverFrame)
+  }
+  const onLeave = () => {
+    hoverAt = null
+    setHover(null)
   }
   const onLost = (e: Event) => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; opts.onContextLost() }
   canvas.addEventListener('pointerdown', onDown)
+  canvas.addEventListener('pointermove', onMove)
   canvas.addEventListener('pointerup', onUp)
+  canvas.addEventListener('pointercancel', onCancel)
+  canvas.addEventListener('pointerleave', onLeave)
   canvas.addEventListener('webglcontextlost', onLost)
   controls.addEventListener('change', schedule)
   // Once the student has turned or zoomed the camera, a resize or a layout change
@@ -590,12 +717,21 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
   controls.addEventListener('end', onEnd)
   controls.addEventListener('change', onChange)
 
+  /** A marker's sprite scale for `markerPx` on the canvas as it is sized now. With size
+   * attenuation off, a scale of s spans s / (2 tan(fov / 2)) of the view's height. */
+  function markerScale(): number {
+    const h = canvas.clientHeight || 1
+    return (markerPx / h) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)
+  }
+
   function resize() {
     const w = canvas.clientWidth || 1
     const h = canvas.clientHeight || 1
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
+    const size = markerScale()
+    for (const n of nodes) n.marker?.scale.set(size, size, size)
     // Only a camera the student has not touched since its last fit gets refit for the
     // new aspect; one they have moved keeps exactly where they left it.
     if (!moved) applyFit(true)
@@ -614,8 +750,12 @@ export function createScene(canvas: HTMLCanvasElement, opts: Options): SceneHand
     dispose() {
       disposed = true
       cancelAnimationFrame(raf)
+      cancelAnimationFrame(hoverRaf)
       canvas.removeEventListener('pointerdown', onDown)
+      canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerup', onUp)
+      canvas.removeEventListener('pointercancel', onCancel)
+      canvas.removeEventListener('pointerleave', onLeave)
       canvas.removeEventListener('webglcontextlost', onLost)
       controls.removeEventListener('change', schedule)
       controls.removeEventListener('start', onStart)

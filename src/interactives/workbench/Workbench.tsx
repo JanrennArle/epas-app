@@ -4,7 +4,7 @@ import { ArrowCounterClockwise, Warning } from '@phosphor-icons/react'
 import { APPLIANCES, APPLIANCE_ORDER } from '../../content/workbench'
 import {
   applyReassemblyTap, applyTakeApartTap, checkTakeApartTap, currentReassemblyStep, currentTakeApartStep,
-  findNumbering, findRun, fullyApartMessage, partById, partsListOrder, reassemblyOrder, rebuildListOrder,
+  findNumbering, findRun, fullyApartMessage, hoverLabel, partById, partsListOrder, reassemblyOrder, rebuildListOrder,
   removableParts, scoreFind, scoreReassembly,
 } from '../../lib/workbench'
 import type { Appliance, FindQuestion, TakeApartState } from '../../lib/workbench'
@@ -105,7 +105,16 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
   const [rebuild, setRebuild] = useState<RebuildState>(newRebuild)
   const [message, setMessage] = useState<Message>(null)
   const [resetSignal, setResetSignal] = useState(0)
+  /** The part under the mouse, from the scene. Named on screen in every mode but Find the part. */
+  const [hovered, setHovered] = useState<string | null>(null)
   const questionRef = useRef<HTMLParagraphElement>(null)
+  /** The strip's task line over the top of the view. The camera fit frames the model below
+   * it; it measures 0 beside the panel (1000px and up), where the CSS hides it. */
+  const taskRef = useRef<HTMLDivElement>(null)
+  const coveredTop = useRef(() => {
+    const el = taskRef.current
+    return el && el.offsetParent ? el.offsetTop + el.offsetHeight : 0
+  }).current
   const focusNextQuestion = useRef(false)
 
   // Set only by nextQuestion when it moves to a later question (never on
@@ -115,7 +124,9 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
   useEffect(() => {
     if (focusNextQuestion.current) {
       focusNextQuestion.current = false
-      questionRef.current?.focus()
+      // Without scrolling: on a phone, Next is tapped in the strip over the model, and
+      // focus scrolling the page down to the panel would take the model away.
+      questionRef.current?.focus({ preventScroll: true })
     }
   }, [find?.index])
 
@@ -287,6 +298,33 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
     : partsListOrder(appliance, mode === 'find' && find ? find.order : null)
   const step = mode === 'apart' ? currentTakeApartStep(appliance, apart) : null
 
+  // The strip inside the view. Below 1000px the panel sits under the canvas, often off
+  // screen on a phone, so a student tapping the model saw nothing answer. The strip
+  // carries the line they are working to (the question, the step, the count) and the
+  // reply to their last tap at the top of the view, and Next as a small button in the
+  // corner, so nothing covers the middle of the model, where a revealed answer lights
+  // up. The CSS shows it only while the panel is stacked. It is for the eye only: the
+  // panel stays the accessible copy, with the live region, so the strip is aria-hidden
+  // and its button is out of the tab order.
+  //
+  // A hovered part is named in every mode but Find the part, where its name is the answer
+  // (hoverLabel, guarded in tests/workbench.test.ts).
+  const hoverName = hoverLabel(appliance, mode, hovered)
+  type Tone = NonNullable<Message>['tone']
+  const reply = message ? { text: message.text, tone: message.tone as Tone } : null
+  const task: { label: string; text: string; tone?: Tone; reply?: typeof reply } | null =
+    mode === 'explore' ? (part ? { label: 'Selected', text: part.name } : null)
+      : mode === 'apart' ? (!apart.safetyDone ? { label: 'Safety first', text: 'Read the step below the view.' }
+        // The step stays and the reply goes under it: a step is never replaced, since some
+        // carry the discharge instruction.
+        : step ? { label: `Step ${appliance.takeApart.indexOf(step)} of ${appliance.takeApart.length - 1}`, text: step.text, reply }
+          : reply ? { label: 'Done', ...reply } : null)
+        : mode === 'find' ? (find && question ? { label: `Question ${find.index + 1} of ${find.run.length}`, ...(find.answered && reply ? reply : { text: question.prompt }) }
+          : find?.done && reply ? { label: 'Result', ...reply } : null)
+          : !rebuild.done ? { label: `${rebuild.placed.length} of ${removableParts(appliance).length} parts back`, ...(reply ?? { text: 'Tap the part that goes back next.' }) }
+            : { label: 'Done', text: `You placed ${steps.length - rebuild.wrongSteps.length} of ${steps.length} steps right first time.` }
+  const showNext = mode === 'find' && !!find && !find.done && find.answered
+
   return (
     <section aria-label={`3D workbench, ${appliance.name}`} className="workbench-lab">
       <div className="wb-chips" role="group" aria-label="Appliance">
@@ -317,9 +355,28 @@ export function Workbench({ moduleId, config, onEvent }: InteractiveProps) {
           <div className="wb-view">
             <Suspense fallback={<p className="wb-loading">Loading the 3D view</p>}>
               <SceneBoundary onFail={() => switchView(true)}>
-                <Scene3D appliance={appliance} state={sceneState} onPick={tap} onFail={() => switchView(true)} resetSignal={resetSignal} />
+                <Scene3D appliance={appliance} state={sceneState} onPick={tap} onHover={setHovered} insetTop={coveredTop} onFail={() => switchView(true)} resetSignal={resetSignal} />
               </SceneBoundary>
             </Suspense>
+            <div className="wb-hud" aria-hidden="true">
+              {hoverName ? (
+                <p className="wb-hud-tag">{hoverName}</p>
+              ) : task ? (
+                // A take-apart step is never cut short: some carry the discharge instruction.
+                <div ref={taskRef} className={`wb-hud-tag wb-hud-task${mode === 'apart' ? ' wb-hud-tag--full' : ''}`}>
+                  <span className={`wb-hud-lines${task.tone ? ` wb-hud-tone--${task.tone}` : ''}`}><span className="wb-hud-label">{task.label}</span>{task.text}</span>
+                  {task.reply && <span className={`wb-hud-reply wb-hud-tone--${task.reply.tone}`}>{task.reply.text}</span>}
+                  {mode === 'explore' && part?.danger && (
+                    <span className="wb-hud-safety"><Warning weight="fill" aria-hidden />Safety note below</span>
+                  )}
+                </div>
+              ) : null}
+              {showNext && (
+                <button type="button" tabIndex={-1} className="btn btn--primary wb-hud-next" onClick={nextQuestion}>
+                  {isLastQuestion ? 'See result' : 'Next'}
+                </button>
+              )}
+            </div>
             <button
               type="button"
               className="plate plate--quiet wb-reset"

@@ -240,6 +240,18 @@ function shuffleWith<T>(items: T[], rand: () => number): T[] {
   return out
 }
 
+/**
+ * The part under a mouse pointer, as the screen names it in the strip over the
+ * view: its name, or null when the mode must not name it. Never in Find the
+ * part, where every name is the answer to a question and the parts go by
+ * number. Put it back lists every part by name already, so naming one there
+ * gives nothing away.
+ */
+export function hoverLabel(a: Appliance, mode: 'explore' | 'apart' | 'find' | 'rebuild', partId: string | null): string | null {
+  if (mode === 'find' || !partId) return null
+  return partById(a, partId)?.name ?? null
+}
+
 /** The questions in a shuffled order. The screen passes a fresh seed per run. */
 export function findRun(a: Appliance, seed: number): FindQuestion[] {
   return shuffleWith(a.questions, mulberry32(seed))

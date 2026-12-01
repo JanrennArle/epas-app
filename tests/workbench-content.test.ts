@@ -1,7 +1,7 @@
 import { APPLIANCES, APPLIANCE_ORDER } from '../src/content/workbench'
 import { ACTIVITIES } from '../src/content/activities'
 import {
-  TEST_SETTINGS, applyReassemblyTap, currentReassemblyStep, findNumbering, partsListOrder, reassemblyOrder,
+  TEST_SETTINGS, applyReassemblyTap, currentReassemblyStep, findNumbering, hoverLabel, partsListOrder, reassemblyOrder,
   rebuildListOrder, scoreReassembly,
 } from '../src/lib/workbench'
 import type { Appliance, ReassemblyState } from '../src/lib/workbench'
@@ -210,6 +210,24 @@ describe('workbench appliances', () => {
       }
       expect(n, a.id).toBeLessThanOrEqual(40_000)
       expect(n, a.id).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('the hovered part', () => {
+  // The strip over the view names the part under the mouse. In Find the part every
+  // name is the answer to a question and the parts go by number, so it must name
+  // nothing there, for every part of every appliance.
+  it('is never named in Find the part', () => {
+    for (const a of all) for (const p of a.parts) expect(hoverLabel(a, 'find', p.id), `${a.id} ${p.id}`).toBeNull()
+  })
+
+  it('is named in the modes that list parts by name', () => {
+    for (const a of all) {
+      for (const p of a.parts) {
+        for (const mode of ['explore', 'apart', 'rebuild'] as const) expect(hoverLabel(a, mode, p.id)).toBe(p.name)
+      }
+      expect(hoverLabel(a, 'explore', null)).toBeNull()
     }
   })
 })

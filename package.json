@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "build:file": "tsc -b && vite build --mode file && node scripts/make-single-file.mjs",
     "build:pcb": "tsc -b && vite build --mode pcb && node scripts/make-single-file.mjs pcb",
+    "build:workbench": "tsc -b && vite build --mode workbench && node scripts/make-single-file.mjs workbench",
     "build:apk": "tsc -b && vite build --mode apk && cap sync android"
   },
   "dependencies": {

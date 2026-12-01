@@ -16,12 +16,22 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 // `node scripts/make-single-file.mjs pcb` folds the `--mode pcb` build (the
-// PCB layout lab alone) instead of the whole app. Same checks, other files.
-const PCB = process.argv[2] === 'pcb'
-const DIST = join(ROOT, PCB ? 'dist-pcb' : 'dist-file')
-const PAGE = PCB ? 'pcb.html' : 'index.html'
+// PCB layout lab alone) instead of the whole app, and `workbench` the
+// `--mode workbench` build (the 3D Workbench alone). Same checks, other files.
+const TARGETS = {
+  app: { dist: 'dist-file', page: 'index.html', out: 'EPAS-Grade-12.html', script: 'build:file' },
+  pcb: { dist: 'dist-pcb', page: 'pcb.html', out: 'EPAS-PCB-Layout-Lab.html', script: 'build:pcb' },
+  workbench: { dist: 'dist-workbench', page: 'workbench.html', out: 'EPAS-3D-Workbench.html', script: 'build:workbench' },
+}
+const TARGET = TARGETS[process.argv[2] ?? 'app']
+if (!TARGET) {
+  console.error(`make-single-file: unknown target ${process.argv[2]}; use one of ${Object.keys(TARGETS).join(', ')}`)
+  process.exit(1)
+}
+const DIST = join(ROOT, TARGET.dist)
+const PAGE = TARGET.page
 const OUT_DIR = join(ROOT, 'release')
-const OUT = join(OUT_DIR, PCB ? 'EPAS-PCB-Layout-Lab.html' : 'EPAS-Grade-12.html')
+const OUT = join(OUT_DIR, TARGET.out)
 
 function fail(message) {
   console.error(`make-single-file: ${message}`)
@@ -32,7 +42,7 @@ let html
 try {
   html = readFileSync(join(DIST, PAGE), 'utf8')
 } catch {
-  fail(`no ${PAGE} in ${DIST}. Run \`npm run ${PCB ? 'build:pcb' : 'build:file'}\`, which builds first.`)
+  fail(`no ${PAGE} in ${DIST}. Run \`npm run ${TARGET.script}\`, which builds first.`)
 }
 
 const scripts = [...html.matchAll(/<script type="module" crossorigin src="\.\/(assets\/[^"]+\.js)"><\/script>/g)]

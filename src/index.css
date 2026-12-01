@@ -1055,13 +1055,52 @@ body.lab-fullscreen { overflow: hidden; }
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
 }
+/* A phone held upright gets a square view, capped so the strip and the chips above
+   still fit on screen with it. */
+@media (max-width: 600px) {
+  .wb-view { aspect-ratio: 1 / 1; max-height: 64vh; max-height: 64svh; }
+}
+/* The strip inside the view (Workbench.tsx says why). It never takes a tap: the model
+   under it stays pickable, and only the Next button catches the pointer. */
+.wb-hud { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+/* Compact on purpose: the camera frames the model below it, so every line it takes is
+   model a student cannot see. Three lines at most (the longest question fits), the label
+   leading the text. */
+.wb-hud-tag {
+  position: absolute; top: 8px; left: 8px; max-width: calc(100% - 68px); margin: 0;
+  padding: 6px 10px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92); box-shadow: 0 0 0 1px var(--hairline), var(--shadow-1);
+  font-size: var(--text-xs); line-height: var(--text-xs-lh); font-weight: 600; color: var(--ink);
+}
+.wb-hud-lines { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.wb-hud-tag--full .wb-hud-lines { display: block; overflow: visible; }
+.wb-hud-label { color: var(--ink-2); margin-right: 6px; }
+.wb-hud-safety { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--danger); }
+.wb-hud-safety svg { width: 14px; height: 14px; flex: none; }
+/* The reply to a tap is never clamped: it is the teaching. */
+.wb-hud-tone--caution { color: var(--caution); -webkit-line-clamp: unset; }
+.wb-hud-tone--pass { color: var(--pass); -webkit-line-clamp: unset; }
+.wb-hud-tone--note { -webkit-line-clamp: unset; }
+.wb-hud-reply { display: block; margin-top: 4px; }
+/* Small and in the corner, so it hides as little of the model as it can. */
+.wb-hud-next { position: absolute; right: 8px; bottom: 8px; pointer-events: auto; min-height: 44px; box-shadow: var(--shadow-1); }
+/* Beside the panel (1000px and up) the panel is in view, so the strip keeps only a
+   hovered part's name. */
+@media (min-width: 1000px) {
+  .wb-hud-task, .wb-hud-next { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wb-hud-tag, .wb-hud-next { animation: wb-hud-in 160ms cubic-bezier(0.2, 0, 0, 1); }
+}
+@keyframes wb-hud-in { from { opacity: 0; transform: translateY(-2px); } }
 .wb-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-2); }
 .wb-panel { display: grid; gap: calc(var(--pitch) * 0.4); min-width: 0; }
 .wb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .wb-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .wb-link { min-height: 44px; background: none; border: 0; padding: 0 4px; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; font: inherit; cursor: pointer; }
 .wb-control { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 10px; }
-.wb-control input[type="range"] { flex: 1; accent-color: var(--chrome); }
+/* 44px tall, so the whole row takes a finger, not only the thin track. */
+.wb-control input[type="range"] { flex: 1; height: 44px; margin: 0; accent-color: var(--chrome); }
 .wb-control input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--chrome); }
 @media (prefers-reduced-motion: reduce) { .wb-chip { transition: none; } }
 
