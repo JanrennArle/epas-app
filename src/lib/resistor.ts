@@ -332,7 +332,9 @@ function threeDigit(m: number): number {
 
 export function standardInfo(value: Ohms, tolerance: number): { series: Series; standard: boolean; below?: Ohms; above?: Ohms } {
   const series = seriesFor(tolerance)
-  const list = SERIES_VALUES[series].map(threeDigit)
+  // 1 percent parts and tighter are routinely sold in E24 values too
+  const own = SERIES_VALUES[series].map(threeDigit)
+  const list = tolerance <= 1 ? [...new Set([...own, ...E24_VALUES.map(threeDigit)])].sort((a, b) => a - b) : own
   const n = digitCount(value.digits)
   // value = m x 10^e with m in [100, 1000); m is a fraction when there are more than three digits
   const m = value.digits / 10 ** (n - 3)
