@@ -1184,6 +1184,39 @@ body.lab-fullscreen { overflow: hidden; }
 .pcb-sch-list button[aria-pressed="true"] { border-color: var(--chrome); background: var(--accent-soft); }
 @media (hover: hover) and (pointer: fine) { .pcb-sch-list button:not([aria-pressed="true"]):hover { background: var(--fill); } }
 
+/* ---------- the resistor colour code lab ----------
+   Practice only, used on /labs/resistor alone. Band and swatch colours are
+   drawn from BAND_HEX as fills, so this block holds layout and tokens only.
+   Right is --pass and wrong is --caution; --danger is never used here. */
+.rcc { display: grid; gap: 16px; }
+.rcc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.rcc-panel { display: grid; gap: 16px; min-width: 0; }
+.rcc-stage { display: grid; gap: 12px; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-1); padding: 16px; }
+.rcc-drawing { display: block; width: 100%; max-width: 480px; height: auto; margin: 0 auto; }
+.rcc-band { cursor: pointer; }
+.rcc-band:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rcc-picker { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.rcc-swatch {
+  display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 56px; min-height: 56px; padding: 6px 8px;
+  font: inherit; font-size: var(--text-xs); line-height: var(--text-xs-lh); color: var(--ink);
+  background: var(--surface); border: 2px solid var(--control-line); border-radius: var(--radius-control); cursor: pointer;
+}
+.rcc-swatch[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.rcc-swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rcc-chip { display: inline-block; width: 28px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(29, 28, 26, 0.3); }
+.rcc-read { display: grid; gap: 8px; }
+.rcc-value { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.rcc-symbol { font-size: var(--text-xl); line-height: var(--text-xl-lh); font-weight: 700; font-variant-numeric: tabular-nums; }
+.rcc-words { font-size: var(--text-sm); color: var(--ink-3); }
+.rcc-lines { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.rcc-standard { margin: 0; font-weight: 600; }
+.rcc-sheet { width: 100%; border-collapse: collapse; font-size: var(--text-sm); background: var(--surface); border-radius: var(--radius-card); }
+.rcc-sheet caption { text-align: left; font-weight: 600; padding: 0 0 8px; }
+.rcc-sheet th, .rcc-sheet td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--hairline); }
+.rcc-sheet th[scope="row"] { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.rcc-none { color: var(--ink-3); }
+@media (forced-colors: active) { .rcc-chip, .rcc-drawing { forced-color-adjust: none; } }
+
 /* ---------- forced colours (design-system.md 6): the system draws the edges ---------- */
 @media (forced-colors: active) {
   .btn, .plate, .chip, .wb-chip, .card, .sign, .callout, .option, .feedback, .dialog { border: 1px solid CanvasText; }

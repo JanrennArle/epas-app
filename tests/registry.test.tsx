@@ -144,6 +144,17 @@ describe('the labs gallery', () => {
     }
   })
 
+  // The card is read before the exercise, so it names the subject and never a
+  // colour, a number or a unit: the lab's whole content is those.
+  it('the resistor card names no colour and no value', () => {
+    const card = LABS.find(l => l.id === 'resistor')
+    expect(card).toBeDefined()
+    const colours = ['black', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'violet', 'grey', 'white', 'gold', 'silver']
+    const words = `${card?.title} ${card?.blurb}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+    expect(words.filter(w => colours.includes(w))).toEqual([])
+    expect(words.filter(w => /\d/.test(w) || /^(ohms?|kilohms?|megohms?)$/.test(w))).toEqual([])
+  })
+
   it('gives every card a unique id', () => {
     expect(new Set(LABS.map(l => l.id)).size).toBe(LABS.length)
   })
