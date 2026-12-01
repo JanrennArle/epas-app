@@ -3,6 +3,7 @@ import type { BandColour } from '../src/lib/samples'
 import {
   COLOURS, DEFAULT_TOLERANCE, DECODE_START, ohms, sameValue, toNumber, tolerancesFor,
   allowedColours, decode, encode, convertBands, parseValue, formatValue, formatRange, explain,
+  seriesFor, seriesValues, standardInfo,
 } from '../src/lib/resistor'
 
 const ALL: BandColour[] = ['black', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'violet', 'grey', 'white', 'gold', 'silver']
@@ -216,5 +217,65 @@ describe('no dash in anything a student reads', () => {
       }
     }
     expect(n).toBe(12 * 12 * 4)
+  })
+})
+
+describe('standard values', () => {
+  it('picks the series from the tolerance', () => {
+    expect(seriesFor(10)).toBe('E12')
+    expect(seriesFor(5)).toBe('E24')
+    expect(seriesFor(2)).toBe('E48')
+    expect(seriesFor(1)).toBe('E96')
+    expect(seriesFor(0.5)).toBe('E192')
+    expect(seriesFor(0.1)).toBe('E192')
+  })
+
+  it('lists the series mantissas', () => {
+    expect(seriesValues('E12')).toEqual(E12)
+    expect(seriesValues('E24')).toEqual(E24)
+    const e48 = seriesValues('E48')
+    expect(e48).toHaveLength(48)
+    expect(e48).toContain(681)
+    expect(e48).toContain(953)
+    const e96 = seriesValues('E96')
+    expect(e96).toHaveLength(96)
+    expect(e96.slice(0, 3)).toEqual([100, 102, 105])
+    expect(e96[95]).toBe(976)
+    const e192 = seriesValues('E192')
+    expect(e192).toHaveLength(192)
+    expect(e192).toContain(920)
+    expect(e192).not.toContain(919)
+  })
+
+  it('knows a standard value from one that is not', () => {
+    expect(standardInfo(ohms(39, 2), 5)).toEqual({ series: 'E24', standard: true })
+    const off = standardInfo(ohms(65, 2), 5)
+    expect(off.standard).toBe(false)
+    expect(off.below).toEqual(ohms(62, 2))
+    expect(off.above).toEqual(ohms(68, 2))
+    const e96 = standardInfo(ohms(39, 2), 1)
+    expect(e96.series).toBe('E96')
+    expect(e96.standard).toBe(false)
+    expect(e96.below).toEqual(ohms(383, 1))
+    expect(e96.above).toEqual(ohms(392, 1))
+    expect(standardInfo(ohms(68, 2), 2)).toMatchObject({ series: 'E48', standard: false })
+  })
+
+  it('crosses a decade for the neighbours', () => {
+    const r = standardInfo(ohms(95, 0), 10)
+    expect(r.below).toEqual(ohms(82, 0))
+    expect(r.above).toEqual(ohms(100, 0))
+    const low = standardInfo(ohms(11, 0), 10)
+    expect(low.below).toEqual(ohms(10, 0))
+    expect(low.above).toEqual(ohms(12, 0))
+    const wrapDown = standardInfo(ohms(1, 0), 10)
+    expect(wrapDown.standard).toBe(true)
+  })
+
+  it('treats a value with more than three digits as not standard', () => {
+    const r = standardInfo(ohms(1001, 0), 1)
+    expect(r.standard).toBe(false)
+    expect(r.below).toEqual(ohms(100, 1))
+    expect(r.above).toEqual(ohms(102, 1))
   })
 })

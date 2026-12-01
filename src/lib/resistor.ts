@@ -283,3 +283,68 @@ export function explain(bands: readonly BandColour[]): string[] {
   lines.push(`${capital(tolColour)} in the ${tolPlace} band means plus or minus ${d.tolerance} percent, so a good one measures anywhere from ${formatRange(d)}.`)
   return lines
 }
+
+// ---- standard values ----
+
+export type Series = 'E12' | 'E24' | 'E48' | 'E96' | 'E192'
+
+const E12_VALUES: readonly number[] = [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82]
+const E24_VALUES: readonly number[] = [10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91]
+
+function computedSeries(n: number): number[] {
+  const out: number[] = []
+  for (let i = 0; i < n; i++) out.push(Math.round(100 * 10 ** (i / n)))
+  return out
+}
+
+const SERIES_VALUES: Record<Series, readonly number[]> = {
+  E12: E12_VALUES,
+  E24: E24_VALUES,
+  E48: computedSeries(48),
+  E96: computedSeries(96),
+  // the one place the rounded formula and the published E192 differ
+  E192: computedSeries(192).map((m) => (m === 919 ? 920 : m)),
+}
+
+export function seriesFor(tolerance: number): Series {
+  if (tolerance >= 10) return 'E12'
+  if (tolerance >= 5) return 'E24'
+  if (tolerance >= 2) return 'E48'
+  if (tolerance >= 1) return 'E96'
+  return 'E192'
+}
+
+/** The mantissas of a series in one decade: two digits for E12 and E24, three for the rest. */
+export function seriesValues(s: Series): readonly number[] {
+  return SERIES_VALUES[s]
+}
+
+/** A series mantissa as a three digit number, so every series compares on one scale. */
+function threeDigit(m: number): number {
+  return m < 100 ? m * 10 : m
+}
+
+export function standardInfo(value: Ohms, tolerance: number): { series: Series; standard: boolean; below?: Ohms; above?: Ohms } {
+  const series = seriesFor(tolerance)
+  const list = SERIES_VALUES[series].map(threeDigit)
+  const n = digitCount(value.digits)
+  // value = m x 10^e with m in [100, 1000); m is a fraction when there are more than three digits
+  const m = value.digits / 10 ** (n - 3)
+  const e = value.exp + n - 3
+  if (Number.isInteger(m) && list.includes(m)) return { series, standard: true }
+  let below: Ohms | undefined
+  let above: Ohms | undefined
+  for (const c of list) {
+    if (c < m) below = ohms(c, e)
+    else if (c > m && above === undefined) above = ohms(c, e)
+  }
+  if (below === undefined) {
+    const last = list[list.length - 1]
+    if (last !== undefined) below = ohms(last, e - 1)
+  }
+  if (above === undefined) {
+    const first = list[0]
+    if (first !== undefined) above = ohms(first, e + 1)
+  }
+  return { series, standard: false, below, above }
+}
