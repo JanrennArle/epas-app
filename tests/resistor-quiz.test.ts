@@ -5,11 +5,12 @@
 // must not be passable by a surface pattern instead of by reading the bands.
 import { describe, it, expect } from 'vitest'
 import type { BandColour } from '../src/lib/samples'
+import { mulberry32 } from '../src/lib/samples'
 import { MODULES } from '../src/content/index'
 import { BANK } from '../src/content/bank/index'
 import {
   DECODE_START, EXCLUDED_VALUES, decode, formatValue, isExcluded, makeQuestion, mistakeValues, checkChoice,
-  checkTyped, ohms, optionText, parseValue, sameValue, toNumber,
+  checkTyped, ohms, optionText, parseValue, sameValue, standardInfo, toNumber,
 } from '../src/lib/resistor'
 import type { Ohms, Question, QuestionKind, QuizCount, QuizOption } from '../src/lib/resistor'
 
@@ -297,6 +298,44 @@ describe('makeQuestion: guards', () => {
           const r = rate(qs.filter((q) => checkChoice(q, choose(optionsOf(q)))).length, qs.length)
           expect(r, `${kind}, count ${count}: ${name}`).toBeLessThan(0.4)
         }
+      }
+    }
+  })
+
+  // Guard 12. Defect held: a standard-value tell. The key and its multiplier
+  // slip are always standard series values, while a neighbouring colour
+  // mistake usually is not (29 is not E24), and the lab's own Decode tab says
+  // "A standard value" or "Not a standard value". A student who only knows the
+  // series could then narrow four options to two without reading the bands.
+  it('does not let standard values narrow the options', () => {
+    const optionValue = (o: QuizOption): Ohms | null => {
+      if (o.kind === 'value') return o.value
+      if (o.kind === 'bands') return decode(o.bands)?.value ?? null
+      const mid = (toNumber(o.min) + toNumber(o.max)) / 2
+      return parseValue(String(Number(mid.toPrecision(12))))
+    }
+    for (const count of COUNTS) {
+      for (const kind of CHOICE_KINDS) {
+        const qs = run(count, [kind])
+        let right = 0
+        let onlyPair = 0
+        qs.forEach((q, n) => {
+          const opts = optionsOf(q)
+          const values = opts.map(optionValue)
+          const standard = values.map((v) => v !== null && standardInfo(v, q.key.tolerance).standard)
+          const idx = standard.flatMap((s, i) => (s ? [i] : []))
+          const pool = idx.length === 0 || idx.length === opts.length ? [0, 1, 2, 3] : idx
+          const choice = pool[Math.floor(mulberry32(Math.imul(n ^ 0x7f4a7c15, 0x94d049bb))() * pool.length)] ?? 0
+          if (checkChoice(q, choice)) right++
+          // the key's pair: the key and the option with its digits, the only standard ones
+          const key = values[answerOf(q)]
+          if (idx.length === 2 && key !== null && key !== undefined && idx.includes(answerOf(q))) {
+            const other = values[idx.find((i) => i !== q.answer) ?? -1]
+            if (other !== null && other !== undefined && other.digits === key.digits) onlyPair++
+          }
+        })
+        expect(rate(right, qs.length), `${kind}, count ${count}: a random standard option`).toBeLessThan(0.4)
+        expect(rate(onlyPair, qs.length), `${kind}, count ${count}: only the key's pair standard`).toBeLessThan(0.35)
       }
     }
   })

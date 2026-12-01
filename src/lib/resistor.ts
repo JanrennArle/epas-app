@@ -550,6 +550,49 @@ function shifted(v: Ohms, by: number): Ohms {
   return ohms(v.digits, v.exp + by)
 }
 
+/** The next value up (step 1) or down (step -1) in a standard value's own series, across a decade if need be. */
+function seriesNeighbour(value: Ohms, tolerance: number, step: number): Ohms | null {
+  const list = SERIES_VALUES[seriesFor(tolerance)].map(threeDigit)
+  const n = digitCount(value.digits)
+  const m = value.digits / 10 ** (n - 3)
+  const e = value.exp + n - 3
+  const i = list.indexOf(m)
+  if (i === -1) return null
+  const j = i + step
+  const last = list[list.length - 1]
+  const first = list[0]
+  if (j < 0) return last === undefined ? null : ohms(last, e - 1)
+  if (j >= list.length) return first === undefined ? null : ohms(first, e + 1)
+  const c = list[j]
+  return c === undefined ? null : ohms(c, e)
+}
+
+/**
+ * Candidates for the square's second mistake, each with digits other than
+ * the key's so it cannot sit on the key's own line. The key and its slip are
+ * always standard values, and the lab's Decode tab names a standard value,
+ * so a non-standard second mistake would let a student who knows the series
+ * narrow four options to two. Standard values come first: the standard
+ * entries of mistakeValues in its order, then of fallbackValues, then the
+ * key's neighbour in its own series (a band misread as the colour that gives
+ * the neighbouring standard value). The rest only when none of those fits.
+ */
+function secondMistakes(bands: readonly BandColour[], key: Decoded, step: number): Ohms[] {
+  const own = (v: Ohms) => v.digits !== key.value.digits
+  const standard = (v: Ohms) => standardInfo(v, key.tolerance).standard
+  const mistakes = mistakeValues(bands).filter(own)
+  const fallbacks = fallbackValues(bands).filter(own)
+  const neighbours: Ohms[] = []
+  for (const s of [step, -step]) {
+    const v = seriesNeighbour(key.value, key.tolerance, s)
+    if (v !== null && own(v)) neighbours.push(v)
+  }
+  return [
+    ...mistakes.filter(standard), ...fallbacks.filter(standard), ...neighbours,
+    ...mistakes.filter((v) => !standard(v)), ...fallbacks.filter((v) => !standard(v)),
+  ]
+}
+
 /**
  * The three wrong options, as two mistakes crossed. If every wrong option
  * were one mistake away from the key, the key would be the one option that
@@ -557,13 +600,14 @@ function shifted(v: Ohms, by: number): Ohms {
  * reading a band. So the options are a square: the key, the key with the
  * multiplier one out, a second mistake, and that second mistake with the same
  * multiplier slip. Each option then shares exactly as much with the others as
- * the key does. The second mistake is a different set of digits (the
- * likeliest of mistakeValues) or, for a range, the wrong tolerance.
+ * the key does. The second mistake is a different set of digits (see
+ * secondMistakes) or, for a range, the wrong tolerance.
  */
 function squareOptions(rand: () => number, kind: QuestionKind, bands: BandColour[], key: Decoded): QuizOption[] | null {
   const count: BandCount = bands.length === 5 ? 5 : 4
   const t = key.tolerance
   const up = rand() < 0.5 ? 1 : -1
+  const step = rand() < 0.5 ? 1 : -1
   for (const by of [up, -up]) {
     const slip = shifted(key.value, by)
     const slipOption = asOption(kind, slip, count, t)
@@ -572,9 +616,7 @@ function squareOptions(rand: () => number, kind: QuestionKind, bands: BandColour
       const t2 = wrongTolerance(count, t)
       return [slipOption, rangeOption(key.value, t2), rangeOption(slip, t2)]
     }
-    for (const m of [...mistakeValues(bands), ...fallbackValues(bands)]) {
-      // a different set of digits, so it cannot sit on the key's own line
-      if (m.digits === key.value.digits) continue
+    for (const m of secondMistakes(bands, key, step)) {
       const a = asOption(kind, m, count, t)
       const b = asOption(kind, shifted(m, by), count, t)
       if (a !== null && b !== null) return [slipOption, a, b]
