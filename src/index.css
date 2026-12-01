@@ -1195,6 +1195,8 @@ body.lab-fullscreen { overflow: hidden; }
 .rcc-drawing { display: block; width: 100%; max-width: 480px; height: auto; margin: 0 auto; }
 .rcc-band { cursor: pointer; }
 .rcc-band:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rcc-bandsel { display: flex; gap: 6px; justify-content: center; }
+.rcc-bandsel .rcc-swatch { flex: 1 1 0; min-width: 44px; max-width: 96px; }
 .rcc-picker { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .rcc-swatch {
   display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 56px; min-height: 56px; padding: 6px 8px;

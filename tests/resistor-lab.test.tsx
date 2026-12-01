@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { ResistorLab } from '../src/interactives/resistor/ResistorLab'
 import { COLOURS } from '../src/lib/resistor'
+import { ResistorDrawing } from '../src/interactives/resistor/ResistorDrawing'
 
 const open = () => render(<ResistorLab moduleId="labs" />)
 const btn = (name: string) => screen.getByRole('button', { name })
@@ -102,6 +103,29 @@ describe('Resistor lab: Decode tab', () => {
     fireEvent.click(btn('Quiz'))
     expect(set).not.toHaveBeenCalled()
     set.mockRestore()
+  })
+})
+
+describe('Resistor drawing: tap strips', () => {
+  const cases: Array<[number, boolean]> = [[4, false], [4, true], [5, false], [5, true]]
+  it.each(cases)('%i bands, flipped %s: strips tile the body without overlap', (n, flipped) => {
+    const bands = Array.from({ length: n }, () => 'brown' as const)
+    const { container } = render(<ResistorDrawing bands={bands} flipped={flipped} onSelect={() => {}} label="r" />)
+    const strips = Array.from(container.querySelectorAll('rect.rcc-hit'))
+      .map((r) => ({ x: Number(r.getAttribute('x')), w: Number(r.getAttribute('width')) }))
+      .sort((a, b) => a.x - b.x)
+    expect(strips).toHaveLength(n)
+    expect(strips[0]?.x).toBe(62)
+    for (let i = 1; i < n; i++) expect((strips[i - 1]?.x ?? 0) + (strips[i - 1]?.w ?? 0)).toBeCloseTo(strips[i]?.x ?? -1, 9)
+    const last = strips[n - 1]
+    expect((last?.x ?? 0) + (last?.w ?? 0)).toBe(238)
+  })
+
+  it('offers a selector button for every band', () => {
+    open()
+    expect(bandButtons()).toHaveLength(4)
+    fireEvent.click(btn('5 bands'))
+    expect(bandButtons()).toHaveLength(5)
   })
 })
 

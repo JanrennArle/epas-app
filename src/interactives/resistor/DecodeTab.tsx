@@ -4,6 +4,7 @@ import {
   allowedColours, convertBands, DECODE_START, decode, explain, formatValue, standardInfo,
 } from '../../lib/resistor'
 import type { BandCount } from '../../lib/resistor'
+import { BAND_HEX } from '../meter/parts'
 import { BandPicker } from './BandPicker'
 import { CheatSheet } from './CheatSheet'
 import { ResistorDrawing } from './ResistorDrawing'
@@ -38,6 +39,14 @@ export function DecodeTab({ count, sheet }: { count: BandCount; sheet: boolean }
           onSelect={setPicked}
           label={`Resistor with ${count} bands. Choose a band to change its colour.`}
         />
+        <div className="rcc-bandsel" role="group" aria-label="Choose a band">
+          {bands.map((c, i) => (
+            <button key={i} type="button" className="rcc-swatch" aria-pressed={i === selected} aria-label={`Band ${i + 1}, ${c}`} onClick={() => setPicked(i)}>
+              <span className="rcc-chip" style={{ background: BAND_HEX[c] }} aria-hidden />
+              <span aria-hidden>Band {i + 1}</span>
+            </button>
+          ))}
+        </div>
         <BandPicker
           colours={allowedColours(selected, count)}
           value={current}
