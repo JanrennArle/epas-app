@@ -409,6 +409,17 @@ const ALL_KINDS: readonly QuestionKind[] = ['read-choose', 'read-type', 'mark', 
 /** The multipliers LO2 teaches: gold, then black to blue. Silver never keys a quiz. */
 const QUIZ_MULTIPLIER_EXPS: readonly number[] = [-1, 0, 1, 2, 3, 4, 5, 6]
 
+/**
+ * The multipliers a key may use: gold up to the one that keeps the key under
+ * 10 megohms, the largest value a bench part in this course carries. Four
+ * bands stop at green (9.1 megohms at most), five at yellow (9.76 megohms).
+ * Wrong options are held to the same range (see inKeyRange).
+ */
+const KEY_MULTIPLIER_EXPS: Record<BandCount, readonly number[]> = {
+  4: [-1, 0, 1, 2, 3, 4, 5],
+  5: [-1, 0, 1, 2, 3, 4],
+}
+
 /** LO2's colours only: the quiz never marks a student on a colour no lesson taught. */
 function taughtBands(bands: readonly BandColour[]): boolean {
   if (decode(bands) === null) return false
@@ -436,7 +447,7 @@ function drawKey(seed: number, count: QuizCount): { bands: BandColour[]; key: De
   const mantissas = seriesValues(bandCount === 5 ? 'E96' : tolerance === 10 ? 'E12' : 'E24')
   for (;;) {
     const m = pick(rand, mantissas)
-    const exp = pick(rand, QUIZ_MULTIPLIER_EXPS)
+    const exp = pick(rand, KEY_MULTIPLIER_EXPS[bandCount])
     if (m === undefined || exp === undefined) continue
     const value = ohms(m, exp)
     if (isExcluded(value)) continue
@@ -531,9 +542,25 @@ function fallbackValues(bands: readonly BandColour[]): Ohms[] {
   return out
 }
 
+/**
+ * Whether a value lies where a key of this band count can: from the smallest
+ * gold key (1 ohm on four bands, 10 ohms on five) to under 10 megohms. Every
+ * option is held to it too, because an option a key can never be is one a
+ * student can strike out without reading a band: once keys stopped at 10
+ * megohms, a multiplier slip above it was never right, and "pick among the
+ * options inside the key range" scored 0.30 to 0.32.
+ */
+function inKeyRange(v: Ohms, count: BandCount): boolean {
+  // the power of ten of the leading digit, in whole integers
+  const lead = v.exp + digitCount(v.digits) - 1
+  const low = Math.min(...KEY_MULTIPLIER_EXPS[count]) + count - 3
+  return lead >= low && lead <= 6
+}
+
 /** A value as an option of this kind at this tolerance, or null when the quiz may not show it. */
 function asOption(kind: QuestionKind, v: Ohms, count: BandCount, tolerance: number): QuizOption | null {
   if (isExcluded(v)) return null
+  if (!inKeyRange(v, count)) return null
   if (kind === 'range') return rangeOption(v, tolerance)
   if (kind === 'mark') {
     const r = encode(v, count, tolerance)
@@ -593,10 +620,16 @@ function secondMistakes(bands: readonly BandColour[], key: Decoded, step: number
     const v = seriesNeighbour(key.value, key.tolerance, s)
     if (v !== null && own(v)) neighbours.push(v)
   }
-  return [
+  const ordered = [
     ...mistakes.filter(standard), ...fallbacks.filter(standard), ...neighbours,
     ...mistakes.filter((v) => !standard(v)), ...fallbacks.filter((v) => !standard(v)),
   ]
+  // As many significant digits as the key first, keeping the order within each
+  // group. A five-band key is three digits, and a two-digit second mistake
+  // (the third band read as the multiplier) left "the option with the most
+  // digits" or "the one not in E24" a third of the time.
+  const same = (v: Ohms) => digitCount(v.digits) === digitCount(key.value.digits)
+  return [...ordered.filter(same), ...ordered.filter((v) => !same(v))]
 }
 
 /**

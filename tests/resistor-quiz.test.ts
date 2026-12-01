@@ -52,6 +52,20 @@ function optionKey(o: QuizOption): string {
   return `r:${o.min.digits}e${o.min.exp}-${o.max.digits}e${o.max.exp}`
 }
 
+/** The value an option stands for: a range by its centre. */
+function optionValue(o: QuizOption): Ohms | null {
+  if (o.kind === 'value') return o.value
+  if (o.kind === 'bands') return decode(o.bands)?.value ?? null
+  const mid = (toNumber(o.min) + toNumber(o.max)) / 2
+  return parseValue(String(Number(mid.toPrecision(12))))
+}
+
+/** A seeded pick from a pool, standing for a student who guesses among the options a rule leaves. Every option when the rule leaves none or all. */
+function guessAmong(pool: number[], n: number, salt: number): number {
+  const p = pool.length === 0 || pool.length === 4 ? [0, 1, 2, 3] : pool
+  return p[Math.floor(mulberry32(Math.imul(n ^ salt, 0x94d049bb))() * p.length)] ?? 0
+}
+
 function keyOption(q: Question): QuizOption {
   if (q.kind === 'read-choose') return { kind: 'value', value: q.key.value }
   if (q.kind === 'mark') return { kind: 'bands', bands: q.keyBands }
@@ -262,6 +276,16 @@ describe('makeQuestion: guards', () => {
   // 5 percent misreading, so the key was always one of the two narrowest
   // ranges and "pick the narrowest" scored 0.51. A range's relative width
   // (max minus min over max plus min) must not point at the key either way.
+  // Found in the whole-branch review: a five-band key is always three
+  // significant digits (E96), while the second mistake was sometimes a
+  // two-digit E24 value (the third band read as the multiplier). Over 4000
+  // seeds "pick the option with the most significant digits" scored 0.334 on
+  // read-choose, 0.315 on mark and 0.334 on range, and "pick an option not
+  // standard at 5 percent" 0.345 on read-choose. The second mistake now
+  // prefers the key's own number of significant digits, and both choosers sit
+  // at chance (0.24 to 0.25). They are held under 0.28, not 0.4: the defect
+  // itself measured 0.32 to 0.35, and still 0.29 to 0.30 once guard 13's key
+  // range removed some of its options, so a looser bound would pass against it.
   it('does not make the key the centre of its wrong options', () => {
     const magnitude = (o: QuizOption): number => {
       if (o.kind === 'value') return toNumber(o.value)
@@ -297,19 +321,37 @@ describe('makeQuestion: guards', () => {
       const sorted = [...m].sort((a, b) => a - b)
       return m.indexOf(sorted[r] ?? 0)
     }
-    const strategies: Array<[string, (opts: QuizOption[]) => number]> = [
-      ['the option most in common with the others', mostInCommon],
-      ['the option ten times above and below another', bracketed],
-      ['the narrowest range', byWidth((w) => Math.min(...w))],
-      ['the widest range', byWidth((w) => Math.max(...w))],
-      ...[0, 1, 2, 3].map((r): [string, (opts: QuizOption[]) => number] => [`the option ranked ${r + 1} by size`, byRank(r)]),
+    const significant = (o: QuizOption): number => {
+      const v = optionValue(o)
+      return v === null ? 0 : String(v.digits).length
+    }
+    const mostDigits = (opts: QuizOption[], n: number): number => {
+      const d = opts.map(significant)
+      const top = Math.max(...d)
+      return guessAmong(d.flatMap((x, i) => (x === top ? [i] : [])), n, 0x3b9aca07)
+    }
+    const notStandardAtFive = (opts: QuizOption[], n: number): number => {
+      const off = opts.map((o) => {
+        const v = optionValue(o)
+        return v !== null && !standardInfo(v, 5).standard
+      })
+      return guessAmong(off.flatMap((x, i) => (x ? [i] : [])), n, 0x2c1b3c6d)
+    }
+    const strategies: Array<[string, (opts: QuizOption[], n: number) => number, number]> = [
+      ['the option most in common with the others', mostInCommon, 0.4],
+      ['the option ten times above and below another', bracketed, 0.4],
+      ['the narrowest range', byWidth((w) => Math.min(...w)), 0.4],
+      ['the widest range', byWidth((w) => Math.max(...w)), 0.4],
+      ...[0, 1, 2, 3].map((r): [string, (opts: QuizOption[]) => number, number] => [`the option ranked ${r + 1} by size`, byRank(r), 0.4]),
+      ['the option with the most significant digits', mostDigits, 0.28],
+      ['an option not standard at 5 percent', notStandardAtFive, 0.28],
     ]
     for (const count of COUNTS) {
       for (const kind of CHOICE_KINDS) {
         const qs = run(count, [kind])
-        for (const [name, choose] of strategies) {
-          const r = rate(qs.filter((q) => checkChoice(q, choose(optionsOf(q)))).length, qs.length)
-          expect(r, `${kind}, count ${count}: ${name}`).toBeLessThan(0.4)
+        for (const [name, choose, bound] of strategies) {
+          const r = rate(qs.filter((q, n) => checkChoice(q, choose(optionsOf(q), n))).length, qs.length)
+          expect(r, `${kind}, count ${count}: ${name}`).toBeLessThan(bound)
         }
       }
     }
@@ -321,12 +363,6 @@ describe('makeQuestion: guards', () => {
   // "A standard value" or "Not a standard value". A student who only knows the
   // series could then narrow four options to two without reading the bands.
   it('does not let standard values narrow the options', () => {
-    const optionValue = (o: QuizOption): Ohms | null => {
-      if (o.kind === 'value') return o.value
-      if (o.kind === 'bands') return decode(o.bands)?.value ?? null
-      const mid = (toNumber(o.min) + toNumber(o.max)) / 2
-      return parseValue(String(Number(mid.toPrecision(12))))
-    }
     for (const count of COUNTS) {
       for (const kind of CHOICE_KINDS) {
         const qs = run(count, [kind])
@@ -351,6 +387,38 @@ describe('makeQuestion: guards', () => {
         expect(rate(onlyPair, qs.length), `${kind}, count ${count}: only the key's pair standard`).toBeLessThan(0.35)
       }
     }
+  })
+
+  // Guard 13. Ruling R12: a quiz key stays under 10 megohms, the largest
+  // value a part in this course carries: four bands up to a green multiplier
+  // (9.1 megohms), five up to yellow (9.76 megohms), and down to gold as
+  // before. Every wrong option is held to the same range, because once keys
+  // stopped at 10 megohms an option above it was never right, and guessing
+  // among the options inside the key range scored 0.30 to 0.32 (measured
+  // over 2000 seeds before the options were held to it).
+  it('keeps every key and every option inside the key range', () => {
+    const floor: Record<4 | 5, number> = { 4: 1, 5: 10 }
+    const keyMultipliers: Record<4 | 5, BandColour[]> = {
+      4: ['gold', 'black', 'brown', 'red', 'orange', 'yellow', 'green'],
+      5: ['gold', 'black', 'brown', 'red', 'orange', 'yellow'],
+    }
+    let top = 0
+    for (const count of COUNTS) {
+      for (const q of run(count)) {
+        const n = q.keyBands.length === 5 ? 5 : 4
+        expect(keyMultipliers[n]).toContain(q.keyBands[n - 2])
+        top = Math.max(top, toNumber(q.key.value))
+        for (const o of [keyOption(q), ...optionsOf(q)]) {
+          const v = optionValue(o)
+          expect(v).not.toBeNull()
+          if (v === null) continue
+          expect(toNumber(v), optionText(o)).toBeGreaterThanOrEqual(floor[n] * (1 - 1e-9))
+          expect(toNumber(v), optionText(o)).toBeLessThan(10_000_000)
+        }
+      }
+    }
+    // the cap is reached, so the guard is not passing on a range that shrank by accident
+    expect(top).toBeGreaterThanOrEqual(1_000_000)
   })
 
   // Guard 8. Defect held: a test resistor shown in practice. A bank item's or
