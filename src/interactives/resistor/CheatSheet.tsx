@@ -1,10 +1,12 @@
 import { COLOURS } from '../../lib/resistor'
 import { BAND_HEX } from '../meter/parts'
 
+const PREFIX = ['', ' k', ' M', ' G']
+
+/** A multiplier the way the spec's table prints it: × 1, × 10, × 100, × 1 k ... × 1 G, × 0.1, × 0.01. */
 function times(exp: number): string {
-  if (exp === -1) return '× 0.1'
-  if (exp === -2) return '× 0.01'
-  return `× 1${'0'.repeat(exp)}`
+  if (exp < 0) return `× 0.${'0'.repeat(-exp - 1)}1`
+  return `× 1${'0'.repeat(exp % 3)}${PREFIX[Math.floor(exp / 3)] ?? ''}`
 }
 
 /** The printed colour table, one row per colour. A student's reference, never marked. */

@@ -9,23 +9,42 @@ import { ResistorDrawing } from '../src/interactives/resistor/ResistorDrawing'
 const open = () => render(<ResistorLab moduleId="labs" />)
 const btn = (name: string) => screen.getByRole('button', { name })
 const bandButtons = () => screen.queryAllByRole('button', { name: /^Band \d/ })
+// Decode's own text, scoped so a value on the hidden Quiz tab's options (drawn from the clock) can never match too
+const dec = () => within(screen.getByRole('region', { name: 'Decode' }))
 
 describe('Resistor lab: Decode tab', () => {
   it('opens on Decode with the starting resistor read out and the cheat sheet showing', () => {
     open()
-    expect(screen.getByText('3.9 kΩ')).toBeInTheDocument()
-    expect(screen.getByText('3.9 kilohms')).toBeInTheDocument()
-    expect(screen.getByText(/3\.705 kΩ to 4\.095 kΩ/)).toBeInTheDocument()
-    expect(screen.getByText(/A standard value/)).toBeInTheDocument()
+    expect(dec().getByText('3.9 kΩ')).toBeInTheDocument()
+    expect(dec().getByText('3.9 kilohms')).toBeInTheDocument()
+    expect(dec().getByText(/3\.705 kΩ to 4\.095 kΩ/)).toBeInTheDocument()
+    expect(dec().getByText(/A standard value/)).toBeInTheDocument()
     const table = screen.getByRole('table')
     for (const row of COLOURS) expect(within(table).getByText(row.colour)).toBeInTheDocument()
+  })
+
+  // Ruling R13b: the multiplier column reads the way the spec's table prints it, never as a run of zeros.
+  it('prints each multiplier with a unit prefix, the way the spec table does', () => {
+    open()
+    const expected: Record<string, string> = {
+      black: '× 1', brown: '× 10', red: '× 100', orange: '× 1 k', yellow: '× 10 k', green: '× 100 k',
+      blue: '× 1 M', violet: '× 10 M', grey: '× 100 M', white: '× 1 G', gold: '× 0.1', silver: '× 0.01',
+    }
+    const table = screen.getByRole('table')
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(COLOURS.length)
+    rows.forEach((row, i) => {
+      const colour = COLOURS[i]?.colour ?? ''
+      const cells = within(row).getAllByRole('cell')
+      expect(cells[1]?.textContent, colour).toBe(expected[colour])
+    })
   })
 
   it('changing a band re-reads the value, marks the swatch and renames the band', () => {
     open()
     fireEvent.click(btn('Band 3, red'))
     fireEvent.click(btn('orange'))
-    expect(screen.getByText('39 kΩ')).toBeInTheDocument()
+    expect(dec().getByText('39 kΩ')).toBeInTheDocument()
     expect(btn('orange')).toHaveAttribute('aria-pressed', 'true')
     expect(btn('Band 3, orange')).toBeInTheDocument()
   })
@@ -56,17 +75,17 @@ describe('Resistor lab: Decode tab', () => {
     expect(bandButtons()).toHaveLength(4)
     fireEvent.click(btn('5 bands'))
     expect(bandButtons()).toHaveLength(5)
-    expect(screen.getByText('3.9 kΩ')).toBeInTheDocument()
+    expect(dec().getByText('3.9 kΩ')).toBeInTheDocument()
     fireEvent.click(btn('4 bands'))
     expect(bandButtons()).toHaveLength(4)
-    expect(screen.getByText('3.9 kΩ')).toBeInTheDocument()
+    expect(dec().getByText('3.9 kΩ')).toBeInTheDocument()
 
     fireEvent.click(btn('5 bands'))
     fireEvent.click(btn('Band 3, black'))
     fireEvent.click(btn('green'))
-    expect(screen.getByText('3.95 kΩ')).toBeInTheDocument()
+    expect(dec().getByText('3.95 kΩ')).toBeInTheDocument()
     fireEvent.click(btn('4 bands'))
-    expect(screen.getByText('3.9 kΩ')).toBeInTheDocument()
+    expect(dec().getByText('3.9 kΩ')).toBeInTheDocument()
     expect(btn('Band 3, red')).toBeInTheDocument()
   })
 
@@ -77,7 +96,7 @@ describe('Resistor lab: Decode tab', () => {
     fireEvent.click(btn('Quiz'))
     expect(screen.queryByRole('button', { name: 'Band 3, orange' })).toBeNull()
     fireEvent.click(btn('Decode'))
-    expect(screen.getByText('39 kΩ')).toBeInTheDocument()
+    expect(dec().getByText('39 kΩ')).toBeInTheDocument()
     expect(btn('Band 3, orange')).toBeInTheDocument()
   })
 
