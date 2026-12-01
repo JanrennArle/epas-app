@@ -2,6 +2,7 @@
 // float here: `{ digits, exp }` means digits x 10^exp, so 3.9 kilohms is
 // { digits: 39, exp: 2 } and 0.47 ohms is { digits: 47, exp: -2 }.
 import type { BandColour } from './samples'
+import { mulberry32 } from './samples'
 
 export type BandCount = 4 | 5
 
@@ -45,6 +46,11 @@ export function tolerancesFor(count: BandCount): number[] {
 
 function rowOf(colour: BandColour): ColourRow | undefined {
   return COLOURS.find((r) => r.colour === colour)
+}
+
+function rowAt(bands: readonly BandColour[], i: number): ColourRow | undefined {
+  const c = bands[i]
+  return c === undefined ? undefined : rowOf(c)
 }
 
 function digitColours(): BandColour[] {
@@ -347,4 +353,309 @@ export function standardInfo(value: Ohms, tolerance: number): { series: Series; 
     if (first !== undefined) above = ohms(first, e + 1)
   }
   return { series, standard: false, below, above }
+}
+
+// ---- the practice quiz ----
+
+/**
+ * Every resistor value Module 1 uses as a colour code or tolerance case. The
+ * quiz never draws or lists one, in any band count or tolerance, because a
+ * student who practised it here would answer the test from memory.
+ * tests/resistor-quiz.test.ts rebuilds this list from the content.
+ */
+export const EXCLUDED_VALUES: readonly Ohms[] = [
+  ohms(27, 1), /* 270 ohms: the pre-test, red, violet, brown, gold */
+  ohms(1, 4), /* 10 kilohms: the post-test, brown, black, orange, gold */
+  ohms(47, 2), /* 4.7 kilohms: LO2's formative item and LO3's */
+  ohms(15, 4), /* 150 kilohms: LO2's worked example */
+  ohms(56, -1), /* 5.6 ohms: LO2's gold multiplier example */
+  ohms(22, 2), /* 2.2 kilohms: LO2's five-band example */
+  ohms(1, 3), /* 1 kilohm: LO3's worked example */
+  ohms(22, 1), /* 220 ohms: LO3's second part */
+]
+
+export function isExcluded(v: Ohms): boolean {
+  return EXCLUDED_VALUES.some((x) => sameValue(x, v))
+}
+
+export type QuestionKind = 'read-choose' | 'read-type' | 'mark' | 'range'
+
+/** flipped: the tolerance band is drawn on the left. */
+export interface QuizResistor { bands: BandColour[]; flipped: boolean }
+
+export type QuizOption =
+  | { kind: 'value'; value: Ohms }
+  | { kind: 'bands'; bands: BandColour[] }
+  | { kind: 'range'; min: Ohms; max: Ohms; tolerance: number }
+
+export interface Question {
+  kind: QuestionKind
+  key: Decoded
+  keyBands: BandColour[]
+  /** Every kind but 'mark'. */
+  resistor?: QuizResistor
+  /** Four, every kind but 'read-type'. */
+  options?: QuizOption[]
+  /** Index of the key in options. */
+  answer?: number
+}
+
+export type QuizCount = 4 | 5 | 'both'
+
+const ALL_KINDS: readonly QuestionKind[] = ['read-choose', 'read-type', 'mark', 'range']
+
+/** The multipliers LO2 teaches: gold, then black to blue. Silver never keys a quiz. */
+const QUIZ_MULTIPLIER_EXPS: readonly number[] = [-1, 0, 1, 2, 3, 4, 5, 6]
+
+/** LO2's colours only: the quiz never marks a student on a colour no lesson taught. */
+function taughtBands(bands: readonly BandColour[]): boolean {
+  if (decode(bands) === null) return false
+  const n = bands.length
+  const mult = rowAt(bands, n - 2)
+  const tol = bands[n - 1]
+  if (mult === undefined || !QUIZ_MULTIPLIER_EXPS.includes(mult.multiplierExp)) return false
+  return n === 4 ? tol === 'gold' || tol === 'silver' : tol === 'brown'
+}
+
+/** Each stream of a question has its own constants, so no one choice can follow another. */
+function stream(seed: number, c: number, d: number): () => number {
+  return mulberry32(Math.imul(seed ^ c, d))
+}
+
+function pick<T>(rand: () => number, list: readonly T[]): T | undefined {
+  return list[Math.floor(rand() * list.length)]
+}
+
+/** The value stream: band count, tolerance, then value, redrawn while excluded. */
+function drawKey(seed: number, count: QuizCount): { bands: BandColour[]; key: Decoded } {
+  const rand = stream(seed, 0x5bd1e995, 0x27d4eb2f)
+  const bandCount: BandCount = count === 'both' ? (rand() < 0.5 ? 4 : 5) : count
+  const tolerance = bandCount === 5 ? 1 : rand() < 0.5 ? 5 : 10
+  const mantissas = seriesValues(bandCount === 5 ? 'E96' : tolerance === 10 ? 'E12' : 'E24')
+  for (;;) {
+    const m = pick(rand, mantissas)
+    const exp = pick(rand, QUIZ_MULTIPLIER_EXPS)
+    if (m === undefined || exp === undefined) continue
+    const value = ohms(m, exp)
+    if (isExcluded(value)) continue
+    const r = encode(value, bandCount, tolerance)
+    if (!r.ok) continue
+    const key = decode(r.bands)
+    if (key !== null) return { bands: r.bands, key }
+  }
+}
+
+const NEIGHBOURS: ReadonlyArray<readonly [BandColour, BandColour]> = [
+  ['red', 'orange'], ['brown', 'red'], ['blue', 'violet'], ['grey', 'white'],
+]
+
+/**
+ * The values a student gets by a real mistake, most likely first: the
+ * multiplier off by one, read from the wrong end, five bands read as four,
+ * gold taken as a zero, a neighbouring colour on the first then the second
+ * digit, then a hundred times out. Raw: it may hold the key, repeats and
+ * excluded values, which makeQuestion drops.
+ */
+export function mistakeValues(bands: readonly BandColour[]): Ohms[] {
+  const d = decode(bands)
+  if (d === null) return []
+  const v = d.value
+  const out: Ohms[] = [ohms(v.digits, v.exp + 1), ohms(v.digits, v.exp - 1)]
+  const reversed = decode([...bands].reverse())
+  if (reversed !== null) out.push(reversed.value)
+  const places = bands.length - 2
+  const digitOf = (c: BandColour | undefined) => (c === undefined ? undefined : rowOf(c)?.digit)
+  if (bands.length === 5) {
+    // the third digit taken as the multiplier
+    const a = digitOf(bands[0])
+    const b = digitOf(bands[1])
+    const c = digitOf(bands[2])
+    if (a !== undefined && b !== undefined && c !== undefined) out.push(ohms(a * 10 + b, c))
+  }
+  const multExp = rowAt(bands, places)?.multiplierExp
+  if (multExp !== undefined && multExp < 0) {
+    // gold read as one zero, silver as two
+    let digits = 0
+    for (let i = 0; i < places; i++) digits = digits * 10 + (digitOf(bands[i]) ?? 0)
+    out.push(ohms(digits, -multExp))
+  }
+  for (const place of [0, 1]) {
+    for (const [x, y] of NEIGHBOURS) {
+      const c = bands[place]
+      const swap = c === x ? y : c === y ? x : undefined
+      if (swap === undefined) continue
+      const next = [...bands]
+      next[place] = swap
+      const e = decode(next)
+      if (e !== null) out.push(e.value)
+    }
+  }
+  out.push(ohms(v.digits, v.exp + 2), ohms(v.digits, v.exp - 2))
+  return out
+}
+
+function rangeOption(value: Ohms, tolerance: number): QuizOption {
+  const h = Math.round(tolerance * 100)
+  return {
+    kind: 'range', tolerance,
+    min: ohms(value.digits * (10000 - h), value.exp - 4),
+    max: ohms(value.digits * (10000 + h), value.exp - 4),
+  }
+}
+
+/**
+ * When the real mistakes run out (dropped as the key, a repeat, excluded or
+ * not writable in taught colours): a digit read as the colour beside it in
+ * the table, then the multiplier three out.
+ */
+function fallbackValues(bands: readonly BandColour[]): Ohms[] {
+  const d = decode(bands)
+  if (d === null) return []
+  const out: Ohms[] = []
+  const places = bands.length - 2
+  for (let place = 0; place < places; place++) {
+    const digit = rowAt(bands, place)?.digit
+    if (digit === undefined) continue
+    for (const step of [1, -1]) {
+      const row = COLOURS.find((r) => r.digit === digit + step)
+      if (row === undefined) continue
+      const next = [...bands]
+      next[place] = row.colour
+      const e = decode(next)
+      if (e !== null) out.push(e.value)
+    }
+  }
+  out.push(ohms(d.value.digits, d.value.exp + 3), ohms(d.value.digits, d.value.exp - 3))
+  return out
+}
+
+/** A value as an option of this kind at this tolerance, or null when the quiz may not show it. */
+function asOption(kind: QuestionKind, v: Ohms, count: BandCount, tolerance: number): QuizOption | null {
+  if (isExcluded(v)) return null
+  if (kind === 'range') return rangeOption(v, tolerance)
+  if (kind === 'mark') {
+    const r = encode(v, count, tolerance)
+    return r.ok && taughtBands(r.bands) ? { kind: 'bands', bands: r.bands } : null
+  }
+  return { kind: 'value', value: v }
+}
+
+/** The tolerance a student misreads the key's as: gold read as 10 percent, silver as 5, brown as 5. */
+function wrongTolerance(count: BandCount, tolerance: number): number {
+  if (count === 5) return 5
+  return tolerance === 5 ? 10 : 5
+}
+
+function shifted(v: Ohms, by: number): Ohms {
+  return ohms(v.digits, v.exp + by)
+}
+
+/**
+ * The three wrong options, as two mistakes crossed. If every wrong option
+ * were one mistake away from the key, the key would be the one option that
+ * shares something with all the others, and a student could find it without
+ * reading a band. So the options are a square: the key, the key with the
+ * multiplier one out, a second mistake, and that second mistake with the same
+ * multiplier slip. Each option then shares exactly as much with the others as
+ * the key does. The second mistake is a different set of digits (the
+ * likeliest of mistakeValues) or, for a range, the wrong tolerance.
+ */
+function squareOptions(rand: () => number, kind: QuestionKind, bands: BandColour[], key: Decoded): QuizOption[] | null {
+  const count: BandCount = bands.length === 5 ? 5 : 4
+  const t = key.tolerance
+  const up = rand() < 0.5 ? 1 : -1
+  for (const by of [up, -up]) {
+    const slip = shifted(key.value, by)
+    const slipOption = asOption(kind, slip, count, t)
+    if (slipOption === null) continue
+    if (kind === 'range') {
+      const t2 = wrongTolerance(count, t)
+      return [slipOption, rangeOption(key.value, t2), rangeOption(slip, t2)]
+    }
+    for (const m of [...mistakeValues(bands), ...fallbackValues(bands)]) {
+      // a different set of digits, so it cannot sit on the key's own line
+      if (m.digits === key.value.digits) continue
+      const a = asOption(kind, m, count, t)
+      const b = asOption(kind, shifted(m, by), count, t)
+      if (a !== null && b !== null) return [slipOption, a, b]
+    }
+  }
+  return null
+}
+
+/** Only when the square cannot be built: the likeliest mistakes the quiz may show, in order. */
+function listOptions(kind: QuestionKind, bands: BandColour[], key: Decoded): QuizOption[] {
+  const count: BandCount = bands.length === 5 ? 5 : 4
+  const out: QuizOption[] = []
+  const used: Ohms[] = [key.value]
+  if (kind === 'range') out.push(rangeOption(key.value, wrongTolerance(count, key.tolerance)))
+  for (const v of [...mistakeValues(bands), ...fallbackValues(bands)]) {
+    if (out.length >= 3) break
+    if (used.some((u) => sameValue(u, v))) continue
+    const o = asOption(kind, v, count, key.tolerance)
+    if (o === null) continue
+    out.push(o)
+    used.push(v)
+  }
+  return out
+}
+
+function shuffle<T>(rand: () => number, list: T[]): T[] {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    const a = out[i]
+    const b = out[j]
+    if (a === undefined || b === undefined) continue
+    out[i] = b
+    out[j] = a
+  }
+  return out
+}
+
+/** The three wrong options, in an order of their own: no wrong option keeps a fixed place beside the key. */
+function wrongOptions(seed: number, kind: QuestionKind, bands: BandColour[], key: Decoded): QuizOption[] {
+  const rand = stream(seed, 0x2545f491, 0x4f6cdd1d)
+  return shuffle(rand, squareOptions(rand, kind, bands, key) ?? listOptions(kind, bands, key))
+}
+
+/**
+ * One practice question. Four seeded streams, each from its own constants:
+ * the value and band count, the kind, the orientation and the key's
+ * position, so neither the drawing's direction nor the key's place can
+ * follow the value.
+ */
+export function makeQuestion(seed: number, count: QuizCount, kinds: readonly QuestionKind[]): Question {
+  const { bands, key } = drawKey(seed, count)
+  const kind = pick(stream(seed, 0x1b873593, 0x85ebca6b), kinds.length > 0 ? kinds : ALL_KINDS) ?? 'read-choose'
+  const flipped = stream(seed, 0x68e31da4, 0xc2b2ae35)() < 0.5
+  const position = Math.floor(stream(seed, 0x3c6ef372, 0x9e3779b1)() * 4)
+  const q: Question = { kind, key, keyBands: bands }
+  if (kind !== 'mark') q.resistor = { bands: [...bands], flipped }
+  if (kind === 'read-type') return q
+  const keyOption: QuizOption = kind === 'read-choose' ? { kind: 'value', value: key.value }
+    : kind === 'mark' ? { kind: 'bands', bands: [...bands] }
+      : rangeOption(key.value, key.tolerance)
+  const options = wrongOptions(seed, kind, bands, key)
+  options.splice(position, 0, keyOption)
+  q.options = options
+  q.answer = position
+  return q
+}
+
+export function checkChoice(q: Question, index: number): boolean {
+  return q.answer !== undefined && index === q.answer
+}
+
+/** A typed reading, marked on value alone, so any correct way of writing it is right. */
+export function checkTyped(q: Question, text: string): boolean {
+  const v = parseValue(text)
+  return v !== null && sameValue(v, q.key.value)
+}
+
+/** What the screen prints for an option, and what the length guard measures. */
+export function optionText(o: QuizOption): string {
+  if (o.kind === 'value') return formatValue(o.value).symbol
+  if (o.kind === 'bands') return o.bands.join(', ')
+  return `${formatValue(o.min).symbol} to ${formatValue(o.max).symbol}`
 }
