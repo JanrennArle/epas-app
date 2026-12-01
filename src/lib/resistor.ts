@@ -726,6 +726,18 @@ export function makeQuestion(seed: number, count: QuizCount, kinds: readonly Que
   return q
 }
 
+/**
+ * What a student is told once a question is answered, never before: for a
+ * resistor drawn with its tolerance band on the left, first how to turn it
+ * round, in LO2's words, then the reading worked out. Shown before answering,
+ * the first line would say which end to read from.
+ */
+export const TURN_ROUND = 'The tolerance band, set apart by the wider gap, is on the left here. Turn the resistor so it is on your right, then read from the left.'
+
+export function feedbackLines(q: Question): string[] {
+  return q.resistor?.flipped === true ? [TURN_ROUND, ...explain(q.keyBands)] : explain(q.keyBands)
+}
+
 export function checkChoice(q: Question, index: number): boolean {
   return q.answer !== undefined && index === q.answer
 }

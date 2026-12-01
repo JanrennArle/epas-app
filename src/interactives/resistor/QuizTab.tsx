@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  checkChoice, checkTyped, explain, formatValue, makeQuestion, optionText, SPEED_ROUND_MS, speedSummary,
+  checkChoice, checkTyped, feedbackLines, formatValue, makeQuestion, optionText, SPEED_ROUND_MS, speedSummary,
 } from '../../lib/resistor'
 import type { BandCount, Question, QuestionKind, QuizCount, QuizOption } from '../../lib/resistor'
 import { Button, Chip } from '../../ui/kit'
@@ -62,6 +62,11 @@ export function QuizTab({ sheet, count = 4 }: { sheet: boolean; count?: BandCoun
   const [best, setBest] = useState(0)
   const [mark, setMark] = useState<{ correct: boolean } | null>(null)
   const asked = useRef(Date.now())
+  // where focus goes after the next render: the Next button once a practice
+  // question is answered, the new question's first control once Next is pressed
+  const focusTo = useRef<'next' | 'question' | null>(null)
+  const nextRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
 
   const effective: QuizCount = bands ?? count
   // a settings change draws a fresh question at once
@@ -81,6 +86,20 @@ export function QuizTab({ sheet, count = 4 }: { sheet: boolean; count?: BandCoun
     setTyped('')
     asked.current = Date.now()
   }
+
+  const next = () => {
+    focusTo.current = 'question'
+    fresh()
+  }
+
+  useEffect(() => {
+    const target = focusTo.current
+    if (target === null) return
+    focusTo.current = null
+    const box = target === 'next' ? nextRef.current : stageRef.current
+    const el = box?.querySelector<HTMLElement>(target === 'next' ? 'button' : 'button.rcc-opt, input')
+    el?.focus()
+  })
 
   const pickMode = (m: Mode) => {
     if (m === mode) return
@@ -119,6 +138,7 @@ export function QuizTab({ sheet, count = 4 }: { sheet: boolean; count?: BandCoun
 
   const answerPractice = (picked: number | null, correct: boolean) => {
     if (answered !== null) return
+    focusTo.current = 'next'
     setAnswered({ picked, correct })
     setTally((t) => ({ right: t.right + (correct ? 1 : 0), tried: t.tried + 1, streak: correct ? t.streak + 1 : 0 }))
   }
@@ -180,7 +200,7 @@ export function QuizTab({ sheet, count = 4 }: { sheet: boolean; count?: BandCoun
       )}
 
       {showQuestion && (
-        <div className="rcc-stage">
+        <div className="rcc-stage" ref={stageRef}>
           <p className="rcc-prompt">
             {q.kind === 'mark' ? `${PROMPTS.mark} ${formatValue(q.key.value).symbol}, ±${q.key.tolerance}%` : PROMPTS[q.kind]}
           </p>
@@ -236,11 +256,11 @@ export function QuizTab({ sheet, count = 4 }: { sheet: boolean; count?: BandCoun
       </div>
 
       {mode === 'practice' && answered !== null && (
-        <div className="rcc-read">
+        <div className="rcc-read" ref={nextRef}>
           <ol className="rcc-lines">
-            {explain(q.keyBands).map((l) => <li key={l}>{l}</li>)}
+            {feedbackLines(q).map((l) => <li key={l}>{l}</li>)}
           </ol>
-          <Button variant="primary" onClick={fresh}>Next resistor</Button>
+          <Button variant="primary" onClick={next}>Next resistor</Button>
         </div>
       )}
 

@@ -9,8 +9,8 @@ import { mulberry32 } from '../src/lib/samples'
 import { MODULES } from '../src/content/index'
 import { BANK } from '../src/content/bank/index'
 import {
-  DECODE_START, EXCLUDED_VALUES, decode, formatValue, isExcluded, makeQuestion, mistakeValues, checkChoice,
-  checkTyped, ohms, optionText, parseValue, sameValue, standardInfo, toNumber,
+  DECODE_START, EXCLUDED_VALUES, TURN_ROUND, decode, explain, feedbackLines, formatValue, isExcluded, makeQuestion,
+  mistakeValues, checkChoice, checkTyped, ohms, optionText, parseValue, sameValue, standardInfo, toNumber,
 } from '../src/lib/resistor'
 import type { Ohms, Question, QuestionKind, QuizCount, QuizOption } from '../src/lib/resistor'
 
@@ -565,6 +565,20 @@ describe('mistakeValues, checkTyped, checkChoice, optionText', () => {
     const d = decode(['brown', 'black', 'red', 'gold'])
     expect(d).not.toBeNull()
     if (d !== null) expect(optionText({ kind: 'range', min: d.min, max: d.max, tolerance: d.tolerance })).toBe('950 Ω to 1.05 kΩ')
+  })
+
+  it('leads the feedback with the turn-round line exactly when the drawing is flipped', () => {
+    let flipped = 0
+    for (const q of run()) {
+      const lines = feedbackLines(q)
+      if (q.resistor?.flipped === true) {
+        flipped++
+        expect(lines).toEqual([TURN_ROUND, ...explain(q.keyBands)])
+      } else {
+        expect(lines).toEqual(explain(q.keyBands))
+      }
+    }
+    expect(flipped).toBeGreaterThan(500)
   })
 
   it('has the eight excluded values and no others', () => {

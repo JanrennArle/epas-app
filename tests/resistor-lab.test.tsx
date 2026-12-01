@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { ResistorLab } from '../src/interactives/resistor/ResistorLab'
-import { COLOURS, explain, formatValue, makeQuestion, optionText } from '../src/lib/resistor'
-import type { QuestionKind } from '../src/lib/resistor'
+import { COLOURS, explain, feedbackLines, formatValue, makeQuestion, optionText, TURN_ROUND } from '../src/lib/resistor'
+import type { Question, QuestionKind } from '../src/lib/resistor'
 import { ResistorDrawing } from '../src/interactives/resistor/ResistorDrawing'
 
 const open = () => render(<ResistorLab moduleId="labs" />)
@@ -274,6 +274,26 @@ function baseFor(kind: QuestionKind, count: 4 | 5 = 4): number {
   throw new Error('no base found')
 }
 
+/** A base whose first practice question, and the one after it, at four bands, pass a test. */
+function baseWhere(test: (first: Question, second: Question) => boolean): number {
+  for (let b = 1000; b < 9000; b++) if (test(makeQuestion(b, 4, PRACTICE), makeQuestion(b + 1, 4, PRACTICE))) return b
+  throw new Error('no base found')
+}
+
+/** Answers the question on screen: its key for a choice, its value typed for a reading. */
+function answerKey(q: Question) {
+  const quiz = quizRegion()
+  if (q.kind === 'read-type') {
+    fireEvent.change(screen.getByLabelText('Your reading'), { target: { value: formatValue(q.key.value).symbol } })
+    fireEvent.click(btn('Check'))
+    return
+  }
+  const keyed = (q.options ?? [])[q.answer ?? 0]
+  if (keyed === undefined) throw new Error('no key')
+  const name = keyed.kind === 'bands' ? `Resistor with ${keyed.bands.length} bands: ${keyed.bands.join(', ')}` : optionText(keyed)
+  fireEvent.click(within(quiz).getByRole('button', { name }))
+}
+
 function openQuiz(base: number) {
   vi.spyOn(Date, 'now').mockReturnValue(base)
   open()
@@ -371,6 +391,90 @@ describe('Resistor lab: Quiz tab', () => {
     if (pick?.kind !== 'bands') throw new Error('bands')
     fireEvent.click(within(quiz).getByRole('button', { name: `Resistor with 4 bands: ${pick.bands.join(', ')}` }))
     expect(quiz).toHaveTextContent('Right.')
+  })
+
+  // Finding 1 of the whole-branch review: a flipped resistor's feedback never
+  // said to turn it round, the one thing LO2 teaches about which end to read.
+  it('tells a student to turn a flipped resistor round, first, once answered', () => {
+    const base = baseWhere((q) => q.kind === 'read-choose' && q.resistor?.flipped === true)
+    openQuiz(base)
+    const q = makeQuestion(base, 4, PRACTICE)
+    const quiz = quizRegion()
+    expect(within(quiz).queryByText(TURN_ROUND)).toBeNull()
+    answerKey(q)
+    const items = within(quiz).getAllByRole('listitem').map((li) => li.textContent)
+    expect(items[0]).toBe(TURN_ROUND)
+    expect(items.slice(1)).toEqual(explain(q.keyBands))
+  })
+
+  it('never says to turn round a resistor drawn the right way, nor before a flipped one is answered', () => {
+    const plain = baseWhere((q) => q.kind === 'read-choose' && q.resistor?.flipped === false)
+    openQuiz(plain)
+    answerKey(makeQuestion(plain, 4, PRACTICE))
+    expect(within(quizRegion()).getAllByRole('listitem').length).toBeGreaterThan(0)
+    expect(within(quizRegion()).queryByText(TURN_ROUND)).toBeNull()
+  })
+
+  it.each(PRACTICE)('shows no explain line of any kind before a %s question is answered', (kind) => {
+    for (const flipped of kind === 'mark' ? [undefined] : [false, true]) {
+      const base = baseWhere((q) => q.kind === kind && q.resistor?.flipped === flipped)
+      openQuiz(base)
+      const q = makeQuestion(base, 4, PRACTICE)
+      const quiz = quizRegion()
+      expect(quiz.querySelector('.rcc-lines')).toBeNull()
+      expect(within(quiz).queryByText(TURN_ROUND)).toBeNull()
+      for (const line of [TURN_ROUND, ...feedbackLines(q)]) expect(within(quiz).queryByText(line)).toBeNull()
+      expect(within(quiz).queryByRole('button', { name: 'Next resistor' })).toBeNull()
+      answerKey(q)
+      expect(within(quiz).getByText(feedbackLines(q)[0] ?? '')).toBeInTheDocument()
+      cleanup()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it("moves focus to Next once answered, then to the new question's first option", () => {
+    const base = baseWhere((a, b) => a.kind === 'read-choose' && b.kind !== 'read-type')
+    openQuiz(base)
+    const quiz = quizRegion()
+    answerKey(makeQuestion(base, 4, PRACTICE))
+    const next = within(quiz).getByRole('button', { name: 'Next resistor' })
+    expect(document.activeElement).toBe(next)
+    fireEvent.click(next)
+    const first = quiz.querySelector('button.rcc-opt')
+    expect(first).not.toBeNull()
+    expect(document.activeElement).toBe(first)
+  })
+
+  it("moves focus to Next after a typed reading, then to the new question's typed field", () => {
+    const base = baseWhere((a, b) => a.kind === 'read-type' && b.kind === 'read-type')
+    openQuiz(base)
+    const quiz = quizRegion()
+    answerKey(makeQuestion(base, 4, PRACTICE))
+    const next = within(quiz).getByRole('button', { name: 'Next resistor' })
+    expect(document.activeElement).toBe(next)
+    fireEvent.click(next)
+    expect(document.activeElement).toBe(screen.getByLabelText('Your reading'))
+  })
+
+  it('moves focus from Next to the typed field when a choice question is followed by a typed one', () => {
+    const base = baseWhere((a, b) => a.kind === 'range' && b.kind === 'read-type')
+    openQuiz(base)
+    answerKey(makeQuestion(base, 4, PRACTICE))
+    fireEvent.click(btn('Next resistor'))
+    expect(document.activeElement).toBe(screen.getByLabelText('Your reading'))
+  })
+
+  it('takes focus only after an answer, never when the lab or the quiz opens or a setting changes', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(baseFor('read-choose'))
+    open()
+    const hiddenQuiz = document.querySelector('section[aria-label="Quiz"]')
+    expect(hiddenQuiz).not.toBeNull()
+    expect(hiddenQuiz?.querySelector('button.rcc-opt')).not.toBeNull()
+    expect(hiddenQuiz?.contains(document.activeElement)).toBe(false)
+    fireEvent.click(btn('Quiz'))
+    expect(quizRegion().contains(document.activeElement)).toBe(false)
+    fireEvent.click(within(quizRegion()).getByRole('button', { name: '5 bands' }))
+    expect(quizRegion().contains(document.activeElement)).toBe(false)
   })
 
   it('switching Bands to 5 replaces the question with a 5-band one', () => {
