@@ -100,6 +100,10 @@ function Part({ pl, circuit, ghost, s }: { pl: Placement; circuit: Circuit; ghos
         const b = place({ x: 7.54, y: pol.at.y })
         return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--pcb-silk)" strokeWidth={0.8} />
       })()}
+      {pol?.kind === 'dot' && (() => {
+        const c = place(pol.at)
+        return <circle cx={c.x} cy={c.y} r={0.5} fill="var(--pcb-silk)" />
+      })()}
       {pol?.kind === 'plus' && (() => {
         const c = place(pol.at)
         const k = 0.65

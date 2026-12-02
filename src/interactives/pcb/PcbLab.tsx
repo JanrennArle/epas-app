@@ -3,8 +3,10 @@ import {
   ArrowCounterClockwise, ArrowsIn, ArrowClockwise, MagicWand, MagnifyingGlassMinus, MagnifyingGlassPlus, Trash, X,
 } from '@phosphor-icons/react'
 import { CIRCUITS, CIRCUIT_ORDER } from '../../content/pcb/circuits'
-import { applyEdit, connectionsToMake, emptyBoard, ratLines } from '../../lib/pcb'
-import type { Board, CircuitId, Placement, Pt } from '../../lib/pcb'
+import { applyEdit, circuitOf, connectionsToMake, emptyBoard, ratLines } from '../../lib/pcb'
+import type { Board, BoardCircuitId, CircuitId, Placement, Pt } from '../../lib/pcb'
+import { editDesign } from '../../lib/design'
+import type { DesignEdit } from '../../lib/design'
 import { checkBoard, nextAttempt, pcbEvidence } from '../../lib/pcbCheck'
 import { autoRouted, withAutoRoute } from '../../lib/pcbAuto'
 import { boardPdf } from '../../lib/pcbPdf'
@@ -23,6 +25,7 @@ import type { InteractiveProps } from '../types'
 import { BoardView } from './BoardView'
 import type { Marker, View } from './BoardView'
 import { PartTray } from './PartTray'
+import { SchematicEditor } from './SchematicEditor'
 import { SchematicView } from './SchematicView'
 
 type Mode = 'place' | 'route' | 'schematic'
@@ -69,7 +72,7 @@ interface Checked {
 }
 
 interface LabState {
-  id: CircuitId
+  id: BoardCircuitId
   board: Board
   history: Board[]
   mode: Mode
@@ -100,22 +103,25 @@ interface LabState {
  * coming back to it does not mean another Check (and another attempt) to
  * print it. Every record is read, unfiltered.
  */
-function boardFor(id: CircuitId): Board {
+function boardFor(id: BoardCircuitId): Board {
   const saved = loadBoard(id)
   return saved ? settleLoaded(saved, loadState().sims) : emptyBoard(id)
 }
 
-function fresh(id: CircuitId): LabState {
+function fresh(id: BoardCircuitId): LabState {
+  const board = boardFor(id)
+  // A free design with nothing drawn yet opens on its schematic: that is where it starts.
+  const mode: Mode = id === 'free' && (board.design?.parts.length ?? 0) === 0 ? 'schematic' : 'place'
   return {
-    id, board: boardFor(id), history: [], mode: 'place', view: null, moved: false, size: null, drag: null, route: null,
+    id, board, history: [], mode, view: null, moved: false, size: null, drag: null, route: null,
     armed: null, selPart: null, selTrace: null, checked: null, focusErr: null, saveFailed: false, confirmClear: false, note: null,
     highlight: null,
   }
 }
 
 /** The whole board in view, with a little margin round it. */
-function fit(id: CircuitId, w: number, h: number): View {
-  const c = CIRCUITS[id]
+function fit(b: Board, w: number, h: number): View {
+  const c = circuitOf(b) ?? CIRCUITS.starter
   const margin = 3
   const s = Math.min(w / (c.board.w + 2 * margin), h / (c.board.h + 2 * margin))
   return { s, tx: (w - c.board.w * s) / 2, ty: (h - c.board.h * s) / 2 }
@@ -136,11 +142,12 @@ function newTraceId(b: Board): string {
   return id
 }
 
-/** The parts of a board a save keeps, in a fixed form. */
+/** The parts of a board a save keeps, in a fixed form: a free board's design included. */
 function canon(b: Board): string {
   return JSON.stringify([
     b.placements.map(p => [p.ref, p.at.x, p.at.y, p.rot]),
     b.traces.map(t => [t.id, t.width, t.points.map(q => [q.x, q.y])]),
+    b.design ?? null,
   ])
 }
 
@@ -236,13 +243,15 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
     scheduleSave()
   }
 
-  function switchCircuit(id: CircuitId) {
+  function switchCircuit(id: BoardCircuitId) {
     if (id === st.current.id) return
     flush()
     const size = st.current.size
     const next = fresh(id)
     gesture.current = initialShared()
-    st.current = { ...next, mode: st.current.mode, size, view: size ? fit(id, size.w, size.h) : null, moved: false }
+    // A free design keeps the mode `fresh` chose for it; a fixed circuit keeps the student's.
+    const mode = id === 'free' ? next.mode : st.current.mode === 'schematic' && st.current.id === 'free' ? 'place' : st.current.mode
+    st.current = { ...next, mode, size, view: size ? fit(next.board, size.w, size.h) : null, moved: false }
     render()
   }
 
@@ -257,8 +266,8 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
     const s = st.current
     const size = s.size
     if (!size) return v
-    const base = fit(s.id, size.w, size.h)
-    const c = CIRCUITS[s.id].board
+    const base = fit(s.board, size.w, size.h)
+    const c = (circuitOf(s.board) ?? CIRCUITS.starter).board
     const sc = Math.min(Math.max(v.s, base.s * 0.6), Math.max(base.s * 10, 60))
     const keep = 40
     return {
@@ -282,7 +291,7 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
     // or zoomed (a phone turned on its side mid-route), keep their zoom and
     // keep the board point at the middle of the view in the middle.
     if (!s.moved || !s.view || !s.size) {
-      set({ size: { w, h }, view: fit(s.id, w, h) })
+      set({ size: { w, h }, view: fit(s.board, w, h) })
       return
     }
     const v = s.view
@@ -468,10 +477,13 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
     const result = checkBoard(b)
     // A board that still holds auto-routed copper is not the student's work:
     // it is checked, so it can be printed, and never recorded or reported.
-    if (!autoRouted(b, autoRoutes?.[b.circuit])) {
+    // A free design is the student's own practice circuit, not one of the
+    // fixed boards the research reads, so its checks are never recorded.
+    const fixed: CircuitId | null = b.circuit === 'free' ? null : b.circuit
+    if (fixed && !autoRouted(b, autoRoutes?.[fixed])) {
       // Every record so far, unfiltered, so a retake or a Start over never restarts the count.
-      const attempt = nextAttempt(loadState().sims, b.circuit)
-      const evidence = pcbEvidence(b.circuit, result, attempt)
+      const attempt = nextAttempt(loadState().sims, fixed)
+      const evidence = pcbEvidence(fixed, result, attempt)
       const score = result.passed ? 1 : 0
       recordSim({ simId: 'pcb', moduleId: 'labs', score, at: new Date().toISOString(), evidence })
       onEvent?.({ type: 'complete', score, evidence })
@@ -515,16 +527,36 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
   function focusError(i: number, at: Pt) {
     const s = st.current
     if (!s.view || !s.size) return
-    const base = fit(s.id, s.size.w, s.size.h)
+    const base = fit(s.board, s.size.w, s.size.h)
     // Close enough to see the spot on a phone; on a wide screen the whole board is already legible.
     const sc = Math.max(s.view.s, Math.min(base.s * 2, 24))
     set({ focusErr: i, moved: true, view: clampView({ s: sc, tx: s.size.w / 2 - at.x * sc, ty: s.size.h / 2 - at.y * sc }) })
   }
 
+  /**
+   * A change to a free design's schematic, parts or board size. It is a board
+   * edit like any other, so Undo takes it back. A new board size brings the
+   * whole board into view unless the student has moved the view themselves.
+   */
+  function editFree(e: DesignEdit) {
+    const s = st.current
+    const next = editDesign(s.board, e)
+    if (next === s.board) return
+    const refs = new Set(next.design?.parts.map(p => p.ref) ?? [])
+    const view = e.kind === 'board' && s.size && !s.moved ? fit(next, s.size.w, s.size.h) : s.view
+    commit(next, {
+      view,
+      checked: null,
+      selPart: s.selPart && refs.has(s.selPart) ? s.selPart : null,
+      highlight: s.highlight && refs.has(s.highlight) ? s.highlight : null,
+      armed: s.armed && refs.has(s.armed) ? s.armed : null,
+    })
+  }
+
   /** Places every part and lays the copper from the teaching file's layout. Undo puts the student's board back. */
   function autoRoute() {
     const s = st.current
-    const auto = autoRoutes?.[s.id]
+    const auto = s.id === 'free' ? undefined : autoRoutes?.[s.id]
     if (!auto) return
     gesture.current = initialShared()
     commit(withAutoRoute(auto), {
@@ -544,8 +576,8 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
   // ---- drawing ---------------------------------------------------------------
 
   const s = st.current
-  const circuit = CIRCUITS[s.id]
   const board = s.board
+  const circuit = circuitOf(board) ?? CIRCUITS.starter
   const rats = useMemo(() => ratLines(board), [board])
   // Connections still to make, a part still in the tray included, so an empty board never reads "0 left".
   const left = useMemo(() => connectionsToMake(board), [board])
@@ -574,8 +606,9 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
   const problems = errors.filter(e => !e.warning).length
   const warnings = errors.length - problems
   const selTraceExists = !!s.selTrace && board.traces.some(t => t.id === s.selTrace)
-  const auto = autoRoutes?.[s.id]
+  const auto = s.id === 'free' ? undefined : autoRoutes?.[s.id]
   const isAuto = autoRouted(board, auto)
+  const practice = s.id === 'free'
 
   return (
     <section aria-label="PCB layout" className="pcb">
@@ -584,10 +617,11 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
           <span className="label">Circuit</span>
           <select
             value={s.id}
-            onChange={e => switchCircuit(e.target.value as CircuitId)}
+            onChange={e => switchCircuit(e.target.value as BoardCircuitId)}
             style={{ flex: 1, minHeight: 44, padding: '0 10px', font: 'inherit', color: 'var(--ink)', background: 'var(--surface)', border: '2px solid var(--line)', borderRadius: 3 }}
           >
             {CIRCUIT_ORDER.map(id => <option key={id} value={id}>{CIRCUITS[id].title}</option>)}
+            <option value="free">Free design: draw your own circuit</option>
           </select>
         </label>
         <div className="wb-chips" role="group" aria-label="Mode">
@@ -599,7 +633,7 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
         </div>
       </div>
 
-      <div className="pcb-layout">
+      <div className={`pcb-layout${s.mode === 'schematic' && s.id === 'free' ? ' pcb-layout--wide' : ''}`}>
         <div className="pcb-main">
           <div className="pcb-top">
             <div className="pcb-left">
@@ -614,7 +648,9 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
             </div>
           </div>
 
-          {s.mode === 'schematic' ? (
+          {s.mode === 'schematic' && board.design ? (
+            <SchematicEditor design={board.design} onEdit={editFree} />
+          ) : s.mode === 'schematic' ? (
             <SchematicView
               circuit={circuit}
               highlight={s.highlight}
@@ -674,7 +710,7 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
                 <div>
                   <button type="button" className="wb-chip pcb-icon" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.5)}><MagnifyingGlassMinus weight="bold" aria-hidden /></button>
                   <button type="button" className="wb-chip pcb-icon" aria-label="Zoom in" onClick={() => zoomBy(1.5)}><MagnifyingGlassPlus weight="bold" aria-hidden /></button>
-                  <button type="button" className="wb-chip pcb-icon" aria-label="Whole board" onClick={() => s.size && set({ view: fit(s.id, s.size.w, s.size.h), moved: false })}><ArrowsIn weight="bold" aria-hidden /></button>
+                  <button type="button" className="wb-chip pcb-icon" aria-label="Whole board" onClick={() => s.size && set({ view: fit(s.board, s.size.w, s.size.h), moved: false })}><ArrowsIn weight="bold" aria-hidden /></button>
                 </div>
               </div>
             </>
@@ -728,7 +764,9 @@ export function PcbLab({ onEvent, autoRoutes }: InteractiveProps & { autoRoutes?
                   <p style={{ margin: 0, color: 'var(--ink-2)' }}>
                     {isAuto
                       ? 'This board was auto routed. Press Check before printing it. Its check is not recorded.'
-                      : 'Press Check when you think the board is ready. Every check is recorded.'}
+                      : practice
+                        ? 'Press Check when you think the board is ready. A free design is practice: its checks are not recorded.'
+                        : 'Press Check when you think the board is ready. Every check is recorded.'}
                   </p>
                 )
               ) : (

@@ -1,4 +1,4 @@
-import { rotPt } from '../../lib/pcb'
+import { placeSymbol } from '../../lib/symbols'
 import type {
   Circuit, CircuitId, Pt, Rot, SchematicData, SchematicSymbol, SchematicWire, SymbolKind,
 } from '../../lib/pcb'
@@ -13,35 +13,11 @@ import type {
 // ----- schematic building helpers -------------------------------------------
 // Positions are schematic grid units, y down. The helpers return plain data.
 
-/** Where each kind's pins sit relative to its centre at rotation 0, in pin-name order. */
-const LOCAL_PINS: Record<SymbolKind, Pt[]> = {
-  battery: [{ x: -2, y: 0 }, { x: 2, y: 0 }],
-  connector: [{ x: -2, y: 0 }, { x: 2, y: 0 }],
-  resistor: [{ x: -2, y: 0 }, { x: 2, y: 0 }],
-  capacitor: [{ x: -2, y: 0 }, { x: 2, y: 0 }],
-  'capacitor-polar': [{ x: -2, y: 0 }, { x: 2, y: 0 }],
-  diode: [{ x: -2, y: 0 }, { x: 2, y: 0 }],
-  led: [{ x: -2, y: 0 }, { x: 2, y: 0 }],
-  npn: [{ x: -2, y: 0 }, { x: 2, y: -2 }, { x: 2, y: 2 }],
-  regulator: [{ x: -3, y: -1 }, { x: 3, y: -1 }, { x: 0, y: 2 }],
-}
-
-/**
- * Place a symbol. `pinIds` names its pins in LOCAL_PINS order. At rotation 90 a
- * two pin symbol has its first pin on top; at 270 its first pin is at the bottom.
- */
+/** Place a symbol: `pinIds` names its pins in the shared SYMBOL_PINS order. */
 function sym(
   ref: string, kind: SymbolKind, x: number, y: number, rot: Rot, pinIds: string[],
 ): SchematicSymbol {
-  const pins: Record<string, Pt> = {}
-  const local = LOCAL_PINS[kind]
-  pinIds.forEach((id, i) => {
-    const p = local[i]
-    if (!p) return
-    const r = rotPt(p, rot)
-    pins[id] = { x: x + r.x, y: y + r.y }
-  })
-  return { ref, kind, at: { x, y }, rot, pins }
+  return placeSymbol(ref, kind, { x, y }, rot, pinIds)
 }
 
 function wire(net: string, ...pts: Array<[number, number]>): SchematicWire {

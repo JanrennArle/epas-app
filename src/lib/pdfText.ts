@@ -37,6 +37,31 @@ export function textWidth(s: string, size: number): number {
  * outside printable ASCII is a content mistake, and printing a wrong value is
  * worse than not printing, so it throws.
  */
+/**
+ * For text a student typed (a free design's title and values): the same
+ * mapping, plus the other signs a value might carry, and anything still
+ * outside printable ASCII becomes "?" rather than stopping the print.
+ */
+export function asciiLoose(s: string): string {
+  return s
+    .replace(/Ω/g, 'ohm')
+    .replace(/[µμ]/g, 'u')
+    .replace(/¼/g, '1/4')
+    .replace(/½/g, '1/2')
+    .replace(/±/g, '+/-')
+    .replace(/°/g, ' deg')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[^\x20-\x7e]/g, '?')
+}
+
+/** `s` cut to fit `width` mm at `size` points, ending "..." when it was cut. */
+export function fitText(s: string, size: number, width: number): string {
+  if (textWidth(s, size) / PT <= width) return s
+  let out = s
+  while (out.length > 0 && textWidth(`${out}...`, size) / PT > width) out = out.slice(0, -1)
+  return `${out.trimEnd()}...`
+}
+
 export function ascii(s: string): string {
   const out = s.replace(/Ω/g, 'ohm').replace(/[µμ]/g, 'u').replace(/¼/g, '1/4')
   if (/[^\x20-\x7e]/.test(out)) throw new Error(`Not printable in the PDF: ${JSON.stringify(s)}`)

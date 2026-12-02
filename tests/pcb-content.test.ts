@@ -178,8 +178,22 @@ describe('footprints', () => {
       ['to220-igo', ['IN', 'GND', 'OUT'], 2.54, 'oval', 1.8, 2.8, 1.0],
       ['terminal-2', ['1', '2'], 5.08, 'round', 2.2, 2.2, 1.2],
       ['wire-pads-2', ['+', '-'], 5.08, 'round', 2.2, 2.2, 1.0],
+      // The free design library.
+      ['jumper-400', ['1', '2'], 10.16, 'round', 2.2, 2.2, 0.8],
+      ['jumper-600', ['1', '2'], 15.24, 'round', 2.2, 2.2, 0.8],
+      ['jumper-800', ['1', '2'], 20.32, 'round', 2.2, 2.2, 0.8],
+      ['terminal-3', ['1', '2', '3'], 5.08, 'round', 2.2, 2.2, 1.2],
+      ['to220-gio', ['GND', 'IN', 'OUT'], 2.54, 'oval', 1.8, 2.8, 1.0],
+      ['tact-2', ['1', '2'], 6.5, 'round', 2.0, 2.0, 1.0],
+      ['spdt-3', ['1', 'C', '2'], 2.54, 'oval', 1.7, 2.4, 0.8],
+      ['pot-3', ['1', 'W', '3'], 5.08, 'round', 2.2, 2.2, 1.2],
+      ['buzzer-12', ['+', '-'], 7.62, 'round', 2.0, 2.0, 0.8],
+      ['fuse-5x20', ['1', '2'], 22.86, 'round', 2.8, 2.8, 1.4],
+      ['bridge-4', ['+', '~1', '~2', '-'], 5.08, 'round', 2.2, 2.2, 1.0],
     ]
-    expect(Object.keys(FOOTPRINTS).sort()).toEqual(rows.map(r => r[0]).sort())
+    // Parts whose pads are not one row, checked pad by pad below.
+    const shaped = ['dip-8', 'dip-14', 'relay-5']
+    expect(Object.keys(FOOTPRINTS).sort()).toEqual([...rows.map(r => r[0]), ...shaped].sort())
     for (const [id, ids, pitch, shape, w, h, drill] of rows) {
       const f = fp(id)
       expect(f.pads.map(p => p.id), id).toEqual(ids)
@@ -192,6 +206,34 @@ describe('footprints', () => {
         expect(p.drill, id).toBe(drill)
       })
     }
+  })
+
+  it('a DIP chip has two rows 7.62 mm apart, pin 1 at the origin, counting round the chip', () => {
+    for (const [id, n] of [['dip-8', 8], ['dip-14', 14]] as const) {
+      const f = fp(id)
+      expect(f.pads.map(p => p.id).sort((a, b) => Number(a) - Number(b))).toEqual(Array.from({ length: n }, (_, i) => String(i + 1)))
+      for (let i = 1; i <= n; i++) {
+        const p = pad(f, String(i))
+        const near = i <= n / 2
+        expect(p.x, `${id} pin ${i}`).toBeCloseTo(near ? (i - 1) * 2.54 : (n - i) * 2.54, 6)
+        expect(p.y, `${id} pin ${i}`).toBeCloseTo(near ? 0 : -7.62, 6)
+        expect([p.shape, p.w, p.h, p.drill]).toEqual(['oval', 1.7, 2.4, 0.8])
+      }
+      // The dot sits nearer pin 1 than any other pin.
+      const dot = f.polarity?.at
+      if (!dot) throw new Error('no dot')
+      const d = (q: PadDef) => Math.hypot(q.x - dot.x, q.y - dot.y)
+      expect(f.pads.every(q => q.id === '1' || d(q) > d(pad(f, '1')))).toBe(true)
+    }
+  })
+
+  it('the relay has its coil beside the common and its contacts at the far end', () => {
+    const f = fp('relay-5')
+    expect(f.pads.map(p => p.id)).toEqual(['COM', 'C1', 'C2', 'NC', 'NO'])
+    expect(pad(f, 'C1').x).toBeLessThan(5)
+    expect(pad(f, 'C2').x).toBeLessThan(5)
+    expect(pad(f, 'NC').x).toBeGreaterThan(12)
+    expect(pad(f, 'NO').x).toBeGreaterThan(12)
   })
 
   it('pad 1 is the origin of every footprint', () => {
@@ -262,6 +304,7 @@ describe('footprints', () => {
   it('every part with a direction carries a polarity mark, and no other part does', () => {
     const directional = new Set([
       'diode-400', 'radial-5.0', 'radial-2.54', 'led-5mm', 'to92-ebc', 'to220-igo', 'wire-pads-2',
+      'to220-gio', 'dip-8', 'dip-14', 'buzzer-12', 'bridge-4',
     ])
     for (const f of Object.values(FOOTPRINTS)) {
       expect(f.polarity !== undefined, f.id).toBe(directional.has(f.id))
@@ -271,6 +314,9 @@ describe('footprints', () => {
     expect(fp('to92-ebc').polarity?.kind).toBe('flat')
     expect(fp('to220-igo').polarity?.kind).toBe('tab')
     expect(fp('radial-5.0').polarity?.kind).toBe('plus')
+    expect(fp('dip-8').polarity?.kind).toBe('dot')
+    expect(fp('dip-14').polarity?.kind).toBe('dot')
+    expect(fp('to220-gio').polarity?.kind).toBe('tab')
   })
 
   it('the diode band sits at the cathode end', () => {

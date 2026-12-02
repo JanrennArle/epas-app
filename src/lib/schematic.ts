@@ -38,6 +38,11 @@ export interface SymbolDrawing {
   marks: Stroke[]
   /** The symbol's own extent, marks included. */
   box: Box
+  /**
+   * Small pin names and numbers drawn on the symbol (a chip's pin numbers, a
+   * relay's NC and NO), each at its anchor, vertically centred there.
+   */
+  pinText: Array<{ at: Pt; text: string; align: Align; box: Box }>
 }
 
 export type Align = 'left' | 'centre' | 'right'
@@ -84,6 +89,8 @@ export const LABEL_CLEAR = 0.4
 export const LABEL_SPACING = 0.6
 /** The least gap between a label and a polarity mark, mm: wide enough that "+" and "J1" read apart. */
 export const MARK_CLEAR = 1.0
+/** Pin text size as a fraction of the label size. */
+export const PIN_TEXT = 0.75
 
 // ---------------------------------------------------------------------------
 // Symbols, in their own grid units at rotation 0, matching circuits.ts's pins
@@ -94,6 +101,8 @@ interface Shape {
   closed: Pt[][]
   circles: Array<{ c: Pt; r: number }>
   marks: Pt[][]
+  /** Pin names, at their anchor in grid units. Only the free design symbols have any. */
+  texts?: Array<{ at: Pt; text: string; align: Align }>
 }
 
 function symbolShape(kind: SchematicSymbol['kind']): Shape {
@@ -173,6 +182,135 @@ function symbolShape(kind: SchematicSymbol['kind']): Shape {
         circles: [],
         marks: [],
       }
+    case 'pnp':
+      return {
+        lines: [
+          [P(-2, 0), P(-0.3, 0)],
+          [P(-0.3, -0.9), P(-0.3, 0.9)],
+          [P(-0.3, -0.45), P(1.2, -1.4), P(2, -2)],
+          [P(1.2, 1.4), P(2, 2)],
+          ...arrow(P(1.2, 1.4), P(-0.15, 0.55)),
+        ],
+        closed: [],
+        circles: [{ c: P(0.5, 0), r: 1.6 }],
+        marks: [],
+      }
+    case 'connector3':
+      return {
+        lines: [[P(-2, 0.7), P(-2, 2)], [P(0, 0.7), P(0, 2)], [P(2, 0.7), P(2, 2)]],
+        closed: [[P(-2.7, -0.7), P(2.7, -0.7), P(2.7, 0.7), P(-2.7, 0.7)]],
+        circles: [{ c: P(-2, 0), r: 0.35 }, { c: P(0, 0), r: 0.35 }, { c: P(2, 0), r: 0.35 }],
+        marks: [],
+      }
+    case 'dip8':
+    case 'dip14': {
+      const half = kind === 'dip8' ? 4 : 7
+      const n = kind === 'dip8' ? 4 : 7
+      const lines: Pt[][] = []
+      const texts: Array<{ at: Pt; text: string; align: Align }> = []
+      for (let i = 0; i < n; i++) {
+        const y = -half + 1 + 2 * i
+        lines.push([P(-3, y), P(-2, y)], [P(2, y), P(3, y)])
+        texts.push({ at: P(-1.8, y), text: String(i + 1), align: 'left' })
+        texts.push({ at: P(1.8, y), text: String(2 * n - i), align: 'right' })
+      }
+      const notch: Pt[] = []
+      for (let i = 0; i <= 8; i++) {
+        const a = Math.PI - (Math.PI * i) / 8
+        notch.push(P(0.5 * Math.cos(a), -half + 0.5 * Math.sin(a)))
+      }
+      lines.push(notch)
+      return { lines, closed: [[P(-2, -half), P(2, -half), P(2, half), P(-2, half)]], circles: [], marks: [], texts }
+    }
+    case 'pushbutton':
+      return {
+        lines: [[P(-2, 0), P(-0.8, 0)], [P(0.8, 0), P(2, 0)], [P(-1, -0.7), P(1, -0.7)], [P(0, -0.7), P(0, -1.4)]],
+        closed: [],
+        circles: [{ c: P(-0.8, 0), r: 0.15 }, { c: P(0.8, 0), r: 0.15 }],
+        marks: [],
+      }
+    case 'switch':
+      return {
+        lines: [[P(-2, 0), P(-0.6, 0)], [P(-0.6, 0), P(1.05, -0.8)], [P(1.2, -1), P(2, -1)], [P(1.2, 1), P(2, 1)]],
+        closed: [],
+        circles: [{ c: P(-0.6, 0), r: 0.15 }, { c: P(1.2, -1), r: 0.15 }, { c: P(1.2, 1), r: 0.15 }],
+        marks: [],
+        texts: [{ at: P(-1.5, -0.55), text: 'C', align: 'centre' }, { at: P(2.1, -1.55), text: '1', align: 'centre' }, { at: P(2.1, 1.55), text: '2', align: 'centre' }],
+      }
+    case 'pot':
+      return {
+        lines: [...leads(1), ...arrow(P(0, -2), P(0, -0.5))],
+        closed: [[P(-1, -0.4), P(1, -0.4), P(1, 0.4), P(-1, 0.4)]],
+        circles: [],
+        marks: [],
+        texts: [{ at: P(0.55, -1.6), text: 'W', align: 'left' }],
+      }
+    case 'relay': {
+      const dashes: Pt[][] = []
+      for (let x = -2.4; x < 1.3; x += 0.7) dashes.push([P(x, 0), P(Math.min(x + 0.4, 1.3), 0)])
+      return {
+        lines: [
+          [P(-3, -2), P(-3, -1)], [P(-3, 1), P(-3, 2)],
+          [P(2, 2), P(2, 0.6)], [P(2, 0.6), P(1.15, -0.85)],
+          [P(1, -1), P(1, -2)], [P(0.6, -1), P(1.4, -1)],
+          [P(3, -1), P(3, -2)], [P(2.6, -1), P(3.4, -1)],
+          ...dashes,
+        ],
+        closed: [[P(-3.6, -1), P(-2.4, -1), P(-2.4, 1), P(-3.6, 1)]],
+        circles: [],
+        marks: [],
+        texts: [
+          { at: P(0.8, -2.35), text: 'NC', align: 'right' },
+          { at: P(3.2, -2.35), text: 'NO', align: 'left' },
+          { at: P(2.25, 1.6), text: 'COM', align: 'left' },
+        ],
+      }
+    }
+    case 'buzzer': {
+      const dome: Pt[] = []
+      for (let i = 0; i <= 12; i++) {
+        const a = Math.PI + (Math.PI * i) / 12
+        dome.push(P(0.8 * Math.cos(a), 0.8 * Math.sin(a)))
+      }
+      return { lines: [...leads(0.8), dome], closed: [], circles: [], marks: plus(-1.3, -0.7) }
+    }
+    case 'speaker':
+      return {
+        lines: [[P(-2, 0), P(-0.8, 0)], [P(0.6, 0), P(2, 0)]],
+        closed: [[P(-0.8, -0.5), P(-0.2, -0.5), P(-0.2, 0.5), P(-0.8, 0.5)], [P(-0.2, -0.5), P(0.6, -1.1), P(0.6, 1.1), P(-0.2, 0.5)]],
+        circles: [],
+        marks: plus(-1.4, -0.7),
+      }
+    case 'mic':
+      return {
+        lines: [...leads(0.8), [P(-0.8, -0.8), P(-0.8, 0.8)]],
+        closed: [],
+        circles: [{ c: P(0, 0), r: 0.8 }],
+        marks: plus(-1.4, -0.7),
+      }
+    case 'fuse':
+      return { lines: [[P(-2, 0), P(2, 0)]], closed: [[P(-1, -0.35), P(1, -0.35), P(1, 0.35), P(-1, 0.35)]], circles: [], marks: [] }
+    case 'bridge':
+      return {
+        lines: [[P(0.3, -0.4), P(0.3, 0.4)]],
+        closed: [[P(0, -2), P(2, 0), P(0, 2), P(-2, 0)], [P(-0.4, -0.4), P(-0.4, 0.4), P(0.3, 0)]],
+        circles: [],
+        marks: [],
+        texts: [
+          { at: P(0.45, -1.75), text: '~', align: 'left' },
+          { at: P(0.45, 1.75), text: '~', align: 'left' },
+          { at: P(1.75, -0.6), text: '+', align: 'left' },
+          { at: P(-1.75, -0.6), text: '-', align: 'right' },
+        ],
+      }
+    case 'jumper': {
+      const arc: Pt[] = []
+      for (let i = 0; i <= 12; i++) {
+        const a = Math.PI + (Math.PI * i) / 12
+        arc.push(P(Math.cos(a), 0.7 * Math.sin(a)))
+      }
+      return { lines: [[P(-2, 0), P(-1, 0)], arc, [P(1, 0), P(2, 0)]], closed: [], circles: [{ c: P(-1, 0), r: 0.15 }, { c: P(1, 0), r: 0.15 }], marks: [] }
+    }
   }
 }
 
@@ -283,6 +421,9 @@ export function schematicLayout(c: Circuit, opts: LayoutOptions): SchematicLayou
   const lh = lead(size)
   const cap = (size * CAP) / PT
   const desc = (size * DESCENT) / PT
+  /** Pin text is smaller than a label. */
+  const pinSize = size * PIN_TEXT
+  const pinCap = (pinSize * CAP) / PT
 
   const wires: Stroke[] = sch.wires.map(wr => ({ pts: wr.points.map(grid), closed: false, width: PEN }))
   const dots = junctions(c).map(j => ({ c: grid(j), r: DOT }))
@@ -306,8 +447,18 @@ export function schematicLayout(c: Circuit, opts: LayoutOptions): SchematicLayou
       }),
     ]
     const marks = shape.marks.map(l => ({ pts: l.map(place), closed: false, width: PEN }))
-    return { ref: sym.ref, kind: sym.kind, strokes, marks, box: strokeBox([...strokes, ...marks]) }
+    // Pin text stays upright whatever the turn: its anchor turns, its letters do not.
+    const pinText = (shape.texts ?? []).map(t => {
+      const a = place(t.at)
+      const tw = textWidth(text(t.text), pinSize) / PT
+      const align: Align = sym.rot === 180 ? (t.align === 'left' ? 'right' : t.align === 'right' ? 'left' : 'centre') : t.align
+      const x0 = align === 'left' ? a.x : align === 'right' ? a.x - tw : a.x - tw / 2
+      const box = { x0, x1: x0 + tw, y0: a.y - pinCap / 2, y1: a.y + pinCap / 2 }
+      return { at: a, text: text(t.text), align, box }
+    })
+    return { ref: sym.ref, kind: sym.kind, strokes, marks, box: strokeBox([...strokes, ...marks]), pinText }
   })
+  const pinBoxes = symbols.flatMap(sy => sy.pinText.map(t => t.box))
 
   const ink: Stroke[] = [...wires, ...symbols.flatMap(s => s.strokes)]
   const marks: Stroke[] = symbols.flatMap(s => s.marks)
@@ -354,6 +505,7 @@ export function schematicLayout(c: Circuit, opts: LayoutOptions): SchematicLayou
       !ink.some(s => strokeHitsBox(s, box, LABEL_CLEAR)) &&
       !marks.some(s => strokeHitsBox(s, box, MARK_CLEAR)) &&
       !dotBoxes.some(d => boxesMeet(grow(box, LABEL_CLEAR), d)) &&
+      !pinBoxes.some(b => boxesMeet(grow(box, LABEL_CLEAR), b)) &&
       !labels.some(l => boxesMeet(grow(box, Math.max(LABEL_CLEAR, (LABEL_SPACING * size) / PT)), l.box))
 
     type Pick = { box: Box; align: Align; lines: string[] }

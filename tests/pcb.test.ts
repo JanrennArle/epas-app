@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { circuitOf } from '../src/lib/pcb'
 import { FOOTPRINTS } from '../src/content/pcb/footprints'
 import { CIRCUITS } from '../src/content/pcb/circuits'
 import {
@@ -35,7 +36,7 @@ const trace = (id: string, width: number, ...pts: Array<[number, number]>): Edit
 /** Where one pad of a placed part sits on the board. */
 function padAt(b: Board, ref: string, padId: string): Pt {
   const pl = b.placements.find(p => p.ref === ref)
-  const part = CIRCUITS[b.circuit].parts.find(p => p.ref === ref)
+  const part = circuitOf(b)?.parts.find(p => p.ref === ref)
   const f = part && FOOTPRINTS[part.footprint]
   const pad = f?.pads.find(p => p.id === padId)
   if (!pl || !f || !pad) throw new Error(`no pad ${ref}.${padId}`)

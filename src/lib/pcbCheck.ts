@@ -6,7 +6,7 @@
  * passes when every part is on it and nothing but warnings remain.
  */
 
-import { CIRCUITS } from '../content/pcb/circuits'
+import { circuitOf } from './pcb'
 import { FOOTPRINTS } from '../content/pcb/footprints'
 import {
   boardPads,
@@ -237,7 +237,7 @@ interface Item {
 }
 
 export function checkBoard(b: Board): CheckResult {
-  const circuit = CIRCUITS[b.circuit]
+  const circuit = circuitOf(b)
   if (!circuit) return { passed: false, errors: [], unrouted: 0 }
   const W = circuit.board.w
   const H = circuit.board.h

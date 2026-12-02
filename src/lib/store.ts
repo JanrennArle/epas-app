@@ -1,5 +1,5 @@
 import { restoreBoard } from './pcb'
-import type { Board, CircuitId } from './pcb'
+import type { Board, BoardCircuitId } from './pcb'
 import type { ModuleFacts } from './course'
 
 export const STORAGE_KEY = 'epas.v1'
@@ -70,7 +70,7 @@ export interface StoreV1 {
    * export leaves it out, and a check's outcome lives in `sims` instead.
    * Optional, so a store written before the PCB lab loads unchanged.
    */
-  pcb?: Partial<Record<CircuitId, Board>>
+  pcb?: Partial<Record<BoardCircuitId, Board>>
 }
 
 function newCode(): string {
@@ -420,7 +420,7 @@ export function setTaskProgress(taskId: string, progress: TaskProgress): void {
 }
 
 /** The `pcb` map as stored, or an empty one when it is missing or not a map. */
-function pcbMap(s: StoreV1): Partial<Record<CircuitId, Board>> {
+function pcbMap(s: StoreV1): Partial<Record<BoardCircuitId, Board>> {
   const m: unknown = s.pcb
   return typeof m === 'object' && m !== null && !Array.isArray(m) ? m : {}
 }
@@ -430,7 +430,7 @@ function pcbMap(s: StoreV1): Partial<Record<CircuitId, Board>> {
  * goes through `restoreBoard`, so a damaged entry costs the student the damaged
  * part and never the lab, and a restored board has not passed a check.
  */
-export function loadBoard(id: CircuitId): Board | null {
+export function loadBoard(id: BoardCircuitId): Board | null {
   const stored: unknown = pcbMap(loadState())[id]
   return stored === undefined ? null : restoreBoard(stored, id)
 }
@@ -446,7 +446,7 @@ export function saveBoard(b: Board): void {
  * Forgets one circuit's saved board. Attempt numbers and records live in
  * `sims` and are untouched, so starting over does not hide earlier checks.
  */
-export function clearBoard(id: CircuitId): void {
+export function clearBoard(id: BoardCircuitId): void {
   update(s => {
     const rest = { ...pcbMap(s) }
     delete rest[id]

@@ -1177,6 +1177,30 @@ body.lab-fullscreen { overflow: hidden; }
 .pcb-sch-part { cursor: pointer; outline: none; }
 .pcb-sch-part:focus-visible > rect:first-child { stroke: var(--chrome); }
 .pcb-sch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+/* The free design's schematic editor: the same canvas as the board, on the drawing's own paper. */
+.pcb-sch-grid { display: grid; gap: 10px; }
+.pcb-sch-col { display: grid; gap: 10px; align-content: start; min-width: 0; }
+@media (min-width: 1000px) {
+  .pcb-layout.pcb-layout--wide { grid-template-columns: minmax(0, 1fr); }
+  .pcb-sch-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; }
+}
+.pcb-sch-edit { height: 58vh; outline: none; }
+@media (min-width: 1000px) { .pcb-sch-edit { height: min(68vh, 640px); } }
+.pcb-sch-edit:focus-visible { box-shadow: 0 0 0 1px var(--line), 0 0 0 3px var(--chrome); }
+.pcb-sch-edit[data-tool="wire"] > svg { cursor: crosshair; }
+.pcb-sch-edit[data-tool="move"] > svg { cursor: default; }
+.pcb-field { display: grid; gap: 4px; }
+.pcb-field > span { font-weight: 600; color: var(--ink); }
+.pcb-field input, .pcb-field select {
+  min-height: 44px; padding: 0 10px; font: inherit; color: var(--ink);
+  background: var(--surface); border: 2px solid var(--line); border-radius: 3px; min-width: 0;
+}
+.pcb-field input:focus-visible, .pcb-field select:focus-visible { border-color: var(--chrome); outline: none; }
+.pcb-add > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--ink); }
+.pcb-add > summary::-webkit-details-marker { display: none; }
+.pcb-add > summary::before { content: '+'; display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; margin-right: 8px; border-radius: 50%; background: var(--fill); font-weight: 700; }
+.pcb-add[open] > summary::before { content: "\2212"; }
+.pcb-add > .wb-chips { padding: 2px 0 8px; }
 .pcb-sch-list button {
   display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left;
   font: inherit; color: var(--ink); background: transparent; border: 2px solid transparent; border-radius: 3px; cursor: pointer;

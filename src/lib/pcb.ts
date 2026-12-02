@@ -10,6 +10,8 @@
 
 import { CIRCUITS } from '../content/pcb/circuits'
 import { FOOTPRINTS } from '../content/pcb/footprints'
+import { designCircuit, emptyDesign, restoreDesign } from './design'
+import type { Design } from './design'
 
 export interface Pt {
   x: number
@@ -35,7 +37,8 @@ export interface PadDef {
   drill: number
 }
 
-export type PolarityKind = 'plus' | 'band' | 'flat' | 'tab'
+/** `dot` marks pin 1 of a chip. */
+export type PolarityKind = 'plus' | 'band' | 'flat' | 'tab' | 'dot'
 
 export interface Footprint {
   id: string
@@ -49,6 +52,12 @@ export interface Footprint {
 }
 
 export type CircuitId = 'starter' | 'psu' | 'psu12' | 'flasher'
+
+/**
+ * What a board is for: one of the fixed circuits, or `free`, a circuit the
+ * student drew themselves. A free board carries its own `design`.
+ */
+export type BoardCircuitId = CircuitId | 'free'
 
 export interface PartDef {
   ref: string
@@ -71,6 +80,20 @@ export type SymbolKind =
   | 'led'
   | 'npn'
   | 'regulator'
+  | 'pnp'
+  | 'connector3'
+  | 'dip8'
+  | 'dip14'
+  | 'pushbutton'
+  | 'switch'
+  | 'pot'
+  | 'relay'
+  | 'buzzer'
+  | 'speaker'
+  | 'mic'
+  | 'fuse'
+  | 'bridge'
+  | 'jumper'
 
 /**
  * One drawn symbol. `at` is the symbol's centre and `rot` its orientation as
@@ -100,7 +123,7 @@ export interface SchematicData {
 }
 
 export interface Circuit {
-  id: CircuitId
+  id: BoardCircuitId
   title: string
   board: { w: number; h: number }
   parts: PartDef[]
@@ -179,15 +202,28 @@ export interface Trace {
 }
 
 export interface Board {
-  circuit: CircuitId
+  circuit: BoardCircuitId
   placements: Placement[]
   traces: Trace[]
   /** True only for the exact board a check passed. Any edit clears it. */
   passed: boolean
+  /** A free board's own circuit: the student's schematic, parts and board size. Only on `free`. */
+  design?: Design
 }
 
-export function emptyBoard(id: CircuitId): Board {
+export function emptyBoard(id: BoardCircuitId): Board {
+  if (id === 'free') return { circuit: id, placements: [], traces: [], passed: false, design: emptyDesign() }
   return { circuit: id, placements: [], traces: [], passed: false }
+}
+
+/**
+ * The circuit a board is laid out for: a fixed circuit, or the one a free
+ * board's schematic defines. Every reader of a board's parts, nets and size
+ * goes through here.
+ */
+export function circuitOf(b: Board): Circuit | undefined {
+  if (b.circuit === 'free') return b.design ? designCircuit(b.design) : undefined
+  return CIRCUITS[b.circuit]
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -209,11 +245,13 @@ const readPt = (v: unknown): Pt | null => {
  * check run on this exact board, and nothing has been checked since it was
  * loaded. Anything that is not a board for this circuit comes back empty.
  */
-export function restoreBoard(raw: unknown, id: CircuitId): Board {
+export function restoreBoard(raw: unknown, id: BoardCircuitId): Board {
   try {
     if (!isRecord(raw) || raw.circuit !== id) return emptyBoard(id)
-    const refs = new Set((CIRCUITS[id]?.parts ?? []).map(p => p.ref))
     const board = emptyBoard(id)
+    // A free board's design first: its parts say which placements may stay.
+    if (id === 'free') board.design = restoreDesign(raw.design)
+    const refs = new Set((circuitOf(board)?.parts ?? []).map(p => p.ref))
 
     if (Array.isArray(raw.placements)) {
       const seen = new Set<string>()
@@ -306,7 +344,7 @@ export function applyEdit(b: Board, e: Edit): Board {
   const changed = (next: Partial<Board>): Board => ({ ...b, ...next, passed: false })
   switch (e.kind) {
     case 'place': {
-      const known = CIRCUITS[b.circuit]?.parts.some(p => p.ref === e.ref)
+      const known = circuitOf(b)?.parts.some(p => p.ref === e.ref)
       if (!known || !finitePt(e.at)) return b
       const at = { x: e.at.x, y: e.at.y }
       const found = b.placements.find(p => p.ref === e.ref)
@@ -413,7 +451,7 @@ function padCapsule(center: Pt, w: number, h: number): Capsule {
 }
 
 export function boardPads(b: Board): PadItem[] {
-  const circuit = CIRCUITS[b.circuit]
+  const circuit = circuitOf(b)
   if (!circuit) return []
   const out: PadItem[] = []
   for (const pl of b.placements) {
@@ -513,7 +551,7 @@ export function copperAt(
 
 /** 2.0 mm when `start` touches a pad of a power net, else 1.5 mm. */
 export function defaultWidth(b: Board, start: Pt): number {
-  const circuit = CIRCUITS[b.circuit]
+  const circuit = circuitOf(b)
   if (circuit) {
     for (const pad of boardPads(b)) {
       if (pad.net && circuit.powerNets.includes(pad.net) && covers(pad.shape, start)) return 2.0
@@ -593,7 +631,7 @@ export function islands(b: Board): { pads: string[]; traces: string[] }[] {
  * islands that hold its pads, built from the nearest pair of that net's pads.
  */
 export function ratLines(b: Board): { from: Pt; to: Pt; net: string }[] {
-  const circuit = CIRCUITS[b.circuit]
+  const circuit = circuitOf(b)
   if (!circuit) return []
   const pads = boardPads(b)
   const all = buildIslands(b, pads)
@@ -640,7 +678,7 @@ export function remaining(b: Board): number {
  * placed this equals `remaining`.
  */
 export function connectionsToMake(b: Board): number {
-  const circuit = CIRCUITS[b.circuit]
+  const circuit = circuitOf(b)
   if (!circuit) return 0
   const pads = boardPads(b)
   const all = buildIslands(b, pads)

@@ -17,13 +17,13 @@
  * read it back.
  */
 
-import { CIRCUITS } from '../content/pcb/circuits'
+import { circuitOf } from './pcb'
 import { FOOTPRINTS } from '../content/pcb/footprints'
 import { boardPads, rotPt } from './pcb'
 import type { Board, Circuit, Footprint, Pt } from './pcb'
 import { CODE_TEXT, TEXT_ZONE, checkBoard } from './pcbCheck'
-import { CAP, DESCENT, PT, ascii, lead, textWidth, wrap } from './pdfText'
-import { boxesMeet, grow, schematicLayout, strokeHitsBox } from './schematic'
+import { CAP, DESCENT, PT, ascii, asciiLoose, fitText, lead, textWidth, wrap } from './pdfText'
+import { PIN_TEXT, boxesMeet, grow, schematicLayout, strokeHitsBox } from './schematic'
 import type { Align, Box, Stroke } from './schematic'
 import { resistorBands } from './samples'
 import { textStrokes } from './strokeFont'
@@ -48,6 +48,8 @@ const AREA_X = (PAGE_W / PT - SAFE_W) / 2 + INSET
 const AREA_Y = (PAGE_H / PT - SAFE_H) / 2 + INSET
 /** Spec correction 3: the print file is one page or two, never more. */
 const MAX_PAGES = 2
+/** A free design can be far bigger than any fixed circuit, so it may take up to four pages. */
+export const FREE_MAX_PAGES = 4
 
 /** The white centre mark on every copper pad, which guides the drill bit. */
 const DRILL_DOT = 0.6
@@ -156,7 +158,7 @@ class Sheet {
  * component side. That is mirrored, so it reads correctly on the copper.
  */
 export function copperText(b: Board, code: string): Pt[][] {
-  const circuit = CIRCUITS[b.circuit]
+  const circuit = circuitOf(b)
   if (!circuit) return []
   const z = TEXT_ZONE(circuit)
   const t = CODE_TEXT
@@ -207,6 +209,20 @@ function drawCopper(s: Sheet, b: Board, c: Circuit, code: string, map: (p: Pt) =
 const PART_TYPE: Record<string, string> = {
   'axial-400': 'Resistor',
   'axial-600': 'Resistor, 1 W',
+  'jumper-400': 'Wire link',
+  'jumper-600': 'Wire link',
+  'jumper-800': 'Wire link',
+  'terminal-3': 'Screw terminal',
+  'to220-gio': 'Voltage regulator',
+  'dip-8': 'Chip, DIP-8',
+  'dip-14': 'Chip, DIP-14',
+  'tact-2': 'Push button',
+  'spdt-3': 'Slide switch',
+  'pot-3': 'Potentiometer',
+  'relay-5': 'Relay',
+  'buzzer-12': 'Buzzer',
+  'fuse-5x20': 'Fuse holder',
+  'bridge-4': 'Bridge rectifier',
   'diode-400': 'Rectifier diode',
   'radial-5.0': 'Electrolytic capacitor',
   'radial-2.54': 'Electrolytic capacitor',
@@ -223,12 +239,37 @@ const PART_TYPE: Record<string, string> = {
  * part. A power rating after the value ("10 Ω 1 W", "1 kΩ ¼ W") is allowed and
  * does not change the bands.
  */
-function colourCode(footprint: string, value: string): string {
+function colourCode(footprint: string, value: string, typed = false): string {
   if (footprint !== 'axial-400' && footprint !== 'axial-600') return ''
+  if (typed) {
+    // A free design's value is whatever the student typed: read it if it can
+    // be read, and leave the bands blank rather than refuse the print.
+    const ohms = readOhms(value)
+    if (ohms === null) return ''
+    try {
+      return resistorBands(ohms, 0.05).join(', ')
+    } catch {
+      return ''
+    }
+  }
   const m = /^(\d+(?:\.\d+)?)\s*(k|M)?Ω(?:\s+(?:¼|½|\d+)\s*W)?$/.exec(value.trim())
   if (!m) throw new Error(`Cannot read a resistor value: ${value}`)
   const ohms = Number(m[1]) * (m[2] === 'k' ? 1e3 : m[2] === 'M' ? 1e6 : 1)
   return resistorBands(ohms, 0.05).join(', ')
+}
+
+/**
+ * A resistance typed the usual ways: "4.7k", "4k7", "4.7 kΩ", "470R", "470 ohm",
+ * "2M2", with or without a power rating after it. Null for anything else.
+ */
+export function readOhms(value: string): number | null {
+  const v = value.trim().replace(/\s+(?:\d+(?:\.\d+)?|¼|½|1\/4|1\/2)\s*W$/i, '').replace(/\s+/g, '').replace(/(ohms?|Ω)$/i, '')
+  const mult = (u: string | undefined): number => (u === undefined || /r/i.test(u) ? 1 : /k/i.test(u) ? 1e3 : 1e6)
+  let m = /^(\d+(?:\.\d+)?)([RkKM])?$/.exec(v)
+  if (m) return Number(m[1]) * mult(m[2])
+  m = /^(\d+)([RkKM])(\d+)$/.exec(v)
+  if (m) return Number(`${m[1]}.${m[3]}`) * mult(m[2])
+  return null
 }
 
 const mmText = (n: number): string => `${n.toFixed(1)} mm`
@@ -327,6 +368,12 @@ function polarityStrokes(fp: Footprint): Array<{ pts: Pt[]; width: number }> {
     ]
   }
   if (pol.kind === 'band') return [{ pts: [{ x: at.x, y: at.y - 1.2 }, { x: at.x, y: at.y + 1.2 }], width: 0.6 }]
+  if (pol.kind === 'dot') {
+    // A small filled ring: a closed octagon drawn with a pen as wide as its radius.
+    const ring: Pt[] = []
+    for (let i = 0; i <= 8; i++) ring.push({ x: at.x + 0.25 * Math.cos((Math.PI * i) / 4), y: at.y + 0.25 * Math.sin((Math.PI * i) / 4) })
+    return [{ pts: ring, width: 0.5 }]
+  }
   // A flat face or the tab: a thick line through the mark, across the line
   // from the pads' centre to it.
   const n = fp.pads.length
@@ -371,7 +418,7 @@ function placedParts(b: Board, c: Circuit): Placed[] {
 
 /** Every polarity mark on the placement sheet, on the board, with its pen width. */
 export function polarityMarks(b: Board): Stroke[] {
-  const c = CIRCUITS[b.circuit]
+  const c = circuitOf(b)
   if (!c) return []
   return placedParts(b, c).flatMap(p => polarityStrokes(p.fp).map(m => ({ pts: m.pts.map(p.world), closed: false, width: m.width })))
 }
@@ -394,7 +441,7 @@ export function polarityMarks(b: Board): Stroke[] {
  * No rule ever lets a label meet another label, a pad or a polarity mark.
  */
 export function placementLabels(b: Board, size = PLACE_LABEL): PlacedLabel[] {
-  const c = CIRCUITS[b.circuit]
+  const c = circuitOf(b)
   if (!c) return []
   const parts = placedParts(b, c)
   const pads = boardPads(b)
@@ -479,7 +526,10 @@ function placementBlock(b: Board, c: Circuit): Block {
   if ([...kinds].some(k => k.startsWith('band:'))) notes.push("The thick band marks a diode's cathode (K).")
   if (kinds.has('flat:led-5mm')) notes.push("The thick line on the flat side marks an LED's cathode (K).")
   if (kinds.has('flat:to92-ebc')) notes.push("The thick line marks the transistor's flat face.")
-  if ([...kinds].some(k => k.startsWith('tab:'))) notes.push("The thick line marks the 7805's metal tab.")
+  if ([...kinds].some(k => k.startsWith('tab:'))) {
+    notes.push(c.id === 'free' ? "The thick line marks a regulator's metal tab." : "The thick line marks the 7805's metal tab.")
+  }
+  if ([...kinds].some(k => k.startsWith('dot:'))) notes.push('The dot marks pin 1 of a chip.')
   // A label with no room anywhere is named here instead of being printed over another.
   for (const l of labels) {
     if (l.at) continue
@@ -536,13 +586,14 @@ function partsBlock(c: Circuit): Block {
     { x: 98, head: 'Colour code' },
     { x: 160, head: 'Drill' },
   ]
+  const typed = c.id === 'free'
   const rows = c.parts.map(p => {
     const fp = FOOTPRINTS[p.footprint]
     return [
       p.ref,
-      ascii(p.value),
+      typed ? fitText(asciiLoose(p.value), BODY, 36) : ascii(p.value),
       PART_TYPE[p.footprint] ?? '',
-      colourCode(p.footprint, p.value),
+      colourCode(p.footprint, p.value, typed),
       fp ? drillsOf(fp).map(mmText).join(', ') : '',
     ]
   })
@@ -574,7 +625,7 @@ function partsBlock(c: Circuit): Block {
 
 function schematicBlock(c: Circuit): Block {
   const LABEL = 5
-  const sch = schematicLayout(c, { size: LABEL, maxW: AREA_W, maxH: 95, text: ascii })
+  const sch = schematicLayout(c, { size: LABEL, maxW: AREA_W, maxH: 95, text: c.id === 'free' ? asciiLoose : ascii })
   const note = c.offBoard ? wrap(ascii(c.offBoard), BODY, AREA_W) : []
   const top = 7
   return {
@@ -593,6 +644,16 @@ function schematicBlock(c: Circuit): Block {
       s.begin('Mark')
       for (const sym of sch.symbols) sym.marks.forEach(stroke)
       s.end()
+      const pinSize = LABEL * PIN_TEXT
+      for (const sym of sch.symbols) {
+        if (sym.pinText.length === 0) continue
+        s.begin('PinText')
+        for (const t of sym.pinText) {
+          const p = at(t.at)
+          s.text(p.x, p.y + (pinSize * CAP) / PT / 2, pinSize, t.text, t.align)
+        }
+        s.end()
+      }
       for (const l of sch.labels) {
         const p = at({ x: l.x, y: l.y })
         s.begin('Label')
@@ -627,7 +688,7 @@ function header(s: Sheet, c: Circuit, code: string, date: string, page: number, 
   s.begin('Header')
   s.text(0, 5, 14, 'EPAS PCB layout')
   s.text(AREA_W, 5, 9, `Page ${page} of ${pages}`, 'right')
-  s.text(0, 11, 9, `${ascii(c.title)}    Participant code ${ascii(code)}    ${ascii(date)}    board check passed`)
+  s.text(0, 11, 9, `${c.id === 'free' ? fitText(asciiLoose(c.title), 9, 80) : ascii(c.title)}    Participant code ${ascii(code)}    ${ascii(date)}    board check passed`)
   s.end()
   s.width(0.2)
   s.line([{ x: 0, y: 13.5 }, { x: AREA_W, y: 13.5 }])
@@ -655,12 +716,12 @@ function header(s: Sheet, c: Circuit, code: string, date: string, page: number, 
 
 /**
  * The print file for a board that passed the check, as an ASCII string. One
- * or two short bond pages; the sheets run in the spec's order and move onto
+ * or two short bond pages (up to four for a free design); the sheets run in the spec's order and move onto
  * page 2 only when page 1 is full. Throws for a board that has not passed:
  * the flag alone is not trusted, the board is checked again here.
  */
 export function boardPdf(b: Board, opts: { code: string; date: string }): string {
-  const c = CIRCUITS[b.circuit]
+  const c = circuitOf(b)
   if (!c) throw new Error(`Unknown circuit: ${b.circuit}`)
   if (!b.passed || !checkBoard(b).passed) throw new Error('Only a board that passed the check can be printed.')
 
@@ -679,7 +740,9 @@ export function boardPdf(b: Board, opts: { code: string; date: string }): string
       layout.push([])
       y = BODY_TOP
     }
-    if (layout.length > MAX_PAGES) throw new Error('This board needs more than two pages to print.')
+    if (c.id === 'free' ? layout.length > FREE_MAX_PAGES : layout.length > MAX_PAGES) {
+      throw new Error(c.id === 'free' ? 'This board needs more than four pages to print.' : 'This board needs more than two pages to print.')
+    }
     layout[layout.length - 1]?.push({ block, y })
     y += block.height + BLOCK_GAP
   }

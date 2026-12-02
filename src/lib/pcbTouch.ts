@@ -11,7 +11,7 @@
  * between the two points, the one nearer the student's finger.
  */
 
-import { CIRCUITS } from '../content/pcb/circuits'
+import { circuitOf } from './pcb'
 import { FOOTPRINTS } from '../content/pcb/footprints'
 import { applyEdit, boardPads, defaultWidth, pointSegDist2, rotPt, snapCorner, snapPart, traceCapsules } from './pcb'
 import type { Board, Footprint, Pt, Rot } from './pcb'
@@ -199,7 +199,7 @@ export interface Box {
 }
 
 export function footprintOf(b: Board, ref: string): Footprint | undefined {
-  const part = CIRCUITS[b.circuit]?.parts.find(p => p.ref === ref)
+  const part = circuitOf(b)?.parts.find(p => p.ref === ref)
   return part ? FOOTPRINTS[part.footprint] : undefined
 }
 
