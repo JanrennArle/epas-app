@@ -175,6 +175,7 @@ describe("labName: the lab frame's head", () => {
     for (const s of ['match', 'hotspot', 'sequence']) expect(labName(s)).toBe('Activity')
     expect(labName('workbench')).toBe('3D Workbench')
     expect(labName('pcb')).toBe('PCB layout lab')
+    expect(labName('resistor')).toBe('Resistor colour code lab')
     expect(labName('no-such-sim')).toBe('Lab')
   })
 

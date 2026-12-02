@@ -70,6 +70,7 @@ const LAB_NAMES: Record<string, string> = {
   sequence: 'Activity',
   workbench: '3D Workbench',
   pcb: 'PCB layout lab',
+  resistor: 'Resistor colour code lab',
 }
 
 /**

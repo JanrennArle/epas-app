@@ -39,6 +39,12 @@ export const STANDALONE: Lab[] = [
     blurb: 'Use a digital multimeter on resistors, capacitors, diodes, LEDs and fuses, and practise reading an analog meter.',
   },
   {
+    id: 'resistor',
+    simId: 'resistor',
+    title: 'Resistor colour code',
+    blurb: 'Read resistor colour bands, turn a value into bands, and test yourself.',
+  },
+  {
     id: 'psu',
     simId: 'psu',
     title: 'Power supply assembly',

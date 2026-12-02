@@ -36,7 +36,7 @@ vi.mock('virtual:pwa-register/react', () => ({
   }),
 }))
 
-/** The eight paths shell.md names. Some are not routes until 3.2; the gate must hold them anyway. */
+/** The eight paths shell.md names, and the resistor lab's. Some are not routes until 3.2; the gate must hold them anyway. */
 const GATED = [
   '/',
   '/m/m1',
@@ -45,6 +45,7 @@ const GATED = [
   '/m/m1/test/pre',
   '/m/m1/task/t1',
   '/labs/multimeter',
+  '/labs/resistor',
   '/progress',
 ]
 

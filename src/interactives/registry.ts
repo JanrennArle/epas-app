@@ -7,6 +7,7 @@ import { SequenceActivity } from './SequenceActivity'
 import { SystemTroubleshooter } from './SystemTroubleshooter'
 import { MeterLab } from './meter/MeterLab'
 import { PcbLab } from './pcb/PcbLab'
+import { ResistorLab } from './resistor/ResistorLab'
 import { Workbench } from './workbench/Workbench'
 
 /**
@@ -19,6 +20,7 @@ export const SIMS: Record<string, ComponentType<InteractiveProps>> = {
   multimeter: MeterLab,
   pcb: PcbLab,
   psu: PowerSupplySim,
+  resistor: ResistorLab,
   sequence: SequenceActivity,
   troubleshoot: SystemTroubleshooter,
   workbench: Workbench,

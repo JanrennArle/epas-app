@@ -146,6 +146,8 @@ Under the drawing:
 - the reading worked out with `explain`;
 - the standard value line: "A standard value" or "Not a standard value. Nearest: 6.2 kΩ and 6.8 kΩ."
 
+*As built: at 1 percent and tighter a value in E24 also counts as standard, because 1 percent parts are sold in E24 values; the series is otherwise chosen by tolerance as above.*
+
 Switching band count keeps the value where it can (3.9 kΩ becomes orange, white, black, brown, brown, with
 the tolerance set to the five-band default of ±1%) and otherwise resets to the starting resistor.
 
@@ -184,6 +186,8 @@ four bands, gold or silver tolerance; on five bands, brown tolerance only (LO2 n
 Silver multipliers and the 0.5, 0.25, 0.1 and 0.05 percent tolerances appear in Decode, Encode and the
 cheat sheet, where the student is exploring, but never as a quiz key or option. *(Builder's call.)*
 
+*As built (ruling R12): quiz keys stay under 10 megohms. On four bands the multiplier runs gold to green (keys up to 9.1 MΩ), on five bands gold to yellow (keys up to 9.76 MΩ); the lower end is gold as before (1 Ω on four bands, 10 Ω on five). Every wrong option is held to the same range, because an option a key can never be is one a student can strike out unread: with keys capped and options not, guessing among the options inside the key range scored 0.30 to 0.32. Guard 13 in `tests/resistor-quiz.test.ts` holds both.*
+
 **Orientation.** In the quiz, about half the resistors are drawn with the tolerance band on the left,
 drawn from its own stream of the seed, independent of the value and of the question kind. The gap is
 always on the tolerance side, as on a real part. Decode and Encode always draw it on the right.
@@ -201,6 +205,8 @@ in value:
 For kind 3 the wrong drawings are the bands of those wrong values; for kind 4 the wrong ranges use the
 wrong tolerance (gold read as 10 percent, silver as 5) or the wrong value's range. The key's position is
 drawn uniformly from the seed.
+
+*As built: the first three mistakes in the order above made the key the centre of its own options (a blind "pick the option bracketed by x10 and /10" scored 0.88 to 0.98, "most in common" 0.92 to 1.00). The wrong options are now a square of two crossed mistakes: the key, the key with its multiplier one out, a second mistake, and that mistake with the same slip. The second mistake prefers standard values and, as a last resort (in practice the commonest path), uses the key's neighbouring series value. Two further tells were closed: wrong options that were not standard values while the key always was (guard 12), and five-band range questions where the key was always one of the two narrow 1 percent ranges (guard 11's width choosers; five-band ranges are now all at 1 percent). The whole-branch review found a fourth: a five-band key is always three significant digits (E96), while the second mistake was sometimes a two-digit E24 value, so "pick the option with the most significant digits" scored about 0.33 and "pick an option not standard at 5 percent" about 0.34. The second mistake now prefers the key's own number of significant digits, and both choosers sit at 0.24 to 0.25 (guard 11).*
 
 ## The bank cases
 

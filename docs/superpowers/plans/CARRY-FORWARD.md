@@ -222,6 +222,16 @@ A practice lab at `/labs/pcb` (branch `feat/pcb-layout`, not yet merged): three 
 **Measured single-file size.** `npm run build:file` produced `release/EPAS-Grade-12.html` at 1,878,095 bytes, against 1,776,932 before this plan, an increase of 101,163 bytes (about 99 KB).
 
 
+## Plan 14 (the resistor colour code lab)
+
+Branch `feat/resistor-lab`, not yet merged. Practice only, at `/labs/resistor`. Three tabs: Decode, Encode and a practice quiz with a speed round.
+
+- **It records nothing, by the teacher's decision.** This is an exception to spec 6.4, which has every lab record. Do not add `recordSim`; no file of the lab may reach `store.ts`, `recordSim` or `onEvent`, held by the source scan in `tests/resistor-lab.test.tsx`.
+- **It opens before the Module 1 pre-test, by the teacher's decision.** The Labs gallery is not behind the player's lock, so practice on the colour code can lift the `m1-c2` pre-test score unseen. The lab teaches the skill that item measures, on different values, but a student who has used it knows the code better when the pre-test arrives, and the gain for that competency will read low.
+- **`EXCLUDED_VALUES` must grow with any new Module 1 resistor case.** The guard in `tests/resistor-quiz.test.ts` derives the list by scanning the content, but it finds banded and "marked" cases only. A case written another way (a value in a table, a scenario reading) is invisible to it, and no value in the list may appear anywhere the quiz draws, lists or starts from.
+- **The wrong options are a square of two crossed mistakes,** not the spec's first three mistakes in order, because that made the key the centre of its own options (an eleventh exploit family member, in CLAUDE.md). A change to `mistakeValues` or to how the options are drawn must be re-measured against guards 11 and 12, which also hold the standard-value tell and the five-band width chooser.
+- **At 1 percent and tighter a value in E24 also counts as standard** (`standardInfo`), because 1 percent parts are sold in E24 values; the spec chose the series by tolerance alone.
+
 ## From the course redesign (branch `redesign/coursera`, Warm Paper)
 
 The redesign is recorded task by task in `docs/redesign/plan.md` ("Handover notes"); this is only what is still open. Nothing here is a bug in the build: each item is a choice the teacher owns, a thing no tool could check, or a known edge. Resolved entries elsewhere in this file are marked, not deleted.
